@@ -1,0 +1,1011 @@
+{
+ "_help": "Skills the matcher looks for in ads. You 'have' a skill when any alias appears in master-resume.md. One list serves any field: an ad only matches the skills it mentions. Aliases match whole words, ignore case and accents; an alias starting with = is case-sensitive (e.g. =MES, so the French word 'mes' doesn't count).",
+ "skills": [
+  {
+   "group": "PLC",
+   "name": "Siemens / TIA Portal",
+   "aliases": [
+    "siemens",
+    "tia portal",
+    "step 7",
+    "step7",
+    "s7-1500",
+    "s7-1200",
+    "s7-300",
+    "s7"
+   ]
+  },
+  {
+   "group": "PLC",
+   "name": "Beckhoff / TwinCAT",
+   "aliases": [
+    "beckhoff",
+    "twincat"
+   ]
+  },
+  {
+   "group": "PLC",
+   "name": "Schneider",
+   "aliases": [
+    "schneider",
+    "unity pro",
+    "control expert",
+    "ecostruxure",
+    "m580",
+    "m340",
+    "somachine"
+   ]
+  },
+  {
+   "group": "PLC",
+   "name": "Rockwell / Allen-Bradley",
+   "aliases": [
+    "rockwell",
+    "allen-bradley",
+    "allen bradley",
+    "studio 5000",
+    "rslogix",
+    "controllogix",
+    "compactlogix"
+   ]
+  },
+  {
+   "group": "PLC",
+   "name": "Omron",
+   "aliases": [
+    "omron"
+   ]
+  },
+  {
+   "group": "PLC",
+   "name": "Mitsubishi",
+   "aliases": [
+    "mitsubishi"
+   ]
+  },
+  {
+   "group": "PLC",
+   "name": "B&R",
+   "aliases": [
+    "b&r",
+    "automation studio"
+   ]
+  },
+  {
+   "group": "PLC",
+   "name": "Codesys",
+   "aliases": [
+    "codesys"
+   ]
+  },
+  {
+   "group": "PLC",
+   "name": "Structured Text / SCL",
+   "aliases": [
+    "structured text",
+    "scl",
+    "litteral structure",
+    "texte structure"
+   ]
+  },
+  {
+   "group": "PLC",
+   "name": "Ladder",
+   "aliases": [
+    "ladder",
+    "langage contact"
+   ]
+  },
+  {
+   "group": "PLC",
+   "name": "GRAFCET / SFC",
+   "aliases": [
+    "grafcet",
+    "sfc",
+    "sequential function chart"
+   ]
+  },
+  {
+   "group": "PLC",
+   "name": "Safety PLC / functional safety",
+   "aliases": [
+    "securite machine",
+    "safety plc",
+    "functional safety",
+    "surete de fonctionnement",
+    "iso 13849",
+    "iec 61508",
+    "sil",
+    "f-cpu"
+   ]
+  },
+  {
+   "group": "SCADA / HMI",
+   "name": "WinCC",
+   "aliases": [
+    "wincc"
+   ]
+  },
+  {
+   "group": "SCADA / HMI",
+   "name": "SCADA / supervision",
+   "aliases": [
+    "scada",
+    "supervision"
+   ]
+  },
+  {
+   "group": "SCADA / HMI",
+   "name": "HMI / IHM",
+   "aliases": [
+    "hmi",
+    "ihm"
+   ]
+  },
+  {
+   "group": "SCADA / HMI",
+   "name": "PcVue",
+   "aliases": [
+    "pcvue"
+   ]
+  },
+  {
+   "group": "SCADA / HMI",
+   "name": "Panorama",
+   "aliases": [
+    "panorama"
+   ]
+  },
+  {
+   "group": "SCADA / HMI",
+   "name": "Ignition",
+   "aliases": [
+    "ignition",
+    "inductive automation"
+   ]
+  },
+  {
+   "group": "SCADA / HMI",
+   "name": "AVEVA / Wonderware",
+   "aliases": [
+    "aveva",
+    "wonderware",
+    "intouch",
+    "system platform"
+   ]
+  },
+  {
+   "group": "SCADA / HMI",
+   "name": "FactoryTalk",
+   "aliases": [
+    "factorytalk",
+    "factory talk"
+   ]
+  },
+  {
+   "group": "SCADA / HMI",
+   "name": "Topkapi",
+   "aliases": [
+    "topkapi"
+   ]
+  },
+  {
+   "group": "SCADA / HMI",
+   "name": "Zenon",
+   "aliases": [
+    "zenon",
+    "copa-data"
+   ]
+  },
+  {
+   "group": "SCADA / HMI",
+   "name": "DCS (PCS 7, DeltaV…)",
+   "aliases": [
+    "dcs",
+    "pcs7",
+    "pcs 7",
+    "deltav",
+    "experion",
+    "800xa",
+    "systeme numerique de controle commande"
+   ]
+  },
+  {
+   "group": "MES / Industry 4.0",
+   "name": "MES",
+   "aliases": [
+    "=MES",
+    "manufacturing execution system",
+    "opcenter",
+    "apriso",
+    "pas-x",
+    "aveva mes"
+   ]
+  },
+  {
+   "group": "MES / Industry 4.0",
+   "name": "Industry 4.0",
+   "aliases": [
+    "industrie 4.0",
+    "industry 4.0",
+    "industrie du futur",
+    "smart manufacturing",
+    "smart factory",
+    "usine 4.0"
+   ]
+  },
+  {
+   "group": "MES / Industry 4.0",
+   "name": "IT/OT integration",
+   "aliases": [
+    "it/ot",
+    "ot/it",
+    "informatique industrielle",
+    "industrial it",
+    "convergence it ot"
+   ]
+  },
+  {
+   "group": "MES / Industry 4.0",
+   "name": "Industrial data / historian",
+   "aliases": [
+    "historian",
+    "pi system",
+    "osisoft",
+    "data collection",
+    "collecte de donnees",
+    "donnees de production",
+    "trs",
+    "oee"
+   ]
+  },
+  {
+   "group": "MES / Industry 4.0",
+   "name": "Siemens Industrial Edge",
+   "aliases": [
+    "industrial edge",
+    "edge computing"
+   ]
+  },
+  {
+   "group": "Networks / protocols",
+   "name": "OPC UA",
+   "aliases": [
+    "opc ua",
+    "opc-ua",
+    "opcua",
+    "opc"
+   ]
+  },
+  {
+   "group": "Networks / protocols",
+   "name": "MQTT",
+   "aliases": [
+    "mqtt"
+   ]
+  },
+  {
+   "group": "Networks / protocols",
+   "name": "Modbus",
+   "aliases": [
+    "modbus"
+   ]
+  },
+  {
+   "group": "Networks / protocols",
+   "name": "Profinet / Profibus",
+   "aliases": [
+    "profinet",
+    "profibus"
+   ]
+  },
+  {
+   "group": "Networks / protocols",
+   "name": "EtherNet/IP",
+   "aliases": [
+    "ethernet/ip",
+    "ethernet ip"
+   ]
+  },
+  {
+   "group": "Networks / protocols",
+   "name": "EtherCAT",
+   "aliases": [
+    "ethercat"
+   ]
+  },
+  {
+   "group": "Networks / protocols",
+   "name": "Industrial networks",
+   "aliases": [
+    "reseaux industriels",
+    "reseau industriel",
+    "industrial network",
+    "industrial networks",
+    "dmz",
+    "vlan",
+    "tcp/ip"
+   ]
+  },
+  {
+   "group": "Networks / protocols",
+   "name": "OT cybersecurity",
+   "aliases": [
+    "cybersecurite",
+    "cybersecurity",
+    "iec 62443",
+    "62443"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "SQL / databases",
+   "aliases": [
+    "sql",
+    "mysql",
+    "sql server",
+    "postgresql",
+    "oracle",
+    "base de donnees",
+    "bases de donnees",
+    "database",
+    "databases"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "Python",
+   "aliases": [
+    "python"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "C# / .NET",
+   "aliases": [
+    "c#",
+    ".net",
+    "dotnet",
+    "wpf"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "C / C++",
+   "aliases": [
+    "c++",
+    "langage c"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "JavaScript / web",
+   "aliases": [
+    "javascript",
+    "typescript",
+    "html",
+    "react",
+    "node.js",
+    "nodejs"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "Node-RED",
+   "aliases": [
+    "node-red",
+    "node red",
+    "nodered"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "Mendix / low-code",
+   "aliases": [
+    "mendix",
+    "low-code",
+    "low code",
+    "power apps",
+    "powerapps"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "Docker / virtualisation",
+   "aliases": [
+    "docker",
+    "kubernetes",
+    "vm",
+    "vms",
+    "virtual machine",
+    "virtual machines",
+    "virtualisation",
+    "virtualization",
+    "vmware",
+    "hyper-v"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "Linux",
+   "aliases": [
+    "linux"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "ERP integration",
+   "aliases": [
+    "erp",
+    "sap",
+    "m3",
+    "jde"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "Cloud",
+   "aliases": [
+    "aws",
+    "azure",
+    "cloud"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "Git",
+   "aliases": [
+    "git",
+    "gitlab",
+    "github actions",
+    "version control",
+    "gestion de versions"
+   ]
+  },
+  {
+   "group": "Software / IT",
+   "name": "AI / agentic tools",
+   "aliases": [
+    "claude code",
+    "ia generative",
+    "generative ai",
+    "intelligence artificielle",
+    "agentic"
+   ]
+  },
+  {
+   "group": "Field / hardware",
+   "name": "Commissioning",
+   "aliases": [
+    "mise en service",
+    "mises en service",
+    "commissioning",
+    "start-up",
+    "demarrage"
+   ]
+  },
+  {
+   "group": "Field / hardware",
+   "name": "FAT / SAT",
+   "aliases": [
+    "fat",
+    "sat",
+    "essais usine",
+    "essais sur site",
+    "recette"
+   ]
+  },
+  {
+   "group": "Field / hardware",
+   "name": "Electrical design / schematics",
+   "aliases": [
+    "schema electrique",
+    "schemas electriques",
+    "eplan",
+    "see electrical",
+    "electrical design",
+    "electrical schematics",
+    "cablage",
+    "armoire electrique",
+    "armoires electriques"
+   ]
+  },
+  {
+   "group": "Field / hardware",
+   "name": "Instrumentation / sensors",
+   "aliases": [
+    "instrumentation",
+    "capteurs",
+    "sensors",
+    "actionneurs",
+    "actuators"
+   ]
+  },
+  {
+   "group": "Field / hardware",
+   "name": "Process control / PID",
+   "aliases": [
+    "regulation",
+    "pid",
+    "boucle de regulation",
+    "process control"
+   ]
+  },
+  {
+   "group": "Field / hardware",
+   "name": "Drives / motion",
+   "aliases": [
+    "variateur",
+    "variateurs",
+    "drives",
+    "servo",
+    "servomoteur",
+    "servomoteurs",
+    "motion control",
+    "sinamics"
+   ]
+  },
+  {
+   "group": "Field / hardware",
+   "name": "Robotics",
+   "aliases": [
+    "robot",
+    "robots",
+    "robotique",
+    "robotics",
+    "fanuc",
+    "kuka",
+    "staubli",
+    "cobot",
+    "cobots",
+    "universal robots"
+   ]
+  },
+  {
+   "group": "Field / hardware",
+   "name": "Machine vision",
+   "aliases": [
+    "vision industrielle",
+    "machine vision",
+    "cognex",
+    "keyence"
+   ]
+  },
+  {
+   "group": "Field / hardware",
+   "name": "Vacuum / deposition equipment",
+   "aliases": [
+    "vacuum",
+    "deposition",
+    "sous vide",
+    "high-vacuum"
+   ]
+  },
+  {
+   "group": "Field / hardware",
+   "name": "CAD (SolidWorks, NX)",
+   "aliases": [
+    "solidworks",
+    "siemens nx",
+    "catia",
+    "autocad",
+    "inventor"
+   ]
+  },
+  {
+   "group": "Regulated industry",
+   "name": "GMP / BPF",
+   "aliases": [
+    "gmp",
+    "bpf",
+    "cgmp",
+    "bonnes pratiques de fabrication",
+    "good manufacturing practice",
+    "good manufacturing practices"
+   ]
+  },
+  {
+   "group": "Regulated industry",
+   "name": "GAMP / CSV / qualification",
+   "aliases": [
+    "gamp",
+    "csv",
+    "21 cfr",
+    "iq/oq",
+    "iq oq",
+    "validation des systemes informatises",
+    "computerized system validation",
+    "qualification des equipements"
+   ]
+  },
+  {
+   "group": "Regulated industry",
+   "name": "ISA-88 / batch",
+   "aliases": [
+    "isa-88",
+    "isa 88",
+    "s88",
+    "batch"
+   ]
+  },
+  {
+   "group": "Methods / soft",
+   "name": "Project management",
+   "aliases": [
+    "gestion de projet",
+    "gestion de projets",
+    "chef de projet",
+    "pilotage de projet",
+    "project management",
+    "project lead",
+    "lead industrial"
+   ]
+  },
+  {
+   "group": "Methods / soft",
+   "name": "Team leadership",
+   "aliases": [
+    "management d'equipe",
+    "encadrement",
+    "team leadership",
+    "managed a development team",
+    "manager une equipe",
+    "lead technique"
+   ]
+  },
+  {
+   "group": "Methods / soft",
+   "name": "Client-facing",
+   "aliases": [
+    "relation client",
+    "client-facing",
+    "stakeholder",
+    "contact client",
+    "aupres des clients",
+    "work closely with clients",
+    "client coordination",
+    "interlocuteur client"
+   ]
+  },
+  {
+   "group": "Methods / soft",
+   "name": "Functional specs",
+   "aliases": [
+    "cahier des charges",
+    "analyse fonctionnelle",
+    "requirements",
+    "specifications fonctionnelles",
+    "specifications techniques",
+    "functional specification"
+   ]
+  },
+  {
+   "group": "Methods / soft",
+   "name": "Lean / continuous improvement",
+   "aliases": [
+    "lean",
+    "amelioration continue",
+    "continuous improvement",
+    "kaizen",
+    "six sigma"
+   ]
+  },
+  {
+   "group": "Methods / soft",
+   "name": "Agile / Scrum",
+   "aliases": [
+    "agile",
+    "scrum"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Customer success",
+   "aliases": [
+    "customer success",
+    "succes client",
+    "succes clients",
+    "customer success management"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Onboarding",
+   "aliases": [
+    "onboarding",
+    "on-boarding",
+    "mise en route des clients",
+    "integration des clients"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Churn / retention",
+   "aliases": [
+    "churn",
+    "retention",
+    "fidelisation",
+    "retention client",
+    "attrition"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Renewals",
+   "aliases": [
+    "renewal",
+    "renewals",
+    "renouvellement",
+    "renouvellements"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Upsell / cross-sell",
+   "aliases": [
+    "upsell",
+    "up-sell",
+    "upselling",
+    "cross-sell",
+    "cross-selling",
+    "expansion revenue",
+    "vente additionnelle",
+    "ventes additionnelles"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Account management",
+   "aliases": [
+    "account management",
+    "account manager",
+    "gestion de comptes",
+    "gestion de portefeuille",
+    "portefeuille clients",
+    "portefeuille client",
+    "key account",
+    "grands comptes",
+    "kam"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Customer satisfaction (NPS / CSAT)",
+   "aliases": [
+    "nps",
+    "csat",
+    "net promoter score",
+    "satisfaction client",
+    "customer satisfaction"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Business reviews (QBR)",
+   "aliases": [
+    "qbr",
+    "business review",
+    "business reviews",
+    "ebr"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Health score / adoption",
+   "aliases": [
+    "health score",
+    "customer health",
+    "adoption",
+    "taux d'adoption",
+    "product adoption"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Customer journey / lifecycle",
+   "aliases": [
+    "customer journey",
+    "parcours client",
+    "customer lifecycle",
+    "cycle de vie client"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Customer support / helpdesk",
+   "aliases": [
+    "customer support",
+    "support client",
+    "service client",
+    "helpdesk",
+    "ticketing",
+    "tickets"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Customer training",
+   "aliases": [
+    "formation des clients",
+    "former les clients",
+    "customer training",
+    "webinars",
+    "webinaire",
+    "webinaires"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Voice of the customer / feedback",
+   "aliases": [
+    "voice of the customer",
+    "voix du client",
+    "customer feedback",
+    "retours clients",
+    "feedback client"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "SaaS / software",
+   "aliases": [
+    "saas",
+    "software as a service",
+    "logiciel",
+    "b2b saas"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "B2B",
+   "aliases": [
+    "b2b"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Sales / negotiation",
+   "aliases": [
+    "negociation",
+    "negotiation",
+    "closing",
+    "prospection",
+    "business development"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "KPIs / reporting",
+   "aliases": [
+    "kpi",
+    "kpis",
+    "reporting",
+    "tableaux de bord",
+    "dashboards",
+    "dashboard",
+    "arr",
+    "mrr"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Escalation / conflict handling",
+   "aliases": [
+    "escalade",
+    "escalation",
+    "escalations",
+    "gestion des reclamations",
+    "complaints"
+   ]
+  },
+  {
+   "group": "Customer success",
+   "name": "Stakeholder management",
+   "aliases": [
+    "stakeholder management",
+    "parties prenantes",
+    "c-level",
+    "decision makers",
+    "decideurs"
+   ]
+  },
+  {
+   "group": "CS tools",
+   "name": "Salesforce",
+   "aliases": [
+    "salesforce",
+    "sfdc"
+   ]
+  },
+  {
+   "group": "CS tools",
+   "name": "HubSpot",
+   "aliases": [
+    "hubspot"
+   ]
+  },
+  {
+   "group": "CS tools",
+   "name": "Zendesk",
+   "aliases": [
+    "zendesk"
+   ]
+  },
+  {
+   "group": "CS tools",
+   "name": "Intercom",
+   "aliases": [
+    "intercom"
+   ]
+  },
+  {
+   "group": "CS tools",
+   "name": "Freshdesk / Freshworks",
+   "aliases": [
+    "freshdesk",
+    "freshworks"
+   ]
+  },
+  {
+   "group": "CS tools",
+   "name": "Gainsight",
+   "aliases": [
+    "gainsight"
+   ]
+  },
+  {
+   "group": "CS tools",
+   "name": "ChurnZero / Totango / Planhat",
+   "aliases": [
+    "churnzero",
+    "totango",
+    "planhat",
+    "vitally"
+   ]
+  },
+  {
+   "group": "CS tools",
+   "name": "CRM (general)",
+   "aliases": [
+    "crm"
+   ]
+  },
+  {
+   "group": "CS tools",
+   "name": "Excel / Google Sheets",
+   "aliases": [
+    "excel",
+    "google sheets",
+    "spreadsheets",
+    "tableur"
+   ]
+  },
+  {
+   "group": "CS tools",
+   "name": "Power BI / Looker / Tableau",
+   "aliases": [
+    "power bi",
+    "powerbi",
+    "looker",
+    "tableau software",
+    "data studio",
+    "metabase"
+   ]
+  },
+  {
+   "group": "CS tools",
+   "name": "Jira / Confluence",
+   "aliases": [
+    "jira",
+    "confluence"
+   ]
+  },
+  {
+   "group": "CS tools",
+   "name": "Slack",
+   "aliases": [
+    "slack"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,76 @@
+[
+  {
+    "id": "sample-001",
+    "title": "Ingénieur automatisme SCADA H/F",
+    "company": "Exemple Industrie SAS",
+    "location": "69 - Villeurbanne",
+    "remote": "hybrid",
+    "contract": "CDI",
+    "salary_min": 48000,
+    "salary_max": 58000,
+    "source": "sample",
+    "url": "https://example.com/jobs/sample-001",
+    "description": "TEST AD. Au sein du bureau d'études, vous concevez des applications de supervision WinCC Unified et programmez des automates Siemens sous TIA Portal. Vous intégrez les données machines (OPC-UA, MQTT) vers le MES et l'ERP. Télétravail 1 jour par semaine. Anglais apprécié."
+  },
+  {
+    "id": "sample-002",
+    "title": "Automation Engineer - Industry 4.0",
+    "company": "Demo Robotics",
+    "location": "Lyon (69)",
+    "remote": "hybrid",
+    "contract": "CDI",
+    "salary_min": 50000,
+    "salary_max": 60000,
+    "source": "sample",
+    "url": "https://example.com/jobs/sample-002",
+    "description": "TEST AD. Lead Industry 4.0 projects connecting PLCs to cloud dashboards. Node-RED, Docker, Python and SQL. Hybrid working, English-speaking team."
+  },
+  {
+    "id": "sample-003",
+    "title": "Automaticien (h/f)",
+    "company": "Fictive Process",
+    "location": "69 - Saint-Priest",
+    "remote": "unknown",
+    "contract": "CDI",
+    "salary_min": 38000,
+    "salary_max": 45000,
+    "source": "sample",
+    "url": "https://example.com/jobs/sample-003",
+    "description": "TEST AD. Programmation et mise en service d'automates Schneider et Rockwell sur sites clients. Déplacements fréquents."
+  },
+  {
+    "id": "sample-004",
+    "title": "Stage - Assistant automaticien",
+    "company": "Fictive Process",
+    "location": "69 - Saint-Priest",
+    "remote": "unknown",
+    "contract": "CDD",
+    "source": "sample",
+    "url": "https://example.com/jobs/sample-004",
+    "description": "TEST AD. Stage de 6 mois. Should be filtered out by exclude_title."
+  },
+  {
+    "id": "sample-005",
+    "title": "Chef de projet MES",
+    "company": "Placeholder Pharma",
+    "location": "69 - Lyon 7e Arrondissement",
+    "remote": "hybrid",
+    "contract": "CDD",
+    "salary_min": 52000,
+    "salary_max": 52000,
+    "source": "sample",
+    "url": "https://example.com/jobs/sample-005",
+    "description": "TEST AD. CDD 12 mois. Déploiement d'un MES en industrie pharmaceutique, interfaces ERP, gestion de projet. Télétravail partiel."
+  },
+  {
+    "id": "sample-006",
+    "title": "Ingénieur Automatisme SCADA (H/F)",
+    "company": "Exemple Industrie SAS",
+    "location": "Villeurbanne",
+    "remote": "hybrid",
+    "contract": "CDI",
+    "source": "sample",
+    "url": "https://example.com/jobs/sample-006",
+    "description": "TEST AD. Same job as sample-001 posted on another board. Should be merged as a duplicate."
+  }
+]

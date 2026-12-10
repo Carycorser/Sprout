@@ -1,0 +1,742 @@
+#!/usr/bin/env python3
+"""Job search engine behind Sprout's Search tab: fetch job ads, store them in SQLite,
+and match them against master-resume.md. Sprout (../server.py) calls this module.
+
+Standard library only, so it runs unchanged on Windows and on a Raspberry Pi.
+
+    python collector.py fetch                 # fetch from every source that has credentials
+    python collector.py fetch --source sample # fetch the built-in test ads (no API keys needed)
+    python collector.py list [--status new]
+    python collector.py status ft-178KQPZ applied
+"""
+import argparse
+import json
+import os
+import re
+import sqlite3
+import sys
+import unicodedata
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from match import Matcher
+
+HERE = Path(__file__).resolve().parent
+CONFIG_PATH = HERE / "config.json"
+DEFAULT_CONFIG_PATH = HERE / "config.default.json"  # copied to config.json on first run
+SECRETS_PATH = HERE / "secrets.json"
+SAMPLE_PATH = HERE / "sample_jobs.json"
+DEFAULT_DB = HERE / "jobs.db"
+DEFAULT_SHORTLIST = HERE.parent / "shortlist"
+STATUSES = ("new", "kept", "skipped", "applied")
+
+
+# --------------------------------------------------------------------------- config
+
+def load_config():
+    if not CONFIG_PATH.exists():
+        CONFIG_PATH.write_text(DEFAULT_CONFIG_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+    cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    secrets = {}
+    if SECRETS_PATH.exists():
+        secrets = json.loads(SECRETS_PATH.read_text(encoding="utf-8"))
+    # Environment variables win over secrets.json.
+    for key in ("FT_CLIENT_ID", "FT_CLIENT_SECRET", "ADZUNA_APP_ID", "ADZUNA_APP_KEY", "THEIRSTACK_API_KEY"):
+        if os.environ.get(key):
+            secrets[key] = os.environ[key]
+    cfg["_secrets"] = secrets
+    cfg["_db"] = Path(cfg.get("db_path") or DEFAULT_DB)
+    sl = cfg.get("shortlist_dir")
+    cfg["_shortlist"] = (HERE / sl).resolve() if sl else None  # empty = no shortlist files (Sprout inbox is used)
+    cfg["_matcher"] = Matcher(cfg.get("profile"))
+    return cfg
+
+
+def fold(text):
+    """Lowercase and strip accents, so 'Ingénieur' matches 'ingenieur'."""
+    text = unicodedata.normalize("NFKD", text or "")
+    return "".join(c for c in text if not unicodedata.combining(c)).lower()
+
+
+# --------------------------------------------------------------------------- database
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS jobs (
+    id TEXT PRIMARY KEY,
+    title TEXT, company TEXT, location TEXT,
+    remote TEXT, contract TEXT,
+    salary_min INTEGER, salary_max INTEGER,
+    source TEXT, url TEXT,
+    posted TEXT, fetched TEXT,
+    description TEXT,
+    status TEXT NOT NULL DEFAULT 'new',
+    score INTEGER DEFAULT 0,
+    dedupe_key TEXT,
+    status_changed TEXT
+);
+CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
+CREATE INDEX IF NOT EXISTS jobs_dedupe ON jobs(dedupe_key);
+CREATE TABLE IF NOT EXISTS fetches (at TEXT);
+CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS runs (
+    at TEXT, source TEXT, seen INTEGER, added INTEGER, filtered INTEGER, duplicates INTEGER, error TEXT
+);
+"""
+
+
+def connect(cfg):
+    db = sqlite3.connect(cfg["_db"])
+    db.row_factory = sqlite3.Row
+    db.executescript(SCHEMA)
+    cols = {r[1] for r in db.execute("PRAGMA table_info(jobs)")}
+    if "inbox_id" not in cols:  # id of the Sprout inbox entry made when the job was kept
+        db.execute("ALTER TABLE jobs ADD COLUMN inbox_id TEXT")
+    if "auto_skipped" not in cols:  # 1 when tidy_old() moved an old unread job to skipped
+        db.execute("ALTER TABLE jobs ADD COLUMN auto_skipped INTEGER NOT NULL DEFAULT 0")
+    if "seen" not in cols:  # 1 once the job has been opened, kept or skipped in Sprout
+        db.execute("ALTER TABLE jobs ADD COLUMN seen INTEGER NOT NULL DEFAULT 0")
+        db.execute("UPDATE jobs SET seen=1 WHERE status != 'new'")
+        db.commit()
+    return db
+
+
+def tidy_old(cfg, db):
+    """Move unread new jobs posted more than tidy_after_days ago to skipped (0 = never). Returns how many."""
+    days = int(cfg["criteria"].get("tidy_after_days", 30) or 0)
+    if days <= 0:
+        return 0
+    cutoff = (date.today() - timedelta(days=days)).isoformat()
+    cur = db.execute(
+        "UPDATE jobs SET status='skipped', auto_skipped=1, seen=1, status_changed=? "
+        "WHERE status='new' AND seen=0 AND COALESCE(NULLIF(posted, ''), fetched) < ?",
+        (date.today().isoformat(), cutoff))
+    db.commit()
+    return cur.rowcount
+
+
+def kv_get(db, key, default=None):
+    r = db.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
+    return r[0] if r else default
+
+
+def kv_set(db, key, value):
+    db.execute("INSERT OR REPLACE INTO kv VALUES (?,?)", (key, None if value is None else str(value)))
+
+
+def fetches_today(db):
+    return db.execute("SELECT COUNT(*) FROM fetches WHERE substr(at,1,10)=?", (date.today().isoformat(),)).fetchone()[0]
+
+
+def dedupe_key(job):
+    """Same company + same title = same job, whichever source it came from."""
+    company = re.sub(r"[^a-z0-9]", "", fold(job.get("company")))
+    title = re.sub(r"\(?\s*[hf]\s*/\s*[hf]\s*\)?", " ", fold(job.get("title")))  # drop "H/F"
+    title = re.sub(r"[^a-z0-9]", "", title)
+    return f"{company}|{title}" if company else ""
+
+
+# --------------------------------------------------------------------------- helpers for sources
+
+def http_json(url, data=None, headers=None, timeout=30):
+    body = urllib.parse.urlencode(data).encode() if data is not None else None
+    req = urllib.request.Request(url, data=body, headers=headers or {})
+    req.add_header("Accept", "application/json")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read()
+        return json.loads(raw) if raw.strip() else {}
+
+
+def guess_remote(text):
+    t = fold(text)
+    if re.search(r"full remote|100\s*% (en )?teletravail|teletravail (complet|total|integral)|fully remote", t):
+        return "remote"
+    if re.search(r"teletravail|hybride|hybrid|remote", t):
+        return "hybrid"
+    return "unknown"
+
+
+def parse_ft_salary(label):
+    """'Annuel de 40000.0 Euros à 50000.0 Euros sur 12.0 mois' -> (40000, 50000)."""
+    if not label:
+        return None, None
+    t = fold(label).replace(",", ".")
+    nums = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", t)]
+    months = 12.0
+    m = re.search(r"sur (\d+(?:\.\d+)?) mois", t)
+    if m:
+        months = float(m.group(1))
+        nums = nums[: -1] if nums and nums[-1] == months else nums
+    if not nums or "horaire" in t:
+        return None, None
+    if t.startswith("mensuel"):
+        nums = [n * months for n in nums]
+    elif nums and max(nums) < 1000:  # "40 k€" style
+        nums = [n * 1000 for n in nums]
+    lo, hi = int(min(nums[:2])), int(max(nums[:2]))
+    return lo, hi
+
+
+# --------------------------------------------------------------------------- sources
+# Each source returns a list of dicts with the jobs-table fields (no status/score/fetched).
+
+def source_france_travail(cfg):
+    s = cfg["_secrets"]
+    if not (s.get("FT_CLIENT_ID") and s.get("FT_CLIENT_SECRET")):
+        raise SkipSource("no FT_CLIENT_ID / FT_CLIENT_SECRET")
+    opts = cfg["sources"]["france-travail"]
+    token = http_json(
+        # New token host (the old entreprise.francetravail.fr endpoint had an incident in Dec 2026).
+        "https://authentification-partenaire.francetravail.io/connexion/oauth2/access_token?realm=%2Fpartenaire",
+        data={
+            "grant_type": "client_credentials",
+            "client_id": s["FT_CLIENT_ID"],
+            "client_secret": s["FT_CLIENT_SECRET"],
+            "scope": "api_offresdemploiv2 o2dsoffre",
+        },
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )["access_token"]
+    auth = {"Authorization": f"Bearer {token}"}
+    jobs = {}
+    for kw in cfg["criteria"]["keywords"]:
+        params = {"motsCles": kw, "range": "0-149", "publieeDepuis": str(opts.get("published_within_days", 7))}
+        for k in ("departement", "commune", "distance", "typeContrat"):
+            if opts.get(k):
+                params[k] = opts[k]
+        url = "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search?" + urllib.parse.urlencode(params)
+        try:
+            data = http_json(url, headers=auth)
+        except urllib.error.HTTPError as e:
+            if e.code == 204:  # no results
+                continue
+            raise
+        for r in data.get("resultats", []):
+            desc = r.get("description", "")
+            lo, hi = parse_ft_salary((r.get("salaire") or {}).get("libelle"))
+            jid = "ft-" + r["id"]
+            jobs[jid] = {
+                "id": jid,
+                "title": r.get("intitule", ""),
+                "company": (r.get("entreprise") or {}).get("nom", ""),
+                "location": (r.get("lieuTravail") or {}).get("libelle", ""),
+                "remote": guess_remote(desc),
+                "contract": r.get("typeContrat", ""),
+                "salary_min": lo, "salary_max": hi,
+                "source": "france-travail",
+                "url": (r.get("origineOffre") or {}).get("urlOrigine")
+                or f"https://candidat.francetravail.fr/offres/recherche/detail/{r['id']}",
+                "posted": (r.get("dateCreation") or "")[:10],
+                "description": desc,
+            }
+    return list(jobs.values())
+
+
+def source_adzuna(cfg):
+    s = cfg["_secrets"]
+    if not (s.get("ADZUNA_APP_ID") and s.get("ADZUNA_APP_KEY")):
+        raise SkipSource("no ADZUNA_APP_ID / ADZUNA_APP_KEY")
+    opts = cfg["sources"]["adzuna"]
+    jobs = {}
+    for kw in cfg["criteria"]["keywords"]:
+        params = {
+            "app_id": s["ADZUNA_APP_ID"], "app_key": s["ADZUNA_APP_KEY"],
+            "what": kw, "results_per_page": 50,
+            "max_days_old": opts.get("published_within_days", 7),
+        }
+        if opts.get("where"):
+            params["where"] = opts["where"]
+            params["distance"] = opts.get("distance_km", 30)
+        url = f"https://api.adzuna.com/v1/api/jobs/{opts.get('country', 'fr')}/search/1?" + urllib.parse.urlencode(params)
+        for r in http_json(url).get("results", []):
+            jid = f"az-{r['id']}"
+            desc = r.get("description", "")
+            contract = {"permanent": "CDI", "contract": "CDD"}.get(r.get("contract_type") or "", "")
+            jobs[jid] = {
+                "id": jid,
+                "title": r.get("title", ""),
+                "company": (r.get("company") or {}).get("display_name", ""),
+                "location": (r.get("location") or {}).get("display_name", ""),
+                "remote": guess_remote(desc),
+                "contract": contract,
+                "salary_min": int(r["salary_min"]) if r.get("salary_min") else None,
+                "salary_max": int(r["salary_max"]) if r.get("salary_max") else None,
+                "source": "adzuna",
+                "url": r.get("redirect_url", ""),
+                "posted": (r.get("created") or "")[:10],
+                "description": desc,  # Adzuna gives a snippet only; open the link for the full ad
+            }
+    return list(jobs.values())
+
+
+ACCENTS = {"a": "[aàâä]", "e": "[eéèêë]", "i": "[iîï]", "o": "[oôö]", "u": "[uùûü]", "c": "[cç]"}
+
+
+def accent_pattern(name):
+    """'Vénissieux' -> 'v[eéèêë]n[iîï]ss[iîï][eéèêë][uùûü]x', so it matches with or without accents.
+    A value that already contains [ ] is treated as a hand-written pattern and left alone."""
+    if "[" in name:
+        return name.lower()
+    return "".join(ACCENTS.get(ch) or (ch if ch.isalnum() or ch in " -'" else re.escape(ch)) for ch in fold(name))
+
+
+MAX_CATCH_UP_DAYS = 14  # never reach further back than this, however long since the last search
+
+
+def theirstack_since(db):
+    """First day to ask for: the day of the last search that got everything on offer (returned fewer jobs
+    than its cap), so days without a search aren't lost. None before the first search."""
+    since = kv_get(db, "theirstack_caught_up")
+    if not since:  # first search with this version: start from the last successful search, if any
+        last = db.execute("SELECT at FROM runs WHERE source='theirstack' AND error IS NULL ORDER BY at DESC LIMIT 1").fetchone()
+        since = last[0][:10] if last else None
+    if not since:
+        return None
+    floor = (date.today() - timedelta(days=MAX_CATCH_UP_DAYS)).isoformat()
+    return max(since, floor)
+
+
+def theirstack_body(cfg, db):
+    opts, crit = cfg["sources"]["theirstack"], cfg["criteria"]
+    seen = [int(r[0][3:]) for r in db.execute(
+        "SELECT id FROM jobs WHERE source='theirstack' ORDER BY fetched DESC LIMIT 500") if r[0][3:].isdigit()]
+    body = {
+        "page": 0,
+        "limit": min(int(opts.get("max_jobs_per_run", 10)), 25),
+        "posted_at_max_age_days": opts.get("published_within_days", 7),
+        "job_country_code_or": opts.get("countries", ["FR"]),
+        "job_title_or": [k.replace(",", " ") for k in crit["keywords"]],
+        "job_title_not": [w.replace(",", " ") for w in crit.get("exclude_title", [])],
+    }
+    since = theirstack_since(db)
+    if since:
+        body["discovered_at_gte"] = since
+    else:
+        body["discovered_at_max_age_days"] = opts.get("discovered_within_days", 1)
+    if opts.get("location_patterns"):
+        body["job_location_pattern_or"] = [accent_pattern(x) for x in opts["location_patterns"]]
+    if seen:
+        body["job_id_not"] = seen
+    body.update(theirstack_filters(crit))
+    return body
+
+
+def theirstack_filters(crit):
+    """Criteria to let TheirStack apply itself. Deliberately none: checked with TheirStack's count tool
+    on 10 Dec 2026 (customer success, France, 30 days: 561 jobs), its filters also drop ads that don't
+    state the detail, which Sprout keeps. Contract filter with every value ticked: 528 (-6%);
+    min_salary_usd=1: 116 (-79%). Workplace with every value kept all 561, but a narrower choice would
+    drop ads that only mention remote work in the text. So contract, salary and workplace stay local."""
+    return {}
+
+
+def source_theirstack(cfg):
+    """TheirStack: LinkedIn, Indeed, Glassdoor and ATS ads. Costs 1 credit per job returned,
+    so ask only for jobs discovered since the last complete search, skip ids already stored, and cap each run."""
+    key = cfg["_secrets"].get("THEIRSTACK_API_KEY")
+    if not key:
+        raise SkipSource("no THEIRSTACK_API_KEY")
+    db = connect(cfg)
+    body = theirstack_body(cfg, db)
+    db.close()
+    req = urllib.request.Request(
+        "https://api.theirstack.com/v1/jobs/search", data=json.dumps(body).encode(),
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            data = json.loads(resp.read())
+            left = resp.headers.get("X-Credits-Remaining")
+            charged = resp.headers.get("X-Credits-Charged")
+    except urllib.error.HTTPError as e:
+        detail = e.read()[:300].decode(errors="replace")
+        if e.code == 402 or "credit" in detail.lower():
+            raise RuntimeError("You've used all your TheirStack credits. They renew each month "
+                               "(see theirstack.com > Billing); your saved jobs are all still here.") from None
+        raise RuntimeError(f"HTTP {e.code}: {detail}") from None
+    print(f"[theirstack] credits charged {charged}, remaining {left}")
+    cfg["_credits_left"] = left
+    if len(data.get("data", [])) < body["limit"]:  # got everything on offer: next search can start from today
+        db = connect(cfg)
+        kv_set(db, "theirstack_caught_up", date.today().isoformat())
+        db.commit()
+        db.close()
+    contract_map = {"temporary": "CDD", "contract": "CDD", "freelance": "freelance",
+                    "internship": "stage", "apprenticeship": "alternance"}
+    jobs = []
+    for r in data.get("data", []):
+        statuses = r.get("employment_statuses") or []
+        contract = next((contract_map[s] for s in statuses if s in contract_map), "")
+        eur = (r.get("salary_currency") or "").upper() == "EUR"
+        locs = r.get("locations") or []
+        location = (locs[0].get("display_name") or locs[0].get("name")) if locs else (r.get("location") or "")
+        desc = r.get("description") or ""
+        remote = "remote" if r.get("remote") else "hybrid" if r.get("hybrid") else guess_remote(desc)
+        jobs.append({
+            "id": f"ts-{r['id']}",
+            "title": r.get("job_title", ""),
+            "company": (r.get("company_object") or {}).get("name") or r.get("company") or "",
+            "location": location,
+            "remote": remote,
+            "contract": contract,
+            "salary_min": r.get("min_annual_salary") if eur else None,
+            "salary_max": r.get("max_annual_salary") if eur else None,
+            "source": "theirstack",
+            "url": r.get("final_url") or r.get("url") or r.get("source_url") or "",
+            "posted": (r.get("date_posted") or "")[:10],
+            "description": desc,
+        })
+    return jobs
+
+
+def source_sample(cfg):
+    """Built-in test ads, re-dated to today so they pass the date filter."""
+    jobs = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
+    for i, j in enumerate(jobs):
+        j.setdefault("posted", (date.today() - timedelta(days=i % 3)).isoformat())
+    return jobs
+
+
+class SkipSource(Exception):
+    pass
+
+
+SOURCES = {"france-travail": source_france_travail, "adzuna": source_adzuna,
+           "theirstack": source_theirstack, "sample": source_sample}
+
+
+# --------------------------------------------------------------------------- filtering and scoring
+
+def passes_filters(job, crit):
+    """Return None if the job passes, else the reason it was dropped."""
+    title = fold(job.get("title"))
+    for word in crit.get("exclude_title", []):
+        if fold(word) in title:
+            return f"title has '{word}'"
+    inc = crit.get("include_title", [])
+    if inc and not any(fold(w) in title for w in inc):
+        return "title matches no include_title word"
+    contracts = crit.get("contracts")
+    if contracts and job.get("contract") and job["contract"] not in contracts:
+        return f"contract {job['contract']}"
+    if crit.get("min_salary") and job.get("salary_max") and job["salary_max"] < crit["min_salary"]:
+        return f"salary {job['salary_max']} below minimum"
+    if crit.get("remote") and job.get("remote") not in crit["remote"] + ["unknown"]:
+        return f"remote {job['remote']}"
+    return None
+
+
+def score(job, crit):
+    """Count distinct profile keywords found in the title and description. Title hits count double."""
+    title, body = fold(job.get("title")), fold(job.get("description"))
+    total = 0
+    for word in crit.get("score_keywords", []):
+        w = re.compile(r"(?<![a-z0-9])" + re.escape(fold(word)) + r"(?![a-z0-9])")  # whole word: "mes" not "mesure"
+        if w.search(title):
+            total += 2
+        elif w.search(body):
+            total += 1
+    return total
+
+
+# --------------------------------------------------------------------------- fetch
+
+class LimitReached(Exception):
+    pass
+
+
+def fetch(cfg, only=None, enforce_limit=False):
+    """Fetch from the sources and return one summary dict per source.
+    Every fetch except the free sample one counts towards fetch_limit_per_day."""
+    db = connect(cfg)
+    limit = cfg.get("fetch_limit_per_day")
+    counts = only != "sample"
+    if enforce_limit and counts and limit and fetches_today(db) >= limit:
+        raise LimitReached(f"Already searched {limit} time(s) today. Try again tomorrow.")
+    if counts:
+        db.execute("INSERT INTO fetches VALUES (?)", (datetime.now().isoformat(timespec="seconds"),))
+        db.commit()
+    results = []
+    crit = cfg["criteria"]
+    names = [only] if only else [n for n, o in cfg["sources"].items() if o.get("enabled", True)]
+    today = date.today().isoformat()
+    any_ran = False
+    for name in names:
+        if name not in SOURCES:
+            print(f"[{name}] unknown source; choose from {', '.join(SOURCES)}")
+            continue
+        try:
+            found = SOURCES[name](cfg)
+        except SkipSource as e:
+            print(f"[{name}] skipped: {e}")
+            results.append({"source": name, "skipped": str(e)})
+            continue
+        except Exception as e:  # one broken source must not stop the others
+            print(f"[{name}] ERROR: {e}")
+            results.append({"source": name, "error": str(e)})
+            db.execute("INSERT INTO runs VALUES (?,?,?,?,?,?,?)", (datetime.now().isoformat(timespec="seconds"), name, 0, 0, 0, 0, str(e)))
+            db.commit()
+            continue
+        any_ran = True
+        added = filtered = dupes = 0
+        for job in found:
+            if db.execute("SELECT 1 FROM jobs WHERE id=?", (job["id"],)).fetchone():
+                dupes += 1
+                continue
+            key = dedupe_key(job)
+            if key and db.execute("SELECT 1 FROM jobs WHERE dedupe_key=?", (key,)).fetchone():
+                dupes += 1
+                continue
+            if passes_filters(job, crit):
+                filtered += 1
+                continue
+            row = {f: job.get(f) for f in ("id", "title", "company", "location", "remote", "contract",
+                                           "salary_min", "salary_max", "source", "url", "posted", "description")}
+            row.update(status="new", score=score(job, crit), dedupe_key=key, status_changed=today,
+                       fetched=datetime.now().isoformat(timespec="seconds"))  # date and time, for "where you left off"
+            cols = ",".join(row)
+            db.execute(f"INSERT INTO jobs ({cols}) VALUES ({','.join('?' * len(row))})", list(row.values()))
+            added += 1
+        db.execute("INSERT INTO runs VALUES (?,?,?,?,?,?,?)",
+                   (datetime.now().isoformat(timespec="seconds"), name, len(found), added, filtered, dupes, None))
+        db.commit()
+        if cfg.get("_credits_left") is not None:
+            kv_set(db, "theirstack_credits_left", cfg["_credits_left"])
+            db.commit()
+        print(f"[{name}] {len(found)} found, {added} new, {filtered} filtered out, {dupes} already seen")
+        results.append({"source": name, "found": len(found), "added": added, "filtered": filtered, "duplicates": dupes})
+    if not any_ran and not only:
+        print("No source ran. Add API keys to collector/secrets.json, or test with: python collector.py fetch --source sample")
+    db.close()
+    return results
+
+
+# --------------------------------------------------------------------------- settings editable from Sprout
+
+GEO_API = "https://geo.api.gouv.fr/communes"
+
+
+def towns_near(city, radius_km, min_population=5000):
+    """Towns in France within radius_km of city (with at least min_population people), biggest first.
+    Uses the free government geography API; TheirStack itself has no radius filter."""
+    import math
+    q = urllib.parse.urlencode({"nom": city, "fields": "nom,centre,population", "boost": "population", "limit": 1})
+    found = http_json(f"{GEO_API}?{q}")
+    if not found or not found[0].get("centre"):
+        raise ValueError(f"Couldn't find a town called '{city}' in France.")
+    lon0, lat0 = found[0]["centre"]["coordinates"]
+    every = http_json(f"{GEO_API}?fields=nom,centre,population&format=json", timeout=90)
+
+    def km(lon, lat):
+        r = math.radians
+        a = math.sin(r(lat - lat0) / 2) ** 2 + math.cos(r(lat0)) * math.cos(r(lat)) * math.sin(r(lon - lon0) / 2) ** 2
+        return 2 * 6371 * math.asin(math.sqrt(a))
+
+    near = [c for c in every if c.get("centre") and (c.get("population") or 0) >= min_population
+            and km(*c["centre"]["coordinates"]) <= radius_km]
+    near.sort(key=lambda c: -(c.get("population") or 0))
+    names = [c["nom"] for c in near]
+    if found[0]["nom"] not in names:
+        names.insert(0, found[0]["nom"])
+    return found[0]["nom"], names
+
+
+def get_settings(cfg):
+    """The parts of config.json the Search page lets you edit."""
+    crit, ts, prof = cfg["criteria"], cfg["sources"].get("theirstack", {}), cfg.get("profile", {})
+    return {
+        "keywords": crit.get("keywords", []),
+        "exclude_title": crit.get("exclude_title", []),
+        "include_title": crit.get("include_title", []),
+        "contracts": crit.get("contracts", []),
+        "min_salary": crit.get("min_salary") or 0,
+        "hide_tracked": crit.get("hide_tracked", True),
+        "tidy_after_days": crit.get("tidy_after_days", 30),
+        "remote": crit.get("remote", []),
+        "area_city": (ts.get("area") or {}).get("city", ""),
+        "area_radius_km": (ts.get("area") or {}).get("radius_km", 30),
+        "area_towns": ts.get("area_towns", []),
+        "extra_towns": ts.get("extra_towns", ts.get("location_patterns", []) if not ts.get("area") else []),
+        "countries": ts.get("countries", ["FR"]),
+        "max_jobs_per_run": ts.get("max_jobs_per_run", 10),
+        "published_within_days": ts.get("published_within_days", 7),
+        "fetch_limit_per_day": cfg.get("fetch_limit_per_day", 1),
+        "languages": prof.get("languages", {}),
+        "years_experience": prof.get("years_experience"),
+        "degree_level": prof.get("degree_level"),
+        "has_theirstack_key": bool(cfg["_secrets"].get("THEIRSTACK_API_KEY")),
+    }
+
+
+def save_settings(data):
+    """Write edited settings back to config.json (and the API key to secrets.json)."""
+    raw = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    crit = raw.setdefault("criteria", {})
+    ts = raw.setdefault("sources", {}).setdefault("theirstack", {"enabled": True})
+    prof = raw.setdefault("profile", {})
+    clean = lambda xs: [str(x).strip() for x in xs if str(x).strip()]
+    for k in ("keywords", "exclude_title", "include_title", "contracts", "remote"):
+        if k in data:
+            crit[k] = clean(data[k])
+    if "min_salary" in data:
+        crit["min_salary"] = int(data["min_salary"] or 0)
+    if "hide_tracked" in data:
+        crit["hide_tracked"] = bool(data["hide_tracked"])
+    if "tidy_after_days" in data:
+        crit["tidy_after_days"] = max(0, int(data["tidy_after_days"] or 0))
+    if "area_city" in data or "extra_towns" in data:
+        city = str(data.get("area_city", "")).strip()
+        radius = int(data.get("area_radius_km") or 30)
+        old = ts.get("area") or {}
+        if not city:
+            ts.pop("area", None)
+            ts["area_towns"] = []
+        elif fold(city) != fold(old.get("city", "")) or radius != old.get("radius_km") or not ts.get("area_towns"):
+            name, towns = towns_near(city, radius)  # may raise ValueError / network errors
+            ts["area"] = {"city": name, "radius_km": radius}
+            ts["area_towns"] = towns
+        ts["extra_towns"] = clean(data.get("extra_towns", ts.get("extra_towns", [])))
+        seen, patterns = set(), []
+        for t in ts["area_towns"] + ts["extra_towns"]:
+            if fold(t) not in seen:
+                seen.add(fold(t))
+                patterns.append(t.lower())
+        ts["location_patterns"] = patterns  # what TheirStack is asked for; empty = anywhere in the country
+    if "countries" in data:
+        ts["countries"] = [c.upper() for c in clean(data["countries"])]
+    for k in ("max_jobs_per_run", "published_within_days"):
+        if k in data:
+            ts[k] = max(1, int(data[k]))
+    ts["max_jobs_per_run"] = min(ts.get("max_jobs_per_run", 10), 25)
+    if "fetch_limit_per_day" in data:
+        raw["fetch_limit_per_day"] = max(1, int(data["fetch_limit_per_day"]))
+    if "languages" in data:
+        prof["languages"] = {fold(k).strip(): str(v).strip() for k, v in data["languages"].items() if str(k).strip()}
+    for k in ("years_experience", "degree_level"):
+        if k in data:
+            prof[k] = int(data[k]) if str(data[k]).strip() not in ("", "None") else None
+    CONFIG_PATH.write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    key = (data.get("theirstack_api_key") or "").strip()
+    if key:
+        secrets = json.loads(SECRETS_PATH.read_text(encoding="utf-8")) if SECRETS_PATH.exists() else {}
+        secrets["THEIRSTACK_API_KEY"] = key
+        SECRETS_PATH.write_text(json.dumps(secrets, indent=2) + "\n", encoding="utf-8")
+
+
+# --------------------------------------------------------------------------- original site
+
+KNOWN_SITES = {
+    "linkedin": "LinkedIn", "indeed": "Indeed", "hellowork": "HelloWork", "welcometothejungle": "Welcome to the Jungle",
+    "glassdoor": "Glassdoor", "apec": "APEC", "francetravail": "France Travail", "pole-emploi": "France Travail",
+    "monster": "Monster", "cadremploi": "Cadremploi", "meteojob": "Meteojob", "jobteaser": "JobTeaser",
+    "adzuna": "Adzuna", "talent": "Talent.com", "jobijoba": "Jobijoba", "regionsjob": "RegionsJob",
+    "workday": "Workday", "myworkdayjobs": "Workday", "smartrecruiters": "SmartRecruiters", "lever": "Lever",
+    "greenhouse": "Greenhouse", "teamtailor": "Teamtailor", "taleo": "Taleo", "successfactors": "SuccessFactors",
+}
+
+
+def site_name(url):
+    """'https://www.linkedin.com/jobs/view/1' -> 'LinkedIn'; unknown sites -> their domain."""
+    host = (urllib.parse.urlparse(url or "").hostname or "").lower()
+    if not host:
+        return ""
+    parts = host.split(".")
+    for p in parts:
+        if p in KNOWN_SITES:
+            return KNOWN_SITES[p]
+    return ".".join(parts[-2:]) if len(parts) >= 2 else host
+
+
+# --------------------------------------------------------------------------- shortlist files
+
+def salary_text(row):
+    lo, hi = row["salary_min"], row["salary_max"]
+    if not lo and not hi:
+        return ""
+    k = lambda n: f"{round(n / 1000)}k€"
+    return f"{k(lo)}–{k(hi)}" if lo and hi and lo != hi else k(lo or hi)
+
+
+def yaml_value(v):
+    v = "" if v is None else str(v)
+    return json.dumps(v, ensure_ascii=False) if re.search(r"[:#\"'\n]|^\s|\s$|^[\[{>|*&!%@`-]", v) else v
+
+
+def write_shortlist(cfg, row):
+    folder = cfg["_shortlist"]
+    folder.mkdir(parents=True, exist_ok=True)
+    fields = {
+        "id": row["id"], "title": row["title"], "company": row["company"], "location": row["location"],
+        "remote": row["remote"], "contract": row["contract"], "salary": salary_text(row),
+        "source": row["source"], "site": site_name(row["url"]), "url": row["url"], "posted": row["posted"],
+        "score": row["score"], "status": row["status"],
+    }
+    m = cfg["_matcher"].match(row["title"], row["description"])
+    fields["fit"] = "" if m["fit"] is None else f"{m['fit']}%"
+    front = "\n".join(f"{k}: {yaml_value(v)}" for k, v in fields.items())
+    lines = ["## Quick match (keyword check against master-resume.md)", ""]
+    for label, key in (("Have", "met"), ("Missing", "missing"), ("Check", "check")):
+        if m[key]:
+            lines.append(f"- {label}: {', '.join(m[key])}")
+    quick = "\n".join(lines) + "\n\n" if len(lines) > 2 else ""
+    text = f"---\n{front}\n---\n\n{quick}## Description\n\n{(row['description'] or '').strip()}\n"
+    (folder / f"{row['id']}.md").write_text(text, encoding="utf-8")
+
+
+def set_status(cfg, db, job_id, status):
+    if status not in STATUSES:
+        raise ValueError(f"status must be one of {', '.join(STATUSES)}")
+    cur = db.execute("UPDATE jobs SET status=?, status_changed=? WHERE id=?", (status, date.today().isoformat(), job_id))
+    if not cur.rowcount:
+        raise KeyError(job_id)
+    db.commit()
+    row = db.execute("SELECT * FROM jobs WHERE id=?", (job_id,)).fetchone()
+    if not cfg["_shortlist"]:
+        return dict(row)
+    path = cfg["_shortlist"] / f"{job_id}.md"
+    if status in ("kept", "applied"):
+        write_shortlist(cfg, row)
+    elif path.exists():  # moved back to new/skipped: the hand-off file is generated, so remove it
+        path.unlink()
+    return dict(row)
+
+
+# --------------------------------------------------------------------------- CLI
+
+def main():
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    p = argparse.ArgumentParser(description="Job collector MVP")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    f = sub.add_parser("fetch", help="fetch new ads from the sources")
+    f.add_argument("--source", choices=list(SOURCES), help="fetch from this source only")
+    ls = sub.add_parser("list", help="list jobs")
+    ls.add_argument("--status", choices=STATUSES)
+    st = sub.add_parser("status", help="set a job's status")
+    st.add_argument("id")
+    st.add_argument("status", choices=STATUSES)
+    a = p.parse_args()
+    cfg = load_config()
+
+    if a.cmd == "fetch":
+        fetch(cfg, a.source)
+    elif a.cmd == "list":
+        db = connect(cfg)
+        q, args = "SELECT * FROM jobs", []
+        if a.status:
+            q, args = q + " WHERE status=?", [a.status]
+        for r in db.execute(q + " ORDER BY status, score DESC", args):
+            fit = cfg["_matcher"].match(r["title"], r["description"])["fit"]
+            fit = "  -" if fit is None else f"{fit:>3}%"
+            print(f"{r['id']:<16} {r['status']:<8} {fit:>4}  {r['title'][:50]:<50}  {r['company'][:28]}")
+    elif a.cmd == "status":
+        db = connect(cfg)
+        try:
+            set_status(cfg, db, a.id, a.status)
+            print(f"{a.id} -> {a.status}")
+        except KeyError:
+            sys.exit(f"No job with id {a.id}")
+
+
+if __name__ == "__main__":
+    main()

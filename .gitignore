@@ -1,0 +1,24 @@
+# This repository is PUBLIC. It holds only Sprout's code.
+# Everything is ignored unless listed below, so personal files (CV, tracker, inbox, notes,
+# job folders, backups, settings, keys, the job database) can never be committed by accident.
+/*
+!/.gitignore
+!/.gitattributes
+!/AGENTS.md
+!/README.md
+!/server.py
+!/ui/
+!/collector/
+!/*.bat
+!/*.ps1
+
+/collector/*
+!/collector/collector.py
+!/collector/match.py
+!/collector/skills.json
+!/collector/config.default.json
+!/collector/secrets.example.json
+!/collector/sample_jobs.json
+!/collector/README.md
+
+__pycache__/

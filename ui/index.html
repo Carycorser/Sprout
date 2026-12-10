@@ -1,0 +1,1730 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprout</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/icon-32.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="theme-color" content="#d6537a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<style>
+/*
+  Design read: personal job-search tracker, playful-but-calm, native CSS, one rose accent.
+  Dials: VARIANCE 4 / MOTION 4 / DENSITY 5.
+  Shape rule: cards 20px, inputs 12px, every button and pill fully rounded.
+*/
+:root {
+  --bg: #faf7f9;
+  --surface: #fffcfd;
+  --surface-2: #f4eef2;
+  --line: #ebe2e8;
+  --text: #2c2430;
+  --muted: #6c6170;
+  --accent: #d6537a;
+  --accent-ink: #fffcfd;
+  --accent-soft: #fbe6ed;
+  --accent-soft-2: #f6cfdc;
+  --shadow: 0 1px 2px rgb(120 60 90 / .06), 0 8px 24px rgb(120 60 90 / .07);
+  --r-card: 20px;
+  --r-input: 12px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17131a;
+    --surface: #201b24;
+    --surface-2: #2a232f;
+    --line: #362d3b;
+    --text: #f3edf5;
+    --muted: #b0a4b5;
+    --accent: #f07c9e;
+    --accent-ink: #1e1420;
+    --accent-soft: #3b2532;
+    --accent-soft-2: #55304a;
+    --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .25);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Nunito", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  min-height: 100dvh;
+}
+a { color: var(--accent); text-underline-offset: 3px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px 64px; }
+
+/* ---------- top bar ---------- */
+.top {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+  height: 72px;
+}
+.top .brand { justify-self: start; }
+.top .tabs { justify-self: center; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; }
+.brand i { font-size: 26px; color: var(--accent); }
+.tabs { display: flex; gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 999px; }
+.tab {
+  border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 700;
+  padding: 8px 18px; border-radius: 999px; cursor: pointer; display: flex; align-items: center; gap: 8px;
+}
+.tab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.tab .count {
+  background: var(--accent); color: var(--accent-ink); font-size: 12px; min-width: 20px; height: 20px;
+  border-radius: 999px; display: inline-grid; place-items: center; padding: 0 6px;
+}
+.tab .count[hidden], [hidden] { display: none !important; }
+
+/* ---------- generic ---------- */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); padding: 22px; }
+h1, h2, h3 { margin: 0; line-height: 1.2; }
+h2 { font-size: 18px; font-weight: 800; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.btn {
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  font: inherit; font-weight: 700; font-size: 14px; padding: 8px 16px; border-radius: 999px;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.btn:hover { border-color: var(--accent-soft-2); background: var(--accent-soft); }
+.btn:active { transform: translateY(1px) scale(.98); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.05); }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.tiny { padding: 5px 11px; font-size: 13px; }
+.btn.icon { padding: 7px; }
+.btn i { font-size: 16px; }
+:focus-visible { outline: 3px solid var(--accent-soft-2); outline-offset: 2px; }
+
+label.field { display: grid; gap: 6px; font-weight: 700; font-size: 13px; }
+label.field .help { font-weight: 400; color: var(--muted); }
+input, textarea, select {
+  font: inherit; font-weight: 400; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line); border-radius: var(--r-input); padding: 10px 12px; width: 100%;
+}
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+textarea { resize: vertical; min-height: 140px; }
+::placeholder { color: var(--muted); opacity: .8; }
+
+.pill {
+  display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px;
+  font-size: 12px; font-weight: 800; white-space: nowrap; background: var(--surface-2); color: var(--muted);
+}
+.pill.s-applied, .pill.s-heard-back { background: var(--accent-soft); color: var(--accent); }
+.pill.s-interviewing, .pill.s-offer { background: var(--accent); color: var(--accent-ink); }
+.pill.s-rejected, .pill.s-ghosted, .pill.s-withdrawn { text-decoration: line-through; opacity: .75; }
+.pill.due { background: var(--accent-soft); color: var(--accent); }
+
+.view { display: none; }
+.view.on { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  .view.on { animation: rise .35s cubic-bezier(.16, 1, .3, 1); }
+  .btn, .tab { transition: background .2s, border-color .2s, transform .1s; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ---------- home ---------- */
+.home { display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; }
+.home .tip { align-self: stretch; }
+.jobs-home { grid-column: 1 / -1; }
+.jobs-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.jobs-head p { margin: 2px 0 0; }
+.strengths { margin: 12px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--good-soft); color: var(--good); font-weight: 700; }
+.home-jobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+.home-job { text-align: left; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit;
+            border-radius: 16px; padding: 14px; cursor: pointer; display: grid; gap: 6px; align-content: start; }
+.home-job:hover { border-color: var(--accent-soft-2); background: var(--accent-soft); }
+.home-job .t { font-weight: 800; line-height: 1.3; }
+.home-job .c { color: var(--muted); font-size: 13px; font-weight: 600; }
+.home-job .fit { justify-self: start; }
+.hello { display: grid; grid-template-columns: 1fr; gap: 24px; align-items: center; background: var(--accent-soft); border-color: var(--accent-soft-2); }
+.hello h1 { font-size: 30px; font-weight: 800; letter-spacing: -.01em; }
+.hello p { margin: 8px 0 0; font-size: 17px; max-width: 46ch; }
+.ring {
+  --pct: 0;
+  width: 132px; aspect-ratio: 1; border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--pct) * 1%), var(--surface) 0);
+  display: grid; place-items: center;
+}
+.ring > div { width: 104px; aspect-ratio: 1; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; text-align: center; }
+.ring b { font-size: 28px; line-height: 1; display: block; }
+.ring span { font-size: 12px; color: var(--muted); font-weight: 700; }
+.goal { display: flex; align-items: center; gap: 6px; justify-content: center; margin-top: 8px; font-size: 13px; color: var(--muted); font-weight: 700; }
+
+.garden { grid-column: 1; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 14px; }
+.day { border-radius: 16px; background: var(--surface-2); padding: 12px 6px 10px; text-align: center; min-height: 112px; display: flex; flex-direction: column; justify-content: space-between; }
+.day.today { outline: 2px solid var(--accent); outline-offset: -2px; }
+.day .flowers { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; color: var(--accent); font-size: 22px; }
+.day .flowers .seed { color: var(--muted); opacity: .45; font-size: 20px; }
+.day .lbl { font-size: 12px; font-weight: 800; color: var(--muted); }
+
+.stats { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-content: start; }
+.stat { padding: 18px; }
+.stat i { font-size: 22px; color: var(--accent); }
+.stat b { display: block; font-size: 30px; font-weight: 800; line-height: 1.1; margin-top: 6px; }
+.stat span { font-size: 13px; color: var(--muted); font-weight: 700; }
+.stat.wide { grid-column: span 2; }
+.tip { background: var(--surface-2); box-shadow: none; }
+.tip p { margin: 6px 0 0; }
+
+.next { grid-column: 1 / -1; }
+.next-list { display: grid; gap: 8px; margin-top: 14px; }
+.next-item { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.next-item > i { font-size: 22px; color: var(--accent); }
+.next-item b { display: block; }
+.pipeline { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+/* ---------- forest ---------- */
+:root {
+  --sky-1: #fde3d3; --sky-2: #fff4ea; --sun: #ffd39a; --cloud: #fffaf5;
+  --hill-back: #d3e5b6; --hill-front: #b7d58f; --hill-edge: #9fc477;
+  --trunk: #a36f4c; --trunk-dark: #8a5a3b;
+  --leaf: #79bd67; --leaf-dark: #5ea456; --leaf-light: #a3d78c;
+  --pine: #4f9a64; --pine-light: #74b87f;
+  --blossom: #f5b1c4; --blossom-dark: #ee93ae; --blossom-light: #fcd3de;
+  --fruit: #f19a5b; --soil: #b98a62; --scene-shadow: rgb(110 70 40 / .16); --stars: 0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sky-1: #2b2140; --sky-2: #4a3150; --sun: #f6e3bd; --cloud: #5a4565;
+    --hill-back: #3c5844; --hill-front: #4a6c4c; --hill-edge: #3e5e41;
+    --trunk: #8a5e42; --trunk-dark: #6f4a33;
+    --leaf: #6aa95b; --leaf-dark: #538f4b; --leaf-light: #8cc37a;
+    --pine: #3f8155; --pine-light: #5d9e6a;
+    --blossom: #e79ab2; --blossom-dark: #d87f9b; --blossom-light: #f2bccd;
+    --scene-shadow: rgb(0 0 0 / .25); --stars: .85;
+  }
+}
+.forest { padding: 0; overflow: hidden; margin-bottom: 18px; }
+.forest-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 22px 4px; flex-wrap: wrap; }
+.forest-head p { margin: 2px 0 0; }
+.forest-stats { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.forest svg { display: block; width: 100%; height: auto; }
+.forest .scene-wrap { margin: 10px 12px 12px; border-radius: 14px; overflow: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .sway { animation: sway 4.5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  .pop { animation: grow-pop .9s cubic-bezier(.34, 1.56, .64, 1); transform-box: fill-box; transform-origin: 50% 100%; }
+}
+@keyframes sway { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+@keyframes grow-pop { from { transform: scale(.55); } to { transform: scale(1); } }
+
+/* ---------- my cv ---------- */
+.cv { display: grid; grid-template-columns: 230px 1fr; gap: 18px; align-items: start; }
+.cv-nav { position: sticky; top: 16px; display: grid; gap: 2px; padding: 12px; }
+.cv-nav button { text-align: left; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 700; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.cv-nav button:hover { background: var(--accent-soft); color: var(--text); }
+.cv-intro { margin-bottom: 14px; }
+.cv-intro h1 { font-size: 24px; font-weight: 800; }
+.cv-sec { margin-bottom: 14px; scroll-margin-top: 16px; }
+.cv-sec-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.cv-sec textarea { min-height: 280px; font-size: 14px; line-height: 1.55; }
+.md { max-width: 78ch; }
+.md h4 { font-size: 15px; font-weight: 800; margin: 18px 0 6px; }
+.md h4:first-child { margin-top: 4px; }
+.md p { margin: 6px 0; }
+.md ul { margin: 4px 0; padding-left: 20px; }
+.md li { margin: 2px 0; }
+.md li::marker { color: var(--accent); }
+.md .hint { color: var(--muted); font-style: italic; font-size: 13px; }
+.md .verify { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 800; }
+.md hr { border: 0; border-top: 1px dashed var(--line); margin: 14px 0; }
+.md code { background: var(--surface-2); padding: 1px 6px; border-radius: 6px; font-size: 13px; }
+.edit-help { font-size: 13px; color: var(--muted); }
+
+/* ---------- inbox ---------- */
+.inbox { display: block; }
+.inbox-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.inbox-bar h2 { font-size: 20px; font-weight: 800; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 10px; margin: 0; padding: 0; }
+.add-form { display: grid; gap: 14px; position: sticky; top: 16px; }
+.batch { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--accent-soft); border-color: var(--accent-soft-2); margin-bottom: 14px; }
+.batch code { background: var(--surface); padding: 2px 8px; border-radius: 8px; font-weight: 700; }
+.post { display: grid; gap: 8px; margin-bottom: 12px; }
+.post-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.post-head h3 { font-size: 16px; font-weight: 800; }
+.post pre {
+  white-space: pre-wrap; font: inherit; margin: 0; color: var(--muted);
+  max-height: 4.5em; overflow: hidden; mask-image: linear-gradient(#000 60%, transparent);
+}
+.post.open pre { max-height: none; mask-image: none; }
+.post-foot { display: flex; justify-content: center; }
+
+/* ---------- tracker ---------- */
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.filters .btn[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.search { position: relative; width: 240px; }
+.search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.search input { padding-left: 36px; border-radius: 999px; }
+.table { padding: 6px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 800; padding: 10px 12px; white-space: nowrap; }
+td { padding: 12px; vertical-align: middle; border-top: 1px solid var(--line); white-space: nowrap; }
+td:first-child { white-space: normal; min-width: 180px; }
+tbody tr:hover td { background: var(--surface-2); }
+td .co { font-weight: 800; }
+td .role { color: var(--muted); font-size: 13px; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.empty { text-align: center; padding: 48px 20px; color: var(--muted); }
+.empty i { font-size: 44px; color: var(--accent); display: block; margin-bottom: 10px; }
+.empty b { color: var(--text); display: block; font-size: 17px; margin-bottom: 4px; }
+
+/* ---------- dialog & toast ---------- */
+dialog { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); color: var(--text); padding: 0; width: min(640px, 94vw); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgb(30 15 25 / .35); }
+dialog form { padding: 24px; display: grid; gap: 14px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.dlg-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+  background: var(--text); color: var(--bg); font-weight: 700; padding: 12px 20px; border-radius: 999px;
+  display: flex; align-items: center; gap: 8px; box-shadow: var(--shadow); z-index: 10; max-width: 92vw;
+}
+.toast[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) { .toast:not([hidden]) { animation: pop .3s cubic-bezier(.16, 1, .3, 1); } }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.error { background: var(--accent-soft); color: var(--accent); border-radius: 14px; padding: 12px 16px; font-weight: 700; margin-bottom: 14px; }
+
+/* ---------- search ---------- */
+:root { --good: #2f8f6b; --good-soft: #e3f3ec; --warn: #a77b0c; --warn-soft: #fbf1d6; --bad: #c2453f; --bad-soft: #fbe5e3; }
+@media (prefers-color-scheme: dark) {
+  :root { --good: #6fcfa6; --good-soft: #1f3a30; --warn: #e6c25a; --warn-soft: #3a3120; --bad: #f08a84; --bad-soft: #3e2424; }
+}
+.search-page { max-width: 860px; margin: 0 auto; }
+.search-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--accent-soft); border-color: var(--accent-soft-2); margin-bottom: 14px; }
+.search-bar .info { display: grid; gap: 2px; }
+.search-bar .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn[disabled] { opacity: .55; cursor: not-allowed; transform: none; }
+.job { margin-bottom: 12px; padding: 18px 20px; }
+.job-top { display: flex; gap: 12px; align-items: flex-start; }
+.job-title { flex: 1; font-weight: 800; font-size: 17px; line-height: 1.3; }
+.fit { min-width: 52px; text-align: center; border-radius: 999px; padding: 3px 10px; font-weight: 800; font-size: 14px; background: var(--surface-2); color: var(--muted); }
+.fit.hi { background: var(--good-soft); color: var(--good); }
+.fit.mid { background: var(--warn-soft); color: var(--warn); }
+.fit.lo { background: var(--bad-soft); color: var(--bad); }
+.job-co { color: var(--muted); margin: 2px 0 10px; font-weight: 600; }
+.job-co code { font-size: 12px; background: var(--surface-2); padding: 1px 6px; border-radius: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.match { margin-top: 12px; font-size: 14px; display: grid; gap: 4px; }
+.match .row { display: grid; grid-template-columns: 84px 1fr; gap: 8px; }
+.match .lbl { color: var(--muted); font-weight: 800; font-size: 13px; }
+.m-have { color: var(--good); } .m-miss { color: var(--bad); } .m-check { color: var(--warn); }
+.job details { margin-top: 10px; }
+.job summary { cursor: pointer; color: var(--accent); font-weight: 700; font-size: 14px; }
+.job .desc { white-space: pre-wrap; font-size: 14px; margin-top: 8px; max-height: 420px; overflow: auto; color: var(--text); }
+.job-actions { display: flex; gap: 8px; margin-top: 14px; justify-content: flex-end; flex-wrap: wrap; }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.checks label { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; }
+.checks input { width: auto; }
+#critDlg .field { display: grid; gap: 6px; font-weight: 700; font-size: 13px; }
+#critDlg .field .help { font-weight: 400; color: var(--muted); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--bg); border: 1px solid var(--line);
+        border-radius: var(--r-input); padding: 6px 8px; cursor: text; font-weight: 400; }
+.tags:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.tag { display: inline-flex; align-items: center; gap: 4px; background: var(--accent-soft); color: var(--text);
+       border-radius: 999px; padding: 3px 4px 3px 11px; font-size: 13px; font-weight: 700; }
+.tag button { border: 0; background: transparent; color: var(--muted); cursor: pointer; width: 20px; height: 20px;
+              border-radius: 50%; display: grid; place-items: center; font-size: 14px; padding: 0; }
+.tag button:hover { background: var(--accent-soft-2); color: var(--text); }
+.tags input { border: 0; background: transparent; padding: 4px; flex: 1; min-width: 140px; width: auto; box-shadow: none !important; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; align-items: start; }
+.job-meta { display: flex; align-items: center; gap: 10px; flex: none; }
+.posted { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.left-off { display: flex; align-items: center; gap: 14px; margin: 6px 0 18px; color: var(--accent); }
+.left-off::before, .left-off::after { content: ""; flex: 1; border-top: 2px dashed var(--accent-soft-2, var(--line)); }
+.left-off span { display: grid; justify-items: center; gap: 2px; font-weight: 800; font-size: 14px; }
+.left-off span i { font-size: 22px; }
+.left-off small { color: var(--muted); font-weight: 600; font-size: 12px; }
+@media (prefers-reduced-motion: no-preference) { .left-off i { animation: leftoff-sway 3s ease-in-out infinite; transform-origin: 50% 100%; } }
+@keyframes leftoff-sway { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+.credit-warn { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 10px 14px; border-radius: 12px;
+  background: var(--warn-soft); color: var(--warn); font-weight: 700; font-size: 14px; }
+.credit-warn i { font-size: 18px; flex: none; margin-top: 1px; }
+.find-box { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.find-box i { color: var(--muted); }
+.find-box input { border: 0; background: transparent; padding: 6px 0; width: 160px; font-size: 13px; outline: none; box-shadow: none; }
+.settings { max-width: 760px; margin: 0 auto; display: grid; gap: 16px; }
+.settings h1 { font-size: 26px; font-weight: 800; }
+.set-card { display: grid; gap: 14px; }
+.set-card h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 800; }
+.set-card h2 i { color: var(--accent); font-size: 22px; }
+.set-status { padding: 10px 14px; border-radius: 12px; background: var(--surface-2); font-size: 14px; font-weight: 600; }
+.set-status.good { background: var(--good-soft); color: var(--good); }
+.set-status.warn { background: var(--warn-soft); color: var(--warn); }
+.set-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.radio-row { display: flex; align-items: baseline; gap: 8px; font-weight: 600; cursor: pointer; }
+.radio-row input { width: auto; accent-color: var(--accent); }
+.radio-row .help { display: block; word-break: break-all; }
+.bk-list summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+.bk-list div { margin-top: 8px; line-height: 1.8; }
+.sort-pick { width: auto; padding: 6px 10px; font-size: 13px; border-radius: 999px; }
+.pill.tidied { background: var(--surface-2); color: var(--muted); }
+@media (max-width: 560px) { .grid3 { grid-template-columns: 1fr; } }
+.big-toggle { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 16px;
+  background: var(--surface-2, rgba(127,127,127,.08)); border: 1px solid var(--line, rgba(127,127,127,.2)); cursor: pointer; font-size: 15px; }
+.big-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.big-toggle .track { flex: none; position: relative; width: 56px; height: 32px; border-radius: 999px; background: var(--muted); opacity: .55; transition: background .2s, opacity .2s; }
+.big-toggle .knob { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+.big-toggle input:checked + .track { background: var(--accent); opacity: 1; }
+.big-toggle input:checked + .track .knob { transform: translateX(24px); }
+.big-toggle input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 3px; }
+.big-toggle .help { display: block; font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.job.unread { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+.new-badge { display: inline-block; vertical-align: 2px; margin-right: 8px; padding: 2px 8px; border-radius: 999px;
+  background: var(--accent); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; }
+.job.won { border-color: var(--good); box-shadow: inset 4px 0 0 var(--good); }
+.job.closed { box-shadow: inset 4px 0 0 var(--line); }
+.applied-banner { display: flex; align-items: center; gap: 8px; margin: -2px 0 4px; padding: 8px 12px; border-radius: 12px;
+  background: var(--good-soft); color: var(--good); font-weight: 800; font-size: 14px; }
+.applied-banner i { font-size: 18px; }
+.job.closed .applied-banner { background: var(--surface-2); color: var(--muted); }
+.pill.applied { background: var(--good-soft); color: var(--good); }
+.pill.tracked { background: var(--warn-soft); color: var(--warn); }
+.area-row { display: grid; grid-template-columns: 1fr 130px; gap: 8px; }
+#areaTowns summary { cursor: pointer; color: var(--accent); font-weight: 700; }
+#areaTowns p { margin: 6px 0 0; }
+.lang-rows { display: grid; gap: 6px; }
+.lang-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; }
+
+/* ---------- mobile ---------- */
+@media (max-width: 860px) {
+  .wrap { padding: 0 14px 48px; }
+  .top { grid-template-columns: 1fr; justify-items: center; height: auto; padding: 14px 0; }
+  .top .brand { justify-self: center; }
+  .home, .inbox, .cv { grid-template-columns: 1fr; }
+  .cv-nav { position: static; display: flex; flex-wrap: wrap; }
+  .next, .jobs-home { grid-column: 1; }
+  .home-jobs { grid-template-columns: 1fr; }
+  .hello { grid-template-columns: 1fr; }
+  .add-form { position: static; }
+  .days { gap: 4px; }
+  .grid2 { grid-template-columns: 1fr; }
+  .search { width: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><i class="ph-fill ph-plant"></i> Sprout</div>
+    <nav class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="home" aria-selected="true"><i class="ph ph-house-simple"></i> Home</button>
+      <button class="tab" role="tab" data-tab="search" aria-selected="false"><i class="ph ph-magnifying-glass"></i> Search <span class="count" id="searchCount" hidden></span></button>
+      <button class="tab" role="tab" data-tab="inbox" aria-selected="false"><i class="ph ph-tray"></i> Inbox <span class="count" id="inboxCount" hidden></span></button>
+      <button class="tab" role="tab" data-tab="tracker" aria-selected="false"><i class="ph ph-list-checks"></i> Tracker</button>
+      <button class="tab" role="tab" data-tab="cv" aria-selected="false"><i class="ph ph-identification-card"></i> My CV</button>
+      <button class="tab" role="tab" data-tab="settings" aria-selected="false"><i class="ph ph-gear-six"></i> Settings</button>
+    </nav>
+  </header>
+
+  <div id="err" class="error" hidden></div>
+
+  <!-- HOME -->
+  <section class="view on" id="view-home">
+    <div class="card forest">
+      <div class="forest-head">
+        <div><h2>Your forest</h2><p class="muted small" id="forestMsg"></p></div>
+        <div class="forest-stats" id="forestStats"></div>
+      </div>
+      <div class="scene-wrap" id="forestScene"></div>
+    </div>
+    <div class="home">
+      <div class="card hello">
+        <div>
+          <h1 id="hello"></h1>
+          <p id="cheer"></p>
+        </div>
+      </div>
+
+      <div class="card tip"><h2><i class="ph ph-lightbulb"></i> Tip of the day</h2><p id="tip"></p></div>
+
+      <div class="card jobs-home">
+        <div class="jobs-head">
+          <div><h2>Jobs for you</h2><p class="muted small" id="homeJobsInfo"></p></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap">
+            <button class="btn" data-go="search"><i class="ph ph-list-magnifying-glass"></i> See all</button>
+            <button class="btn primary" id="homeSearch"><i class="ph ph-magnifying-glass"></i> Search now</button>
+          </div>
+        </div>
+        <p class="strengths" id="homeStrengths" hidden></p>
+        <div class="home-jobs" id="homeJobs"></div>
+      </div>
+
+      <div class="card next">
+        <h2>Up next</h2>
+        <div class="next-list" id="nextList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INBOX -->
+  <section class="view" id="view-inbox">
+    <div class="inbox">
+      <div>
+        <div class="inbox-bar">
+          <h2>Job inbox</h2>
+          <button class="btn primary" id="newPost"><i class="ph ph-plus-circle"></i> New job posting</button>
+        </div>
+        <div class="card batch" id="batchBar" hidden>
+          <div><b id="batchCount"></b><div class="muted small">When you're ready, ask Claude <code>process the inbox</code> to tailor them all in one go.</div></div>
+          <button class="btn" id="copyCmd"><i class="ph ph-copy"></i> Copy</button>
+        </div>
+        <div id="posts"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SEARCH -->
+  <section class="view" id="view-search">
+    <div class="search-page">
+      <div class="card search-bar">
+        <div class="info">
+          <h2>Find new jobs</h2>
+          <span class="muted small" id="searchInfo">Loading…</span>
+          <div class="credit-warn" id="creditWarn" hidden></div>
+        </div>
+        <div class="btns">
+          <button class="btn" id="openCriteria"><i class="ph ph-sliders-horizontal"></i> Criteria</button>
+          <button class="btn" id="openShow"><i class="ph ph-eye"></i> Show on cards</button>
+          <button class="btn primary" id="runSearch"><i class="ph ph-magnifying-glass"></i> Search now</button>
+        </div>
+      </div>
+      <div class="toolbar"><div class="filters" id="searchFilters"></div><span class="muted small">Keep sends a job to your Inbox.</span>
+        <label class="find-box"><i class="ph ph-magnifying-glass"></i><input type="search" id="searchText" placeholder="Find in these jobs" aria-label="Find in these jobs"></label>
+        <select class="sort-pick" id="searchSort" aria-label="Sort jobs"><option value="fit">Best fit first</option><option value="newest">Newest first</option></select>
+        <button class="btn tiny" id="markAllRead" hidden><i class="ph ph-checks"></i> Mark all as read</button></div>
+      <div id="jobList"></div>
+    </div>
+  </section>
+
+  <!-- TRACKER -->
+  <section class="view" id="view-tracker">
+    <div class="toolbar">
+      <div class="filters" id="filters"></div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+        <div class="search"><i class="ph ph-magnifying-glass"></i><input id="q" placeholder="Search company or role" aria-label="Search"></div>
+        <button class="btn primary" id="newApp"><i class="ph ph-plus"></i> Add job</button>
+      </div>
+    </div>
+    <div class="card table"><table>
+      <thead><tr><th>Job</th><th>Status</th><th>Applied</th><th>Follow up</th><th>Interview</th><th>Fit</th><th style="text-align:right">Next step</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table><div id="rowsEmpty"></div></div>
+  </section>
+
+  <!-- MY CV -->
+  <section class="view" id="view-settings">
+    <div class="settings">
+      <h1>Settings</h1>
+
+      <form class="card set-card" id="tsForm">
+        <h2><i class="ph-fill ph-key"></i> Job search (TheirStack)</h2>
+        <p class="muted small">Sprout's Search tab finds jobs through TheirStack. A free account gives 350 credits a month; each job found uses 1.</p>
+        <div class="set-status" id="tsStatus"></div>
+        <label class="field">API key
+          <input id="tsKey" type="password" autocomplete="off">
+          <span class="help">Find it at theirstack.com > Settings > API key. It's kept only on this computer.</span>
+        </label>
+        <div class="set-actions">
+          <a class="btn ghost" href="https://app.theirstack.com" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i> Open TheirStack</a>
+          <button class="btn ghost" type="button" id="tsRemove" hidden><i class="ph ph-trash"></i> Remove key</button>
+          <button class="btn primary" type="submit"><i class="ph ph-check"></i> Save key</button>
+        </div>
+      </form>
+
+      <form class="card set-card" id="bkForm">
+        <h2><i class="ph-fill ph-floppy-disk"></i> Backups</h2>
+        <p class="muted small">Once a day Sprout copies your tracker, inbox, CV, notes, tailored CVs and saved jobs into a folder named after the date.</p>
+        <label class="big-toggle">
+          <input type="checkbox" name="backup_enabled" role="switch">
+          <span class="track" aria-hidden="true"><span class="knob"></span></span>
+          <span><b>Back up every day</b><span class="help">Runs the first time Sprout is opened each day.</span></span>
+        </label>
+        <div class="set-status" id="bkStatus"></div>
+        <div class="field">Where to save them
+          <label class="radio-row"><input type="radio" name="where" value="auto"> <span>Automatic <span class="help" id="bkAuto"></span></span></label>
+          <label class="radio-row"><input type="radio" name="where" value="custom"> <span>This folder:</span></label>
+          <input name="backup_dir" placeholder="e.g. D:\Sprout backups">
+          <span class="help">Best somewhere that isn't only this computer: OneDrive, a USB stick or another drive.</span>
+        </div>
+        <label class="field" style="max-width:220px">Keep backups for (days)<input name="backup_keep" type="number" min="1" max="365"></label>
+        <div class="set-actions">
+          <button class="btn ghost" type="button" id="bkOpen"><i class="ph ph-folder-open"></i> Open folder</button>
+          <button class="btn" type="button" id="bkNow"><i class="ph ph-floppy-disk"></i> Back up now</button>
+          <button class="btn primary" type="submit"><i class="ph ph-check"></i> Save</button>
+        </div>
+        <details class="bk-list"><summary>All backups</summary><div id="bkDates" class="muted small"></div></details>
+        <p class="muted small">To restore: open a backup folder and copy the files you need back into your job-search folder, with Sprout closed.</p>
+      </form>
+    </div>
+  </section>
+
+  <section class="view" id="view-cv">
+    <div class="cv">
+      <nav class="card cv-nav" id="cvNav" aria-label="CV sections"></nav>
+      <div>
+        <div class="cv-intro">
+          <h1 id="cvTitle">My CV</h1>
+          <p class="muted" style="margin:4px 0 0">Everything about you, in one place. The AI picks from this for every application, so the more detail here, the better.
+            <span id="cvVerify"></span></p>
+        </div>
+        <div id="cvSections"></div>
+        <button class="btn" id="cvAdd"><i class="ph ph-plus"></i> Add a section</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- edit dialog -->
+<dialog id="postDlg">
+  <form method="dialog" id="addPost">
+    <h2 id="postDlgTitle">New job posting</h2>
+    <label class="field">Company and role
+      <input name="title" placeholder="e.g. Gonzales Sevmhy, Automaticien">
+      <span class="help">Optional. Claude will work it out from the posting.</span>
+    </label>
+    <label class="field">Job posting link
+      <input name="link" type="url" placeholder="https://...">
+    </label>
+    <label class="field">Company website
+      <input name="company_link" type="url" placeholder="https://...">
+      <span class="help">Optional. Helps Claude personalise the cover letter.</span>
+    </label>
+    <label class="field">Posting text
+      <textarea name="text" required placeholder="Paste the full job description here"></textarea>
+    </label>
+    <menu class="dlg-actions">
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" value="save" id="postSave"><i class="ph ph-plus-circle"></i> Add to inbox</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog id="dlg">
+  <form method="dialog" id="appForm">
+    <h2 id="dlgTitle">Edit job</h2>
+    <div class="grid2">
+      <label class="field">Company<input name="Company" required></label>
+      <label class="field">Role<input name="Role" required></label>
+      <label class="field">Location<input name="Location"></label>
+      <label class="field">Status<select name="Status"></select></label>
+      <label class="field">Date applied<input name="Date Applied" type="date"></label>
+      <label class="field">Follow-up date<input name="Follow-up Date" type="date"></label>
+      <label class="field">Interview date<input name="Interview Date" type="date"></label>
+      <label class="field">Fit (1 to 5)<input name="Fit (1-5)" type="number" min="1" max="5"></label>
+      <label class="field">Salary<input name="Salary"></label>
+      <label class="field">Contact person<input name="Contact"></label>
+      <label class="field">Link<input name="Link"></label>
+      <label class="field">Source<input name="Source" placeholder="LinkedIn, Indeed, referral..."></label>
+    </div>
+    <label class="field">Notes<textarea name="Notes" style="min-height:90px"></textarea></label>
+    <div class="muted small" id="dlgFolder"></div>
+    <div class="dlg-foot">
+      <button class="btn ghost" type="button" id="delApp"><i class="ph ph-trash"></i> Delete</button>
+      <div style="display:flex; gap:8px">
+        <button class="btn" value="cancel" formnovalidate>Cancel</button>
+        <button class="btn primary" value="save"><i class="ph ph-check"></i> Save</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<!-- interview date dialog -->
+<dialog id="ivDlg">
+  <form method="dialog" style="gap:14px">
+    <h2>Interview booked!</h2>
+    <label class="field">When is it?<input type="date" name="d" required></label>
+    <p class="muted small" style="margin:0">I'll set a reminder to send a thank-you note the day after.</p>
+    <div class="dlg-foot" style="justify-content:flex-end">
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" value="ok"><i class="ph ph-calendar-check"></i> Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- search criteria dialog -->
+<dialog id="critDlg">
+  <form method="dialog" id="critForm">
+    <h2>Search criteria</h2>
+    <p class="muted small" style="margin:0">Used by the next search. Type and press Enter to add; click × to remove.</p>
+    <label class="big-toggle">
+      <input type="checkbox" name="hide_tracked" role="switch">
+      <span class="track" aria-hidden="true"><span class="knob"></span></span>
+      <span><b>Hide jobs already in my Tracker or Inbox</b>
+        <span class="help">Same ad link, or the same company with a very similar title (also catches the same job on another site).</span></span>
+    </label>
+    <div class="field">Job titles to search for
+      <div class="tags" id="tagKeywords"></div>
+      <span class="help">A job matches if its title contains all the words of one of these.</span>
+    </div>
+    <div class="field">Skip jobs whose title contains
+      <div class="tags" id="tagExclude"></div>
+    </div>
+    <div class="field">Area
+      <div class="area-row">
+        <input name="area_city" placeholder="City, e.g. Lyon">
+        <select name="area_radius_km">
+          <option value="10">+ 10 km</option><option value="20">+ 20 km</option><option value="30">+ 30 km</option>
+          <option value="40">+ 40 km</option><option value="50">+ 50 km</option><option value="75">+ 75 km</option>
+        </select>
+      </div>
+      <details class="help" id="areaTowns"></details>
+    </div>
+    <div class="field">Also include these places
+      <div class="tags" id="tagExtra"></div>
+      <span class="help">Optional. Towns outside the area. With no area and nothing here, the search covers all of France.</span>
+    </div>
+    <div class="field">Contracts to keep
+      <div class="checks" id="contractChecks"></div>
+      <span class="help">None ticked = any. Jobs whose contract isn't stated are always shown.</span>
+    </div>
+    <div class="grid2">
+      <label class="field">Minimum salary (€/year)<input name="min_salary" type="number" min="0" step="1000"><span class="help">Only checked when the ad states a salary.</span></label>
+      <label class="field">Workplace<select name="remote"><option value="">Any</option><option value="hybrid,remote">Hybrid or remote only</option><option value="remote">Remote only</option></select></label>
+    </div>
+    <h2 style="font-size:16px; margin-top:6px">About you (for the match)</h2>
+    <div class="field">Languages you speak
+      <div id="langRows" class="lang-rows"></div>
+      <div><button class="btn tiny" type="button" id="addLang"><i class="ph ph-plus"></i> Add a language</button></div>
+      <span class="help">Ads asking for a language you don't list show it as Missing; asking "fluent" above your level shows under Check.</span>
+    </div>
+    <div class="grid2">
+      <label class="field">Years of experience<input name="years_experience" type="number" min="0" max="50"><span class="help">Empty = don't compare.</span></label>
+      <label class="field">Degree level (Bac+…)<input name="degree_level" type="number" min="0" max="8"><span class="help">e.g. 5 for a master's. Empty = don't compare.</span></label>
+    </div>
+    <div class="grid3">
+      <label class="field">Jobs per search<input name="max_jobs_per_run" type="number" min="1" max="25"><span class="help">Each job costs 1 TheirStack credit.</span></label>
+      <label class="field">Searches per day<input name="fetch_limit_per_day" type="number" min="1" max="10"></label>
+      <label class="field">Posted in the last (days)<input name="published_within_days" type="number" min="1" max="60"></label>
+      <label class="field">Tidy away after (days)<input name="tidy_after_days" type="number" min="0" max="365"><span class="help">Unread new jobs posted longer ago move to Skipped. 0 = never.</span></label>
+    </div>
+    <div class="dlg-foot" style="justify-content:flex-end">
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" value="save"><i class="ph ph-check"></i> Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- show-on-cards dialog -->
+<dialog id="showDlg">
+  <form method="dialog">
+    <h2>Show on cards</h2>
+    <div class="checks" id="showChecks"></div>
+    <div class="dlg-foot" style="justify-content:flex-end">
+      <button class="btn primary" value="ok"><i class="ph ph-check"></i> Done</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+const STATUSES = ["To Apply", "Applied", "Heard Back", "Interviewing", "Offer", "Rejected", "Ghosted", "Withdrawn"];
+const ACTIVE = ["Applied", "Heard Back", "Interviewing"];
+const CLOSED = ["Rejected", "Ghosted", "Withdrawn"];
+const TIPS = [
+  "Follow up about a week after applying. A short, friendly email is enough.",
+  "Send a thank-you note within 24 hours of an interview. Mention one thing you enjoyed talking about.",
+  "Five tailored applications beat twenty rushed ones.",
+  "Mark a job as ghosted after three weeks of silence, then let it go.",
+  "Keep notes on who you spoke to. Names make follow-ups feel personal.",
+  "Mirror the posting's keywords in your CV. Recruiters and filters look for them.",
+  "Block a fixed slot for applications each week, like any other appointment.",
+  "Rest days count too. A clear head writes better cover letters.",
+];
+const CHEERS = {
+  daily: ["Here's what's new for you today.",
+          "Take your time. The right job is worth waiting for.",
+          "You bring a lot to the table. Let's find a team that sees it.",
+          "One good match is all it takes. Let's see what's out there.",
+          "Fresh day, fresh jobs. Have a look when you're ready.",
+          "Your languages and experience open a lot of doors."],
+  interview: ["You've got an interview coming up. They already like you!"],
+}
+const TOAST = {
+  applied: ["Seed planted! Fingers crossed.", "Sent! Proud of you.", "Off it goes. Nice one!"],
+  followed: ["Follow-up sent. Gentle nudges work.", "Nice! Staying on their radar."],
+  heard: ["They wrote back! Exciting.", "A reply! Things are moving."],
+  interview: ["An interview! You've earned this.", "Interview booked. You've got this!"],
+  thanks: ["Thank-you note sent. Classy move."],
+  offer: ["AN OFFER! Huge congratulations!"],
+  rejected: ["Their loss. The right one is still out there.", "Not this one. Onwards and upwards!"],
+  ghosted: ["Letting it go. More room for better ones."],
+  reopen: ["Back in play!"],
+  saved: ["Saved."],
+  movedApplied: ["Applied! Moved to your Tracker. Well done.", "Sent! It's in your Tracker now."],
+  added: ["Added to your inbox. Ready when you are."],
+  cv: ["Saved to your master CV. Future applications will use it."],
+  tree: ["A tree is fully grown! A new seed has been planted next to it."],
+};
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const iso = d => d.toLocaleDateString("en-CA");
+const today = () => iso(new Date());
+const addDays = (s, n) => { const d = s ? new Date(s + "T12:00:00") : new Date(); d.setDate(d.getDate() + n); return iso(d); };
+const fmt = s => s ? new Date(s + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
+const slug = s => s.toLowerCase().replace(/[^a-z]+/g, "-");
+const $ = s => document.querySelector(s);
+const linkify = s => esc(s).replace(/https?:\/\/[^\s"<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.length > 40 ? u.slice(0, 38) + "..." : u}</a>`);
+
+let apps = [], posts = [], filter = "Active";
+let inboxJobs = {};  // inbox entry id -> job kept from the Search tab
+let goal = +(localStorage.getItem("sproutGoal") || 5);
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (!res.ok) throw new Error(`${res.status} on ${path}`);
+  return res.json();
+}
+async function load() {
+  try {
+    [apps, posts, master] = await Promise.all([api("/api/applications"), api("/api/inbox"), api("/api/master")]);
+    $("#err").hidden = true;
+    try {
+      const kept = await api("/api/search/jobs?status=kept");
+      inboxJobs = Object.fromEntries(kept.filter(j => j.inbox_id).map(j => [j.inbox_id, j]));
+    } catch { inboxJobs = {}; }
+  } catch (e) {
+    $("#err").hidden = false;
+    $("#err").textContent = "Sprout's helper isn't running. Double-click start-tracker.bat in your job-search folder, then come back.";
+  }
+  render();
+}
+let toastT;
+function toast(kind, icon = "ph-heart") {
+  const t = $("#toast");
+  t.innerHTML = `<i class="ph-fill ${icon}"></i> ${esc(pick(TOAST[kind]))}`;
+  t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200);
+}
+
+/* ---------- tabs ---------- */
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + name));
+  localStorage.setItem("sproutTab", name);
+  if (name === "settings" && typeof loadSettings === "function") loadSettings();
+}
+document.querySelectorAll(".tab").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+/* ---------- home ---------- */
+function weekStart() { const d = new Date(); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow); return iso(d); }
+function dueFollowUps() { return apps.filter(a => ACTIVE.includes(a.Status) && a["Follow-up Date"] && a["Follow-up Date"] <= today()); }
+
+function renderHome() {
+  const h = new Date().getHours();
+  $("#hello").textContent = h < 12 ? "Good morning!" : h < 18 ? "Good afternoon!" : "Good evening!";
+  const upcomingIv = apps.some(a => a.Status === "Interviewing" && a["Interview Date"] >= today());
+  const key = upcomingIv ? "interview" : "daily";
+  if ($("#cheer").dataset.key !== key) {
+    $("#cheer").textContent = pick(CHEERS[key]);
+    $("#cheer").dataset.key = key;
+  }
+  if (!$("#tip").textContent) $("#tip").textContent = TIPS[new Date().getDate() % TIPS.length];
+
+  const items = [];
+  apps.filter(a => a.Status === "Interviewing" && a["Interview Date"] >= today())
+    .forEach(a => items.push({ icon: "ph-calendar-star", sort: a["Interview Date"], a, title: `Interview at ${a.Company}`, sub: `${fmt(a["Interview Date"])}. You've got this.` }));
+  dueFollowUps().forEach(a => {
+    const iv = a.Status === "Interviewing";
+    items.push({ icon: iv ? "ph-envelope-simple-open" : "ph-bell-ringing", sort: a["Follow-up Date"], a,
+      title: iv ? `Send a thank-you to ${a.Company}` : `Follow up with ${a.Company}`,
+      sub: `${a.Role}. ${a["Follow-up Date"] < today() ? "Was due " + fmt(a["Follow-up Date"]) : "Due today"}.` });
+  });
+  apps.filter(a => a.Status === "To Apply")
+    .forEach(a => items.push({ icon: "ph-paper-plane-tilt", sort: "9" + a["Date Added"], a, title: `Apply to ${a.Company}`, sub: `${a.Role}. Your CV and letter are ready.` }));
+  if (posts.length) items.push({ icon: "ph-tray", sort: "99", title: `${posts.length} posting${posts.length > 1 ? "s" : ""} in your inbox`, sub: "Ask Claude to process the inbox.", tab: "inbox" });
+  items.sort((x, y) => x.sort.localeCompare(y.sort));
+  $("#nextList").innerHTML = items.length ? items.slice(0, 6).map((it, i) => `
+    <div class="next-item"><i class="ph-fill ${it.icon}"></i><div><b>${esc(it.title)}</b><span class="muted small">${esc(it.sub)}</span></div>
+    <div>${it.tab ? `<button class="btn tiny" data-go="${it.tab}">Open</button>` : actionButtons(it.a, true)}</div></div>`).join("")
+    : `<div class="empty"><i class="ph ph-sun"></i><b>All caught up</b>Nothing waiting on you right now. Enjoy it.</div>`;
+}
+
+/* ---------- actions ---------- */
+const ACTIONS = {
+  applied:  { label: "Applied", icon: "ph-paper-plane-tilt", patch: () => ({ Status: "Applied", "Date Applied": today(), "Last Update": today(), "Follow-up Date": addDays(today(), 7) }) },
+  followed: { label: "Followed up", icon: "ph-arrow-bend-up-right", patch: () => ({ "Last Update": today(), "Follow-up Date": addDays(today(), 7) }) },
+  heard:    { label: "Heard back", icon: "ph-chat-circle-dots", patch: () => ({ Status: "Heard Back", "Last Update": today(), "Follow-up Date": addDays(today(), 5) }) },
+  interview:{ label: "Interview", icon: "ph-calendar-plus", patch: null },
+  thanks:   { label: "Thank-you sent", icon: "ph-envelope-simple", patch: () => ({ "Last Update": today(), "Follow-up Date": addDays(today(), 7) }) },
+  offer:    { label: "Offer", icon: "ph-confetti", patch: () => ({ Status: "Offer", "Last Update": today(), "Follow-up Date": "" }) },
+  rejected: { label: "Rejected", icon: "ph-x", patch: () => ({ Status: "Rejected", "Last Update": today(), "Follow-up Date": "" }) },
+  ghosted:  { label: "No reply", icon: "ph-ghost", patch: () => ({ Status: "Ghosted", "Last Update": today(), "Follow-up Date": "" }) },
+  reopen:   { label: "Reopen", icon: "ph-arrow-counter-clockwise", patch: () => ({ Status: "Applied", "Last Update": today(), "Follow-up Date": addDays(today(), 7) }) },
+};
+function nextActions(a) {
+  switch (a.Status) {
+    case "To Apply": return ["applied"];
+    case "Applied": return ["followed", "heard", "interview", "rejected", "ghosted"];
+    case "Heard Back": return ["interview", "followed", "rejected"];
+    case "Interviewing": return ["thanks", "interview", "offer", "rejected"];
+    case "Offer": return [];
+    default: return ["reopen"];
+  }
+}
+function actionButtons(a, compact) {
+  let ks = nextActions(a);
+  if (compact) ks = ks.slice(0, 2);
+  return `<div class="actions">${ks.map(k => `<button class="btn tiny" data-act="${k}" data-id="${esc(a.ID)}"><i class="ph ${ACTIONS[k].icon}"></i> ${ACTIONS[k].label}</button>`).join("")}
+    ${compact ? "" : `<button class="btn tiny icon ghost" data-edit="${esc(a.ID)}" aria-label="Edit ${esc(a.Company)}"><i class="ph ph-pencil-simple"></i></button>`}</div>`;
+}
+async function patchApp(id, patch, kind, icon) {
+  const row = await api(`/api/applications/${id}`, { method: "PATCH", body: patch });
+  apps = apps.map(a => a.ID === id ? row : a);
+  render();
+  if (kind) toast(kind, icon);
+}
+async function runAction(k, id) {
+  if (k === "interview") {
+    const dlg = $("#ivDlg");
+    const a = apps.find(x => x.ID === id);
+    dlg.querySelector("[name=d]").value = a["Interview Date"] || addDays(today(), 3);
+    dlg.returnValue = ""; dlg.showModal();
+    dlg.onclose = () => {
+      if (dlg.returnValue !== "ok") return;
+      const d = dlg.querySelector("[name=d]").value;
+      patchApp(id, { Status: "Interviewing", "Interview Date": d, "Last Update": today(), "Follow-up Date": addDays(d, 1) }, "interview", "ph-star");
+    };
+    return;
+  }
+  const icons = { applied: "ph-flower-tulip", offer: "ph-confetti", rejected: "ph-heart", ghosted: "ph-ghost" };
+  patchApp(id, ACTIONS[k].patch(), k, icons[k] || "ph-heart");
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.act) runAction(b.dataset.act, b.dataset.id);
+  if (b.dataset.edit) openEdit(b.dataset.edit);
+  if (b.dataset.go) showTab(b.dataset.go);
+});
+
+/* ---------- tracker ---------- */
+const FILTERS = ["Active", "To Apply", "Applied", "Heard Back", "Interviewing", "Offer", "Closed", "All"];
+function renderTracker() {
+  $("#filters").innerHTML = FILTERS.map(f => `<button class="btn tiny" aria-pressed="${f === filter}" data-filter="${f}">${f}</button>`).join("");
+  document.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; renderTracker(); });
+  const q = $("#q").value.trim().toLowerCase();
+  const rows = apps.filter(a => {
+    const okF = filter === "All" || (filter === "Active" ? !CLOSED.includes(a.Status) : filter === "Closed" ? CLOSED.includes(a.Status) : a.Status === filter);
+    return okF && (!q || `${a.Company} ${a.Role}`.toLowerCase().includes(q));
+  }).sort((x, y) => (x["Follow-up Date"] || "9").localeCompare(y["Follow-up Date"] || "9") || +y.ID - +x.ID);
+  $("#rows").innerHTML = rows.map(a => {
+    const fu = a["Follow-up Date"];
+    const due = fu && fu <= today() && ACTIVE.includes(a.Status);
+    const job = a.Link ? `<a href="${esc(a.Link)}" target="_blank" rel="noopener" class="co">${esc(a.Company)}</a>` : `<span class="co">${esc(a.Company)}</span>`;
+    return `<tr>
+      <td>${job}<div class="role">${esc(a.Role)}${a.Location ? " · " + esc(a.Location) : ""}</div></td>
+      <td><span class="pill s-${slug(a.Status || "")}">${esc(a.Status || "?")}</span></td>
+      <td>${fmt(a["Date Applied"]) || `<span class="muted">-</span>`}</td>
+      <td>${fu ? `<span class="pill ${due ? "due" : ""}">${due ? '<i class="ph-fill ph-bell-ringing"></i>' : ""}${fmt(fu)}</span>` : `<span class="muted">-</span>`}</td>
+      <td>${fmt(a["Interview Date"]) || `<span class="muted">-</span>`}</td>
+      <td>${a["Fit (1-5)"] ? `${esc(a["Fit (1-5)"])}/5` : `<span class="muted">-</span>`}</td>
+      <td>${actionButtons(a)}</td></tr>`;
+  }).join("");
+  $("#rowsEmpty").innerHTML = rows.length ? "" : apps.length
+    ? `<div class="empty"><i class="ph ph-magnifying-glass"></i><b>Nothing here</b>Try another filter.</div>`
+    : `<div class="empty"><i class="ph ph-plant"></i><b>No jobs tracked yet</b>Add a posting to the inbox and ask Claude to process it, or add one by hand.</div>`;
+}
+$("#q").oninput = renderTracker;
+
+const dlg = $("#dlg"), form = $("#appForm");
+form.Status.innerHTML = STATUSES.map(s => `<option>${s}</option>`).join("");
+let editing = null, fromInbox = null;  // fromInbox: inbox entry to remove once the job is saved to the tracker
+function openEdit(id, prefill = null, inboxId = null) {
+  editing = id; fromInbox = inboxId;
+  const a = id ? apps.find(x => x.ID === id) : (prefill || { Status: "To Apply" });
+  $("#dlgTitle").textContent = id ? `${a.Company}` : inboxId ? "Mark as applied" : "Add a job";
+  for (const el of form.elements) if (el.name) el.value = a[el.name] || "";
+  $("#dlgFolder").textContent = a.Folder ? `CV and letter files: job-search/${a.Folder}` : "";
+  $("#delApp").hidden = !id;
+  dlg.returnValue = ""; dlg.showModal();
+}
+$("#newApp").onclick = () => openEdit(null);
+dlg.onclose = async () => {
+  if (dlg.returnValue !== "save") return;
+  const data = {};
+  for (const el of form.elements) if (el.name) data[el.name] = el.value.trim();
+  data["Last Update"] = today();
+  if (editing) await patchApp(editing, data, "saved", "ph-check-circle");
+  else {
+    const row = await api("/api/applications", { method: "POST", body: data }); apps.push(row);
+    if (fromInbox) {
+      await api(`/api/inbox/${fromInbox}`, { method: "DELETE" });
+      posts = posts.filter(x => x.id !== fromInbox);
+      delete inboxJobs[fromInbox];
+    }
+    render(); toast(fromInbox ? "movedApplied" : "saved", fromInbox ? "ph-paper-plane-tilt" : "ph-check-circle");
+  }
+  fromInbox = null;
+};
+$("#delApp").onclick = async () => {
+  const a = apps.find(x => x.ID === editing);
+  if (!confirm(`Delete ${a.Company} (${a.Role}) from the tracker? This can't be undone.`)) return;
+  await api(`/api/applications/${editing}`, { method: "DELETE" });
+  apps = apps.filter(x => x.ID !== editing);
+  dlg.close(); render();
+};
+
+/* ---------- inbox ---------- */
+// Lines Sprout writes at the top of a kept job's posting (for Claude); the card shows them as tags instead.
+const stripSearchHeader = t => t.replace(/^Found with Sprout Search:.*\n(?:(?:Have|Missing|Check): .*\n)*\n?/, "");
+
+function appliedFromPost(p) {
+  const j = inboxJobs[p.id];
+  const base = { Status: "Applied", "Date Applied": today(), "Follow-up Date": addDays(today(), 7), Link: p.link || "" };
+  if (j) return { ...base, Company: j.company || "", Role: j.title || "", Location: j.location || "",
+    Link: j.url || base.Link, Source: j.site || j.source || "", Salary: salaryOf(j) || "", Notes: `Found with Sprout Search, id ${j.id}` };
+  const t = (p.title || "").trim(), cut = t.indexOf(", ");  // hand-added cards are titled "Company, Role"
+  return { ...base, Company: cut > 0 ? t.slice(0, cut) : "", Role: cut > 0 ? t.slice(cut + 2) : t };
+}
+
+function renderInbox() {
+  $("#inboxCount").hidden = !posts.length;
+  $("#inboxCount").textContent = posts.length;
+  $("#batchBar").hidden = !posts.length;
+  $("#batchCount").textContent = `${posts.length} posting${posts.length === 1 ? "" : "s"} waiting`;
+  $("#posts").innerHTML = posts.length ? posts.map(p => { const j = inboxJobs[p.id]; return `
+    <article class="card post" data-id="${esc(p.id)}">
+      <div class="post-head">
+        <div><h3>${esc(p.title || p.text.split("\n").find(l => l.trim()) || "Untitled posting").slice(0, 90)}</h3>
+          <div class="muted small">${p.added ? "Added " + fmt(p.added) : ""}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">Job posting</a>` : ""}${p.company_link ? ` · <a href="${esc(p.company_link)}" target="_blank" rel="noopener">Company site</a>` : ""}</div></div>
+        <div class="actions">
+          ${j ? jobPosted(j) + jobFit(j) : ""}
+          <button class="btn tiny" data-applied><i class="ph ph-paper-plane-tilt"></i> Mark as applied</button>
+          <button class="btn tiny icon ghost" data-editpost aria-label="Edit posting"><i class="ph ph-pencil-simple"></i></button>
+          <button class="btn tiny icon ghost" data-delpost aria-label="Remove posting"><i class="ph ph-trash"></i></button>
+        </div>
+      </div>
+      ${j ? jobDetails(j) : ""}
+      <pre>${esc(j ? stripSearchHeader(p.text) : p.text)}</pre>
+      <div class="post-foot"><button class="btn tiny" data-expand><i class="ph ph-caret-down"></i> More</button></div>
+    </article>`; }).join("")
+    : `<div class="card empty"><i class="ph ph-tray"></i><b>Your inbox is empty</b>Click <b>New job posting</b> and paste one in. Add as many as you like, then let Claude tailor them in one batch.</div>`;
+}
+$("#posts").addEventListener("click", async e => {
+  const card = e.target.closest(".post"); if (!card) return;
+  const id = card.dataset.id, p = posts.find(x => x.id === id);
+  if (e.target.closest("[data-expand]")) {
+    card.classList.toggle("open");
+    e.target.closest("button").innerHTML = card.classList.contains("open") ? '<i class="ph ph-caret-up"></i> Less' : '<i class="ph ph-caret-down"></i> More';
+  }
+  if (e.target.closest("[data-applied]")) openEdit(null, appliedFromPost(p), id);
+  if (e.target.closest("[data-delpost]")) {
+    if (!confirm("Remove this posting from the inbox?")) return;
+    await api(`/api/inbox/${id}`, { method: "DELETE" });
+    posts = posts.filter(x => x.id !== id); render();
+  }
+  if (e.target.closest("[data-editpost]")) openPost(p);
+});
+// One popup for both a new posting and editing one.
+function openPost(p = null) {
+  const f = $("#addPost");
+  f.reset();
+  if (p) { f.title.value = p.title || ""; f.link.value = p.link || ""; f.company_link.value = p.company_link || ""; f.text.value = p.text || ""; }
+  f.dataset.editing = p ? p.id : "";
+  $("#postDlgTitle").textContent = p ? "Edit job posting" : "New job posting";
+  $("#postSave").innerHTML = p ? '<i class="ph ph-check"></i> Save changes' : '<i class="ph ph-plus-circle"></i> Add to inbox';
+  $("#postDlg").showModal();
+  f.title.focus();
+}
+$("#newPost").onclick = () => openPost();
+$("#addPost").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target;
+  if (e.submitter?.value === "cancel") { $("#postDlg").close(); return; }
+  const body = { title: f.title.value, link: f.link.value, company_link: f.company_link.value, text: f.text.value };
+  try {
+    if (f.dataset.editing) {
+      const p = await api(`/api/inbox/${f.dataset.editing}`, { method: "PATCH", body });
+      posts = posts.map(x => x.id === p.id ? p : x);
+      toast("saved", "ph-check-circle");
+    } else {
+      posts.push(await api("/api/inbox", { method: "POST", body }));
+      toast("added", "ph-tray");
+    }
+  } catch (err) { alert("Couldn't save: " + err.message); return; }
+  $("#postDlg").close(); f.reset(); render();
+};
+$("#copyCmd").onclick = async () => {
+  await navigator.clipboard.writeText("process the inbox");
+  $("#copyCmd").innerHTML = '<i class="ph ph-check"></i> Copied';
+  setTimeout(() => $("#copyCmd").innerHTML = '<i class="ph ph-copy"></i> Copy', 1600);
+};
+
+/* ---------- forest ---------- */
+// Hand-drawn SVG scene (the brief asked for custom art). Trees are drawn with their base at (0,0).
+const PER_TREE = 10;
+const KINDS = ["round", "pine", "cherry", "fruit", "round", "cherry", "pine"];
+const ROWS = [{ y: 250, s: 1.2, cap: 7 }, { y: 214, s: .88, cap: 9 }, { y: 194, s: .68, cap: 12 }, { y: 180, s: .54, cap: 15 }];
+const STAGE_NAMES = ["Seed", "Sprout", "Sprout", "Seedling", "Sapling", "Sapling", "Young tree", "Young tree", "Tree", "Big tree"];
+let prevApplied = null;
+const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const F = v => `style="fill:${v}"`;
+const leafE = (cx, cy, rx, ry, rot, v) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${cx} ${cy})" ${F(v)}/>`;
+
+function plant(kind, stage) {
+  if (stage === 0) return `<ellipse cx="0" cy="0" rx="22" ry="6" ${F("var(--soil)")}/><ellipse cx="0" cy="-4" rx="7" ry="5.5" ${F("var(--trunk)")}/>`;
+  if (stage <= 3) {
+    const h = [0, 20, 30, 40][stage], l = [0, 9, 11, 13][stage];
+    let g = `<ellipse cx="0" cy="0" rx="${10 + stage * 3}" ry="4" ${F("var(--soil)")}/>`;
+    g += `<path d="M0 0 Q ${stage + 1} ${-h / 2} 0 ${-h}" style="stroke:var(--leaf-dark);fill:none" stroke-width="3" stroke-linecap="round"/>`;
+    if (stage >= 2) g += leafE(-5, -h * .45, l * .7, l * .35, -25, "var(--leaf-dark)");
+    g += leafE(-l * .8, -h + 1, l, l * .5, -30, "var(--leaf)") + leafE(l * .8, -h + 1, l, l * .5, 30, "var(--leaf-light)");
+    if (stage === 3) g += leafE(0, -h - l * .7, l * .5, l * .85, 0, "var(--leaf)");
+    return g;
+  }
+  const k = stage - 4, h = 28 + 8 * k, w = 5 + k, r = 15 + 6 * k, full = stage >= 10;
+  const dots = [[-.45, .1], [.35, -.25], [.5, .38], [-.1, .45], [.05, -.55], [-.55, -.35]];
+  let g = `<ellipse cx="0" cy="1" rx="${r * .9}" ry="${4 + k}" ${F("var(--scene-shadow)")}/>`;
+  g += `<path d="M${-w / 2} 0 L${-w * .32} ${-h} L${w * .32} ${-h} L${w / 2} 0 Z" ${F("var(--trunk)")}/>`;
+  if (kind === "pine") {
+    for (let t = 0; t < 3; t++) {
+      const tw = r * 1.1 * (1 - t * .24), base = -h * .45 - t * r * .6, th = r * .95, col = t % 2 ? "var(--pine-light)" : "var(--pine)";
+      g += `<path d="M${-tw} ${base} L0 ${base - th} L${tw} ${base} Z" style="fill:${col};stroke:${col}" stroke-width="${7 + k}" stroke-linejoin="round"/>`;
+    }
+    if (full) g += [[-.4, -.7], [.35, -1.15], [-.15, -1.6], [.25, -.55]].map(([x, y]) => `<circle cx="${x * r}" cy="${-h * .45 + y * r}" r="${r * .09}" ${F("var(--accent)")}/>`).join("");
+    return g;
+  }
+  const [c, cd, cl] = kind === "cherry" ? ["var(--blossom)", "var(--blossom-dark)", "var(--blossom-light)"] : ["var(--leaf)", "var(--leaf-dark)", "var(--leaf-light)"];
+  const cy = -h - r * .55;
+  g += `<circle cx="${-r * .55}" cy="${cy + r * .35}" r="${r * .72}" ${F(cd)}/><circle cx="${r * .55}" cy="${cy + r * .35}" r="${r * .72}" ${F(cd)}/>`;
+  g += `<circle cx="0" cy="${cy}" r="${r}" ${F(c)}/><circle cx="${-r * .35}" cy="${cy - r * .35}" r="${r * .38}" ${F(cl)} opacity=".85"/>`;
+  if (full) {
+    const dc = kind === "fruit" ? "var(--fruit)" : kind === "cherry" ? "var(--blossom-light)" : "var(--accent)";
+    g += dots.map(([x, y]) => `<circle cx="${x * r}" cy="${cy + y * r}" r="${r * .1}" ${F(dc)}/>`).join("");
+  }
+  return g;
+}
+const cloud = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" ${F("var(--cloud)")} opacity=".9"><circle cx="0" cy="0" r="16"/><circle cx="20" cy="-9" r="21"/><circle cx="42" cy="0" r="16"/><rect x="0" y="-2" width="42" height="18" rx="9"/></g>`;
+const tuft = (x, y) => `<path d="M${x} ${y} q 2 -9 5 0 q 2 -7 5 0 q 2 -9 5 0" style="stroke:var(--leaf-dark);fill:none" stroke-width="2" stroke-linecap="round"/>`;
+const flowerDot = (x, y) => `<circle cx="${x}" cy="${y}" r="3.2" ${F("var(--blossom-dark)")}/><circle cx="${x}" cy="${y}" r="1.3" ${F("var(--sun)")}/>`;
+
+function renderForest() {
+  const n = apps.filter(a => a["Date Applied"]).length;
+  const full = Math.floor(n / PER_TREE), stage = n % PER_TREE;
+  const grew = prevApplied !== null && n > prevApplied;
+  if (grew && stage === 0) toast("tree", "ph-tree");
+  prevApplied = n;
+
+  const spots = [];
+  let i = 0;
+  ROWS.forEach((row, ri) => {
+    const mid = (row.cap - 1) / 2, sp = 1000 / (row.cap + 1);
+    const order = Array.from({ length: row.cap }, (_, j) => j).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
+    for (const j of order) {
+      if (i > full) break;
+      spots.push({ i, ri, x: sp * (j + 1) + (rnd(i) - .5) * sp * .45, y: row.y + (rnd(i + 50) - .5) * 6, s: row.s * (.92 + rnd(i + 9) * .16) });
+      i++;
+    }
+  });
+  // the growing plant is always drawn last so bigger trees never hide it
+  const drawRow = ri => spots.filter(p => ri === "growing" ? p.i === full : p.ri === ri && p.i !== full).sort((a, b) => a.y - b.y).map(p => {
+    const growing = p.i === full;
+    const cls = growing ? `sway${grew ? " pop" : ""}` : "";
+    return `<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${p.s.toFixed(3)})"><g class="${cls}">${plant(KINDS[p.i % KINDS.length], growing ? stage : 10)}</g></g>`;
+  }).join("");
+
+  $("#forestScene").innerHTML = `<svg viewBox="0 0 1000 280" role="img" aria-label="Your forest: ${full} grown trees and one growing">
+    <defs><linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky-1)"/><stop offset="1" style="stop-color:var(--sky-2)"/></linearGradient></defs>
+    <rect width="1000" height="280" style="fill:url(#skyGrad)"/>
+    <circle cx="880" cy="64" r="46" ${F("var(--sun)")} opacity=".3"/><circle cx="880" cy="64" r="30" ${F("var(--sun)")}/>
+    <g style="opacity:var(--stars);fill:var(--sun)">${[[60, 30], [240, 22], [330, 70], [420, 28], [640, 64], [700, 20], [960, 120], [520, 100], [90, 110]].map(([x, y], k) => `<circle cx="${x}" cy="${y}" r="${k % 3 ? 1.6 : 2.4}"/>`).join("")}</g>
+    ${cloud(150, 62, 1)}${cloud(560, 44, .8)}${cloud(740, 92, .6)}
+    <path d="M0 196 Q 180 150 380 182 T 760 172 T 1000 168 L1000 280 L0 280 Z" ${F("var(--hill-back)")}/>
+    ${drawRow(3)}${drawRow(2)}${drawRow(1)}
+    <path d="M0 232 Q 250 210 500 228 T 1000 220 L1000 280 L0 280 Z" ${F("var(--hill-front)")}/>
+    <path d="M0 232 Q 250 210 500 228 T 1000 220" style="stroke:var(--hill-edge);fill:none" stroke-width="3" opacity=".6"/>
+    ${drawRow(0)}${drawRow("growing")}
+    ${tuft(60, 262)}${tuft(330, 270)}${tuft(610, 266)}${tuft(930, 260)}
+    ${flowerDot(110, 258)}${flowerDot(124, 266)}${flowerDot(470, 268)}${flowerDot(705, 256)}${flowerDot(860, 270)}
+  </svg>`;
+
+  $("#forestMsg").textContent = "It grows a little with every application you send.";
+  $("#forestStats").innerHTML = "";
+}
+
+/* ---------- my cv ---------- */
+let master = { preamble: "", sections: [] }, cvEditing = null;
+const inline = s => esc(s)
+  .replace(/&lt;!--([\s\S]*?)--&gt;/g, '<span class="hint">$1</span>')
+  .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+  .replace(/`([^`]+)`/g, "<code>$1</code>")
+  .replace(/\[verify[^\]]*\]/g, m => `<span class="verify">${m.slice(1, -1)}</span>`);
+function md(text) {
+  const out = [], stack = [];
+  const closeAll = () => { while (stack.length) { out.push("</li></ul>"); stack.pop(); } };
+  for (const raw of text.split("\n")) {
+    const m = raw.match(/^(\s*)[-*] ?(.*)$/);
+    if (m && /^\s*[-*](\s|$)/.test(raw)) {
+      const d = m[1].length, c = inline(m[2]);
+      while (stack.length && stack[stack.length - 1] > d) { out.push("</li></ul>"); stack.pop(); }
+      if (stack.length && stack[stack.length - 1] === d) out.push("</li><li>" + c);
+      else { out.push("<ul><li>" + c); stack.push(d); }
+      continue;
+    }
+    const line = raw.trim();
+    closeAll();
+    if (!line) continue;
+    if (/^-{3,}$/.test(line)) out.push("<hr>");
+    else if (line.startsWith("### ")) out.push(`<h4>${inline(line.slice(4))}</h4>`);
+    else if (line.startsWith(">")) out.push(`<p class="hint">${inline(line.replace(/^>\s?/, ""))}</p>`);
+    else out.push(`<p>${inline(line.replace(/\|/g, "  "))}</p>`);
+  }
+  closeAll();
+  return out.join("") || `<p class="hint">Nothing here yet. Click Edit to add something.</p>`;
+}
+function renderCV() {
+  if (cvEditing !== null) return;  // never wipe an edit in progress
+  $("#cvTitle").textContent = (master.preamble.match(/^# (.+)$/m) || [, "My CV"])[1];
+  const nV = (master.sections.map(s => s.body).join("\n").match(/\[verify/g) || []).length;
+  $("#cvVerify").innerHTML = nV ? `<br><span class="pill due" style="margin-top:6px">${nV} thing${nV > 1 ? "s" : ""} marked "verify" to check</span>` : "";
+  $("#cvNav").innerHTML = master.sections.map((s, i) => `<button data-jump="${i}">${esc(s.heading)}</button>`).join("") || `<span class="muted small">No sections yet</span>`;
+  $("#cvSections").innerHTML = master.sections.map((s, i) => `
+    <article class="card cv-sec" id="cv-${i}">
+      <div class="cv-sec-head"><h2>${esc(s.heading)}</h2><button class="btn tiny" data-cvedit="${i}"><i class="ph ph-pencil-simple"></i> Edit</button></div>
+      <div class="md">${md(s.body)}</div>
+    </article>`).join("");
+}
+function cvForm(i) {
+  const s = i === -1 ? { heading: "", body: "" } : master.sections[i];
+  return `<form class="cv-form" data-i="${i}" style="display:grid; gap:12px">
+    <label class="field">Section name<input name="heading" value="${esc(s.heading)}" required></label>
+    <label class="field">Content<textarea name="body">${esc(s.body)}</textarea>
+      <span class="edit-help">Start a line with "- " for a bullet point (add two spaces in front for a sub-point), "### " for a sub-heading, and put **double stars** around words to make them bold.</span></label>
+    <div class="dlg-foot">${i >= 0 ? `<button class="btn ghost" type="button" data-cvdel="${i}"><i class="ph ph-trash"></i> Delete section</button>` : "<span></span>"}
+      <div style="display:flex; gap:8px"><button class="btn" type="button" data-cvcancel>Cancel</button><button class="btn primary"><i class="ph ph-check"></i> Save</button></div></div>
+  </form>`;
+}
+function openCvForm(card, i) {
+  cvEditing = i;
+  card.innerHTML = cvForm(i);
+  const ta = card.querySelector("textarea");
+  ta.style.height = Math.min(720, Math.max(280, ta.value.split("\n").length * 22 + 40)) + "px";
+  card.querySelector(i === -1 ? "input" : "textarea").focus();
+}
+async function saveCv(body) {
+  const res = await fetch("/api/master/section", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) { alert((await res.json()).error || "Couldn't save."); return false; }
+  cvEditing = null;
+  master = await api("/api/master");
+  renderCV();
+  return true;
+}
+$("#view-cv").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.jump) $("#cv-" + b.dataset.jump).scrollIntoView({ behavior: "smooth", block: "start" });
+  if (b.dataset.cvedit && cvEditing === null) openCvForm(b.closest("article"), +b.dataset.cvedit);
+  if ("cvcancel" in b.dataset) { cvEditing = null; renderCV(); }
+  if (b.dataset.cvdel) {
+    const s = master.sections[+b.dataset.cvdel];
+    if (!confirm(`Delete the whole "${s.heading}" section from your CV? This can't be undone.`)) return;
+    if (await saveCv({ original_heading: s.heading, delete: true })) toast("saved", "ph-check-circle");
+  }
+});
+$("#view-cv").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, i = +f.dataset.i;
+  const body = { heading: f.heading.value, body: f.body.value, original_heading: i >= 0 ? master.sections[i].heading : "" };
+  if (await saveCv(body)) toast("cv", "ph-identification-card");
+});
+$("#cvAdd").onclick = () => {
+  if (cvEditing !== null) return;
+  const card = document.createElement("article");
+  card.className = "card cv-sec";
+  $("#cvSections").appendChild(card);
+  openCvForm(card, -1);
+  card.scrollIntoView({ behavior: "smooth", block: "center" });
+};
+
+/* ---------- search ---------- */
+const SHOW_FIELDS = [
+  ["fit", "Fit %"], ["missing", "Missing"], ["check", "Check"], ["have", "You have"], ["languages", "Languages asked"],
+  ["site", "Source site"], ["location", "Location"], ["contract", "Contract"], ["remote", "Remote / hybrid"],
+  ["salary", "Salary"], ["posted", "Posted date"], ["id", "Job id"], ["description", "Description"],
+];
+let searchStatus = "new", searchJobs = [], searchMeta = null, undoJob = null;
+let show = (() => { try { return JSON.parse(localStorage.getItem("sproutSearchShow")) || {}; } catch { return {}; } })();
+const shown = k => show[k] !== false;
+const kEur = n => Math.round(n / 1000) + "k€";
+const salaryOf = j => j.salary_min && j.salary_max && j.salary_min !== j.salary_max
+  ? `${kEur(j.salary_min)}–${kEur(j.salary_max)}` : (j.salary_min || j.salary_max) ? kEur(j.salary_min || j.salary_max) : "";
+
+async function loadSearch() {
+  try {
+    [searchMeta, searchJobs] = await Promise.all([api("/api/search/meta"), api("/api/search/jobs?status=" + searchStatus)]);
+  } catch (e) {
+    $("#searchInfo").textContent = "Job search isn't available. Check that the collector folder is next to server.py.";
+    return;
+  }
+  renderSearch();
+}
+
+function renderSearch() {
+  const m = searchMeta, c = m.counts || {};
+  const left = Math.max(0, m.fetch_limit - m.fetches_today);
+  const bits = [];
+  bits.push(m.last_fetch ? "Last search " + fmt(m.last_fetch.slice(0, 10)) + " at " + m.last_fetch.slice(11, 16) : "No search yet");
+  bits.push(left ? `${left} search${left > 1 ? "es" : ""} left today` : "Next search tomorrow");
+  if (m.credits_left != null) bits.push(`${m.credits_left} TheirStack credits left`);
+  if (m.tracked) bits.push(m.hide_tracked ? `${m.tracked} hidden because already in your Tracker or Inbox` : `${m.tracked} already in your Tracker or Inbox`);
+  if (!m.has_key) bits.push("add your TheirStack key in Settings");
+  $("#searchInfo").textContent = bits.join(" · ");
+  // Credits: warn when about 3 searches are left, pause searching at 0.
+  const credits = m.credits_left == null ? null : +m.credits_left, per = +m.jobs_per_search || 10;
+  const warn = $("#creditWarn");
+  warn.hidden = credits == null || credits >= Math.max(30, per * 3);
+  if (!warn.hidden) warn.innerHTML = credits <= 0
+    ? `<i class="ph-fill ph-warning-circle"></i> You've used all your TheirStack credits. They renew each month (theirstack.com > Billing). Searching is paused until then; your saved jobs are all still here.`
+    : `<i class="ph-fill ph-warning"></i> Only ${credits} TheirStack credits left: about ${Math.max(1, Math.floor(credits / per))} more search${Math.floor(credits / per) === 1 ? "" : "es"} this month. They renew each month (theirstack.com > Billing).`;
+  $("#runSearch").disabled = !left || !m.has_key || (credits != null && credits <= 0);
+  updateUnread(c.unread || 0);
+  $("#searchFilters").innerHTML = [["all", "All"], ["new", "New"], ["kept", "Kept"], ["skipped", "Skipped"], ["applied", "Applied"]].map(([id, label]) =>
+    `<button class="btn tiny" aria-pressed="${id === searchStatus}" data-sfilter="${id}">${label} (${c[id] || 0})</button>`).join("");
+  const shownJobs = findJobs(searchJobs);
+  $("#jobList").innerHTML = searchQuery && searchJobs.length && !shownJobs.length
+    ? `<div class="card empty"><i class="ph ph-magnifying-glass"></i><b>Nothing matches "${esc(searchQuery)}"</b>Try another word, or clear the box.</div>`
+    : searchJobs.length ? jobListHtml(shownJobs) : `<div class="card empty"><i class="ph ph-binoculars"></i>
+    <b>${{ all: "No jobs yet", new: "Nothing new to look at", kept: "No kept jobs yet", skipped: "No skipped jobs", applied: "No applied jobs yet" }[searchStatus]}</b>
+    ${searchStatus === "new" || searchStatus === "all" ? "Press Search now to look for new jobs." : searchStatus === "applied" ? "Jobs show here once they're in your Tracker as Applied (or further)." : ""}</div>`;
+}
+
+/* Shared by Search cards and Inbox cards: fit badge, detail tags, and the Missing / Check / You have lines. */
+function jobFit(j) {
+  const m = j.match || {};
+  if (!shown("fit")) return "";
+  return m.fit == null ? `<span class="fit" title="Not enough in the ad to compare">–</span>`
+    : `<span class="fit ${m.fit >= 70 ? "hi" : m.fit >= 50 ? "mid" : "lo"}" title="Share of the skills and requirements in the ad that your CV shows">${m.fit}%</span>`;
+}
+function jobPosted(j) {
+  return shown("posted") && j.posted ? `<span class="posted" title="Date the ad was posted"><i class="ph ph-calendar-blank"></i>${esc(fmt(j.posted))}</span>` : "";
+}
+function jobDetails(j) {
+  const m = j.match || { met: [], missing: [], check: [], languages: [] };
+  const from = j.site && j.source === "theirstack" ? `${j.site} via TheirStack` : (j.site || j.source);
+  const chip = (key, val, icon) => shown(key) && val ? `<span class="pill"><i class="ph ${icon}"></i>${esc(val)}</span>` : "";
+  const chips = (j.applied ? ""
+    : j.auto_skipped && j.status === "skipped" ? `<span class="pill tidied"><i class="ph ph-broom"></i>Tidied away: posted a while ago</span>`
+    : j.tracked ? `<span class="pill tracked"><i class="ph ph-check-circle"></i>Already in your Tracker or Inbox</span>` : "") + [
+    chip("site", from, "ph-globe"), chip("location", j.location, "ph-map-pin"), chip("contract", j.contract, "ph-file-text"),
+    chip("remote", j.remote !== "unknown" ? j.remote : "", "ph-house-line"), chip("salary", salaryOf(j), "ph-coins"),
+    chip("languages", (m.languages || []).join(", "), "ph-translate"),
+  ].join("");
+  const row = (key, label, cls, items) => shown(key) && (items || []).length
+    ? `<div class="row"><span class="lbl">${label}</span><span class="${cls}">${items.map(esc).join(" · ")}</span></div>` : "";
+  const match = row("missing", "Missing", "m-miss", m.missing) + row("check", "Check", "m-check", m.check) + row("have", "You have", "m-have", m.met);
+  return (chips ? `<div class="chips">${chips}</div>` : "") + (match ? `<div class="match">${match}</div>` : "");
+}
+
+// A friendly line on jobs already in the Tracker past "To Apply".
+function appliedBanner(j) {
+  if (!j.applied) return "";
+  const on = j.applied_on ? " " + fmt(j.applied_on) : "";
+  const [icon, text] = {
+    "Applied": ["ph-flower-tulip", `Applied${on} · nice work!`],
+    "Heard Back": ["ph-chat-circle-dots", `Applied${on} · they got back to you!`],
+    "Interviewing": ["ph-star", `Applied${on} · interview stage. You've got this!`],
+    "Offer": ["ph-confetti", `Offer! Congratulations!`],
+  }[j.applied] || ["ph-archive", `Applied${on} · ${j.applied.toLowerCase()}. On to the next one.`];
+  return `<div class="applied-banner"><i class="ph-fill ${icon}"></i>${esc(text)}</div>`;
+}
+
+function jobCard(j) {
+  const btns = {
+    new: `<button class="btn" data-sset="skipped"><i class="ph ph-x"></i> Skip</button><button class="btn primary" data-sset="kept"><i class="ph ph-heart"></i> Keep</button>`,
+    kept: `<span class="muted small" style="align-self:center">${j.in_inbox ? "In your inbox" : j.in_tracker ? "In your Tracker" : "Kept"}</span>${j.in_tracker && !j.in_inbox ? "" : `<button class="btn" data-sset="new"><i class="ph ph-arrow-u-up-left"></i> Undo keep</button>`}`,
+    skipped: `<button class="btn" data-sset="kept"><i class="ph ph-heart"></i> Keep</button>`,
+  }[j.status] || "";
+  return `<article class="card job${j.applied ? (CLOSED.includes(j.applied) ? " closed" : " won") : ""}${j.seen ? "" : " unread"}" data-job="${esc(j.id)}">
+    ${appliedBanner(j)}
+    <div class="job-top"><div class="job-title">${j.seen ? "" : `<span class="new-badge">New</span>`}${esc(j.title)}</div><div class="job-meta">${jobPosted(j)}${jobFit(j)}</div></div>
+    <div class="job-co">${esc(j.company || "Company not stated")}${shown("id") ? ` · <code>${esc(j.id)}</code>` : ""}</div>
+    ${jobDetails(j)}
+    ${shown("description") ? `<details><summary>Description</summary><div class="desc">${esc(j.description)}</div></details>` : ""}
+    <div class="job-actions">${j.url ? `<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i> Open ad</a>` : ""}${btns}</div>
+  </article>`;
+}
+
+async function setJobStatus(id, status) {
+  const from = (searchJobs.find(x => x.id === id) || {}).status || "new";
+  await api(`/api/search/jobs/${encodeURIComponent(id)}/status`, { method: "POST", body: { status } });
+  undoJob = { id, status: from };
+  const t = $("#toast");
+  t.innerHTML = `<i class="ph-fill ${status === "kept" ? "ph-heart" : "ph-check"}"></i> ${status === "kept" ? "Added to your inbox." : status === "skipped" ? "Skipped." : "Moved back."}
+    <button class="btn tiny ghost" style="color:inherit" id="undoJob">Undo</button>`;
+  t.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 4500);
+  $("#undoJob").onclick = async () => {
+    t.hidden = true;
+    if (!undoJob) return;
+    const u = undoJob; undoJob = null;
+    await api(`/api/search/jobs/${encodeURIComponent(u.id)}/status`, { method: "POST", body: { status: u.status } });
+    load(); loadSearch();
+  };
+  load(); loadSearch();
+}
+
+/* ---------- sort ---------- */
+let searchSort = (() => { try { return localStorage.getItem("sproutSearchSort") || "fit"; } catch { return "fit"; } })();
+// Applied jobs always sit at the bottom; "newest" uses the posted date (or the day Sprout found it).
+function sortedJobs(list) {
+  if (searchSort !== "newest") return list;  // the server already sorts by best fit
+  const day = j => j.posted || j.fetched || "";
+  return [...list].sort((a, b) => (!!a.applied - !!b.applied) || day(b).localeCompare(day(a)) || ((b.match?.fit ?? -1) - (a.match?.fit ?? -1)));
+}
+$("#searchSort").value = searchSort;
+$("#searchSort").onchange = e => {
+  searchSort = e.target.value;
+  try { localStorage.setItem("sproutSearchSort", searchSort); } catch {}
+  renderSearch();
+};
+
+/* ---------- settings ---------- */
+let settingsData = null;
+async function loadSettings() {
+  try { settingsData = await api("/api/settings"); } catch { return; }
+  const ts = settingsData.theirstack, bk = settingsData.backup;
+  const st = $("#tsStatus");
+  st.className = "set-status " + (ts.has_key && !(ts.credits_left != null && +ts.credits_left <= 0) ? "good" : "warn");
+  st.innerHTML = ts.has_key
+    ? `<i class="ph-fill ph-check-circle"></i> A key is saved on this computer.${ts.credits_left != null ? ` ${esc(ts.credits_left)} credits left (as of the last search).` : ""}`
+    : `<i class="ph-fill ph-warning"></i> No key yet. Search needs one.`;
+  $("#tsKey").value = "";
+  $("#tsKey").placeholder = ts.has_key ? "Saved (paste a new one to replace it)" : "Paste your key here";
+  $("#tsRemove").hidden = !ts.has_key;
+
+  const f = $("#bkForm");
+  f.backup_enabled.checked = bk.backup_enabled;
+  f.backup_keep.value = bk.backup_keep;
+  f.backup_dir.value = bk.backup_dir || "";
+  f.where.value = bk.backup_dir ? "custom" : "auto";
+  $("#bkAuto").textContent = bk.auto_dir;
+  const s2 = $("#bkStatus");
+  s2.className = "set-status " + (bk.last === today() ? "good" : bk.backup_enabled ? "" : "warn");
+  s2.innerHTML = (bk.last ? `<i class="ph-fill ph-check-circle"></i> Last backup: ${bk.last === today() ? "today" : fmt(bk.last)}` : `<i class="ph ph-info"></i> No backup yet`)
+    + (bk.backup_enabled ? "" : " · daily backups are off") + `<div class="muted small" style="word-break:break-all">Saved in ${esc(bk.dir_in_use)}</div>`;
+  $("#bkDates").textContent = bk.dates.length ? bk.dates.map(fmt).join(" · ") : "None yet.";
+}
+async function putSettings(body, msg) {
+  try {
+    const res = await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.status);
+    toastText(msg, "ph-check-circle");
+    loadSettings(); loadSearch();
+  } catch (e) { alert("Couldn't save: " + e.message); }
+}
+function toastText(text, icon) {
+  const t = $("#toast");
+  t.innerHTML = `<i class="ph-fill ${icon}"></i> ${esc(text)}`;
+  t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3500);
+}
+$("#tsForm").onsubmit = e => {
+  e.preventDefault();
+  const key = $("#tsKey").value.trim();
+  if (!key) { $("#tsKey").focus(); return; }
+  putSettings({ theirstack_api_key: key }, "Key saved.");
+};
+$("#tsRemove").onclick = () => {
+  if (confirm("Remove the TheirStack key from this computer? Search won't work until you add one again.")) putSettings({ remove_theirstack_key: true }, "Key removed.");
+};
+$("#bkForm").addEventListener("input", e => { if (e.target.name === "backup_dir") $("#bkForm").where.value = "custom"; });
+$("#bkForm").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target, custom = f.where.value === "custom" && f.backup_dir.value.trim();
+  putSettings({ backup_enabled: f.backup_enabled.checked, backup_keep: +f.backup_keep.value || 30, backup_dir: custom || "" }, "Backup settings saved.");
+};
+$("#bkNow").onclick = async () => {
+  const b = $("#bkNow"); b.disabled = true;
+  try {
+    const res = await fetch("/api/backup/now", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.status);
+    toastText("Backed up.", "ph-floppy-disk"); loadSettings();
+  } catch (e) { alert(e.message); } finally { b.disabled = false; }
+};
+$("#bkOpen").onclick = async () => {
+  const res = await fetch("/api/backup/open", { method: "POST" });
+  if (!res.ok) alert((await res.json()).error);
+};
+
+/* ---------- find in these jobs ---------- */
+let searchQuery = "";
+const foldText = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// Every word typed must appear somewhere in the job (accents and case ignored).
+function findJobs(list) {
+  const words = foldText(searchQuery).split(/\s+/).filter(Boolean);
+  if (!words.length) return list;
+  return list.filter(j => {
+    const m = j.match || {};
+    const hay = foldText([j.title, j.company, j.location, j.description, j.site, ...(m.met || []), ...(m.missing || []), ...(m.check || [])].join(" "));
+    return words.every(w => hay.includes(w));
+  });
+}
+$("#searchText").addEventListener("input", e => { searchQuery = e.target.value; renderSearch(); });
+
+/* ---------- where you left off ---------- */
+// The previous visit, fixed for this browser session (so refreshing doesn't move the line).
+const lastVisit = (() => {
+  try {
+    let prev = sessionStorage.getItem("sproutPrevVisit");
+    if (prev === null) {
+      prev = localStorage.getItem("sproutLastVisit") || "";
+      sessionStorage.setItem("sproutPrevVisit", prev);
+      const d = new Date();
+      localStorage.setItem("sproutLastVisit", iso(d) + "T" + d.toTimeString().slice(0, 8));
+    }
+    return prev;
+  } catch { return ""; }
+})();
+// Jobs found since the last visit first, then a little divider, then the rest; each part in the chosen order.
+function jobListHtml(list) {
+  const isFresh = j => lastVisit && (j.fetched || "") > lastVisit;
+  const fresh = list.filter(isFresh), rest = list.filter(j => !isFresh(j));
+  if (!fresh.length || !rest.length) return sortedJobs(list).map(jobCard).join("");
+  return sortedJobs(fresh).map(jobCard).join("")
+    + `<div class="left-off" role="separator"><span><i class="ph-fill ph-plant"></i> Where you left off<small>${fresh.length} new above · older finds below</small></span></div>`
+    + sortedJobs(rest).map(jobCard).join("");
+}
+
+/* ---------- read / unread ---------- */
+function updateUnread(n) {
+  $("#searchCount").hidden = !n; $("#searchCount").textContent = n;
+  $("#searchCount").title = n ? `${n} unread` : "";
+  $("#markAllRead").hidden = !n;
+  if (searchMeta) searchMeta.counts.unread = n;
+}
+async function markSeen(id) {
+  const j = searchJobs.find(x => x.id === id);
+  if (!j || j.seen) return;
+  j.seen = 1;
+  const card = document.querySelector(`[data-job="${CSS.escape(id)}"]`);
+  if (card) { card.classList.remove("unread"); card.querySelector(".new-badge")?.remove(); }
+  updateUnread(Math.max(0, (searchMeta?.counts?.unread || 1) - 1));
+  try { await api("/api/search/seen", { method: "POST", body: { ids: [id] } }); } catch {}
+}
+$("#jobList").addEventListener("toggle", e => {
+  if (e.target.matches("details") && e.target.open) markSeen(e.target.closest("[data-job]")?.dataset.job);
+}, true);
+$("#markAllRead").onclick = async () => {
+  await api("/api/search/seen", { method: "POST", body: { all: true } });
+  loadSearch(); renderHomeJobs();
+};
+
+$("#jobList").addEventListener("click", e => {
+  if (e.target.closest("a.btn")) markSeen(e.target.closest("[data-job]").dataset.job);
+  const b = e.target.closest("[data-sset]");
+  if (b) setJobStatus(b.closest("[data-job]").dataset.job, b.dataset.sset).catch(err => alert("Couldn't update: " + err.message));
+});
+$("#searchFilters").addEventListener("click", e => {
+  const b = e.target.closest("[data-sfilter]");
+  if (b) { searchStatus = b.dataset.sfilter; loadSearch(); }
+});
+
+$("#runSearch").onclick = async () => {
+  const btn = $("#runSearch");
+  btn.disabled = true; btn.innerHTML = `<i class="ph ph-spinner"></i> Searching…`;
+  try {
+    const res = await fetch("/api/search/fetch", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.status);
+    const errs = data.results.filter(r => r.error);
+    const added = data.results.reduce((n, r) => n + (r.added || 0), 0);
+    const t = $("#toast");
+    t.innerHTML = errs.length ? `<i class="ph-fill ph-warning"></i> ${esc(errs[0].source)}: ${esc(errs[0].error).slice(0, 140)}`
+      : `<i class="ph-fill ph-sparkle"></i> ${added ? `${added} new job${added > 1 ? "s" : ""} found.` : "No new jobs this time."}`;
+    t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 5000);
+    searchStatus = "new";
+  } catch (e) {
+    alert("Search failed: " + e.message);
+  } finally {
+    btn.innerHTML = `<i class="ph ph-magnifying-glass"></i> Search now`;
+    loadSearch(); renderHomeJobs();
+  }
+};
+
+/* bubble ("tag") inputs: type + Enter or comma to add, × to remove, Backspace on empty removes the last */
+function tagInput(el, placeholder) {
+  let items = [];
+  const draw = () => {
+    el.innerHTML = items.map((t, i) => `<span class="tag">${esc(t)}<button type="button" data-rm="${i}" aria-label="Remove ${esc(t)}">×</button></span>`).join("")
+      + `<input placeholder="${items.length ? "" : esc(placeholder)}" aria-label="${esc(placeholder)}">`;
+  };
+  const add = v => { v.split(",").map(x => x.trim()).filter(Boolean).forEach(x => { if (!items.some(i => i.toLowerCase() === x.toLowerCase())) items.push(x); }); };
+  el.addEventListener("click", e => {
+    const rm = e.target.closest("[data-rm]");
+    if (rm) { items.splice(+rm.dataset.rm, 1); draw(); }
+    el.querySelector("input").focus();
+  });
+  el.addEventListener("keydown", e => {
+    const inp = e.target;
+    if (inp.tagName !== "INPUT") return;
+    if (e.key === "Enter" || e.key === ",") {
+      e.preventDefault();  // don't submit the dialog
+      if (inp.value.trim()) { add(inp.value); draw(); el.querySelector("input").focus(); }
+    } else if (e.key === "Backspace" && !inp.value && items.length) {
+      items.pop(); draw(); el.querySelector("input").focus();
+    }
+  });
+  el.addEventListener("focusout", e => {  // keep what was typed but not yet entered
+    if (e.target.tagName === "INPUT" && e.target.value.trim()) { add(e.target.value); draw(); }
+  });
+  return { set(v) { items = [...(v || [])]; draw(); }, get() { const i = el.querySelector("input"); if (i && i.value.trim()) add(i.value); return [...items]; } };
+}
+$("#critForm").addEventListener("keydown", e => {  // Enter in a box shouldn't close the panel unsaved
+  if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault();
+});
+const tagKeywords = tagInput($("#tagKeywords"), "e.g. customer success");
+const tagExclude = tagInput($("#tagExclude"), "e.g. stage");
+const tagExtra = tagInput($("#tagExtra"), "e.g. grenoble");
+
+const CONTRACTS = [["CDI", "CDI"], ["CDD", "CDD"], ["freelance", "Freelance"], ["MIS", "Interim"]];
+const LANGS = ["french", "english", "spanish", "german", "italian", "portuguese", "dutch", "arabic", "chinese", "japanese", "russian", "polish"];
+const LEVELS = [["basic", "Basic"], ["intermediate", "Intermediate"], ["fluent", "Fluent"], ["native", "Native"]];
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function langRow(lang = "", level = "fluent") {
+  const div = document.createElement("div");
+  div.className = "lang-row";
+  div.innerHTML = `<select data-lang>${LANGS.map(l => `<option value="${l}" ${l === lang ? "selected" : ""}>${cap(l)}</option>`).join("")}</select>
+    <select data-level>${LEVELS.map(([v, t]) => `<option value="${v}" ${v === level ? "selected" : ""}>${t}</option>`).join("")}</select>
+    <button class="btn tiny icon ghost" type="button" aria-label="Remove language"><i class="ph ph-x"></i></button>`;
+  div.querySelector("button").onclick = () => div.remove();
+  $("#langRows").appendChild(div);
+}
+$("#addLang").onclick = () => {
+  const used = [...document.querySelectorAll("#langRows [data-lang]")].map(s => s.value);
+  langRow(LANGS.find(l => !used.includes(l)) || "french", "intermediate");
+};
+
+function showAreaTowns(s) {
+  const d = $("#areaTowns"), towns = s.area_towns || [];
+  d.innerHTML = s.area_city && towns.length
+    ? `<summary>${towns.length} towns within ${s.area_radius_km} km of ${esc(s.area_city)}</summary><p>${towns.map(esc).join(", ")}</p>`
+    : `<summary>Leave the city empty to search without an area.</summary>`;
+}
+
+$("#openCriteria").onclick = async () => {
+  const s = await api("/api/search/settings");
+  const f = $("#critForm");
+  tagKeywords.set(s.keywords);
+  tagExclude.set(s.exclude_title);
+  tagExtra.set(s.extra_towns);
+  f.area_city.value = s.area_city || "";
+  f.area_radius_km.value = String(s.area_radius_km || 30);
+  showAreaTowns(s);
+  $("#contractChecks").innerHTML = CONTRACTS.map(([v, t]) =>
+    `<label><input type="checkbox" value="${v}" ${(s.contracts || []).includes(v) ? "checked" : ""}> ${t}</label>`).join("");
+  f.min_salary.value = s.min_salary || "";
+  f.hide_tracked.checked = s.hide_tracked !== false;
+  f.tidy_after_days.value = s.tidy_after_days ?? 30;
+  f.max_jobs_per_run.value = s.max_jobs_per_run;
+  f.fetch_limit_per_day.value = s.fetch_limit_per_day;
+  f.published_within_days.value = s.published_within_days;
+  f.remote.value = (s.remote || []).slice().sort().join(",");
+  $("#langRows").innerHTML = "";
+  Object.entries(s.languages || {}).forEach(([k, v]) => langRow(k, (LEVELS.find(([lv]) => lv === v) || ["fluent"])[0]));
+  f.years_experience.value = s.years_experience ?? "";
+  f.degree_level.value = s.degree_level ?? "";
+  $("#critDlg").showModal();
+};
+$("#critDlg").addEventListener("close", async () => {
+  if ($("#critDlg").returnValue !== "save") return;
+  const f = $("#critForm");
+  const languages = {};
+  document.querySelectorAll("#langRows .lang-row").forEach(r => { languages[r.querySelector("[data-lang]").value] = r.querySelector("[data-level]").value; });
+  const body = {
+    keywords: tagKeywords.get(), exclude_title: tagExclude.get(), extra_towns: tagExtra.get(),
+    area_city: f.area_city.value.trim(), area_radius_km: f.area_radius_km.value,
+    contracts: [...document.querySelectorAll("#contractChecks input:checked")].map(i => i.value),
+    min_salary: f.min_salary.value || 0, hide_tracked: f.hide_tracked.checked, tidy_after_days: f.tidy_after_days.value === "" ? 30 : +f.tidy_after_days.value, max_jobs_per_run: f.max_jobs_per_run.value || 10,
+    fetch_limit_per_day: f.fetch_limit_per_day.value || 1, published_within_days: f.published_within_days.value || 7,
+    remote: f.remote.value ? f.remote.value.split(",") : [], languages,
+    years_experience: f.years_experience.value, degree_level: f.degree_level.value,
+  };
+  try {
+    const res = await fetch("/api/search/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.status);
+    const t = $("#toast");
+    t.innerHTML = `<i class="ph-fill ph-check"></i> Saved.${data.area_city ? ` Searching ${data.area_towns.length} towns around ${esc(data.area_city)}.` : ""}`;
+    t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 4000);
+    loadSearch();
+  } catch (e) { alert("Couldn't save the criteria: " + e.message); }
+});
+
+$("#openShow").onclick = () => {
+  $("#showChecks").innerHTML = SHOW_FIELDS.map(([k, label]) =>
+    `<label><input type="checkbox" data-show="${k}" ${shown(k) ? "checked" : ""}> ${label}</label>`).join("");
+  $("#showDlg").showModal();
+};
+$("#showChecks").addEventListener("change", e => {
+  const k = e.target.dataset.show;
+  if (!k) return;
+  show[k] = e.target.checked;
+  try { localStorage.setItem("sproutSearchShow", JSON.stringify(show)); } catch {}
+  renderSearch();
+});
+
+/* ---------- home: jobs for you ---------- */
+async function renderHomeJobs() {
+  let meta, jobs;
+  try { [meta, jobs] = await Promise.all([api("/api/search/meta"), api("/api/search/jobs?status=new")]); }
+  catch { $("#homeJobsInfo").textContent = "Job search isn't set up on this computer."; $("#homeSearch").hidden = true; return; }
+  const n = jobs.length;
+  const left = Math.max(0, meta.fetch_limit - meta.fetches_today);
+  const unread = meta.counts.unread || 0;
+  $("#homeJobsInfo").textContent = (n ? `${n} new job${n > 1 ? "s" : ""} to look at` + (unread ? `, ${unread} not read yet` : "") : "No new jobs waiting")
+    + (meta.last_fetch ? ` · last search ${fmt(meta.last_fetch.slice(0, 10))}` : "")
+    + (left ? "" : " · next search tomorrow");
+  $("#homeSearch").disabled = !left || !meta.has_key || (meta.credits_left != null && +meta.credits_left <= 0);
+  $("#homeSearch").hidden = false;
+
+  // What she brings: skills the new ads ask for that her CV has, most asked first.
+  const counts = {};
+  jobs.forEach(j => (j.match?.met || []).forEach(m => { const k = m.replace(/ \(you:.*\)$/, ""); if (!/yrs experience|degree/.test(k)) counts[k] = (counts[k] || 0) + 1; }));
+  const top = Object.entries(counts).filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
+  const st = $("#homeStrengths");
+  st.hidden = top.length < 2;
+  if (top.length >= 2) {
+    const list = top.length === 3 ? `${top[0]}, ${top[1]} and ${top[2]}` : `${top[0]} and ${top[1]}`;
+    st.innerHTML = `<i class="ph-fill ph-sparkle"></i> ${esc(list)} keep coming up in these ads, and your CV has ${top.length === 3 ? "all three" : "both"}.`;
+  }
+
+  $("#homeJobs").innerHTML = n ? jobs.slice(0, 3).map(j => {
+    const m = j.match || {};
+    const fit = m.fit == null ? "" : `<span class="fit ${m.fit >= 70 ? "hi" : m.fit >= 50 ? "mid" : "lo"}">${m.fit}% fit</span>`;
+    return `<button class="home-job" data-home-job="${esc(j.id)}">${fit}<span class="t">${j.seen ? "" : `<span class="new-badge">New</span>`}${esc(j.title)}</span>
+      <span class="c">${esc(j.company || "")}${j.location ? " · " + esc(j.location.split(",")[0]) : ""}</span></button>`;
+  }).join("") : `<div class="muted small">${left && meta.has_key ? "Press Search now to look for new jobs." : "New jobs will show up here after the next search."}</div>`;
+}
+$("#homeJobs").addEventListener("click", e => {
+  const b = e.target.closest("[data-home-job]");
+  if (!b) return;
+  searchStatus = "new";
+  showTab("search");
+  loadSearch().then(() => {
+    const card = document.querySelector(`#jobList [data-job="${CSS.escape(b.dataset.homeJob)}"]`);
+    if (card) { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.querySelector("details")?.setAttribute("open", ""); }
+  });
+});
+$("#homeSearch").onclick = () => $("#runSearch").click();
+
+function render() { renderForest(); renderHome(); renderTracker(); renderInbox(); renderCV(); renderHomeJobs(); }
+loadSearch();
+window.addEventListener("focus", load);  // pick up changes Claude made to the files
+showTab(localStorage.getItem("sproutTab") || "home");
+if (localStorage.getItem("sproutTab") === "settings") loadSettings();
+load();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});  // optional: offline shell only
+</script>
+</body>
+</html>

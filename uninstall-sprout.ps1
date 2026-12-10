@@ -1,0 +1,11 @@
+# Stops Sprout and stops it starting at login. Your files (CV, tracker, jobs) are not touched.
+param([string]$StartupDir = [Environment]::GetFolderPath('Startup'))
+$lnkPath = Join-Path $StartupDir 'Sprout.lnk'
+if (Test-Path $lnkPath) { Remove-Item $lnkPath -Force }
+Get-CimInstance Win32_Process -Filter "Name like 'python%'" |
+    Where-Object { $_.CommandLine -like '*job-search*server.py*' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+Write-Host ''
+Write-Host '  Sprout is stopped and will no longer start at login.' -ForegroundColor Green
+Write-Host '  Your files are untouched. To remove the app icon, right-click it and choose Uninstall.'
+Write-Host ''
