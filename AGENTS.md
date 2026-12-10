@@ -9,7 +9,15 @@ it (ChatGPT Codex reads this file automatically; Claude Code is pointed here by 
 - `learnings.md`: rules learned from the user's feedback. Read it every time and follow it;
   it overrides the defaults in this file.
 - `canva-layout.md`: the user's Canva text boxes and space limits. Shape the output to fit them.
+  Sprout reads this file, so keep it in this shape (rewrite it into this shape if it isn't):
+  a `## Resume` section and a `## Cover letter` section, with one `### <Box name>` per text box,
+  in the order they appear in the design, and the box's limit on the lines below it, e.g.
+  `Max 350 characters.` or `4 bullets, ~90 characters per line.` Use the words characters,
+  words, bullets, lines or "characters per line" with a number, so Sprout can count them.
 - `applications.csv`: the tracker. One row per job.
+- `linkedin.pdf`: the user's LinkedIn profile, saved with LinkedIn's "Save to PDF" and dropped into
+  Sprout's My CV tab. Their profile link is `linkedin_url` in `settings.json`. LinkedIn pages
+  can't be fetched (login wall), so never try the link: read the PDF.
 - `inbox.md`: postings saved for batch processing, separated by lines of `---`. Entries added
   through the Sprout app have an `<!-- id:... added:... -->` line, an optional `## title`, an
   optional `Link:` (job posting) and an optional `Company link:` (company website) before the
@@ -20,8 +28,18 @@ it (ChatGPT Codex reads this file automatically; Claude Code is pointed here by 
   login; `start-tracker.bat` starts it by hand; Chrome can install it as an app): edits `inbox.md`,
   `applications.csv` and `master-resume.md` directly, so always re-read those files right before
   changing them. Its My CV tab splits `master-resume.md` on `## ` headings, so keep every top-level
-  section as a `## ` heading (use `### ` and deeper inside sections). Its forest counts every
+  section as a `## ` heading (use `### ` and deeper inside sections). Its Search tab reads the user's
+  languages from the `## Languages` section, one per line as `- <Language>: <level>` (e.g.
+  `- English: fluent (C1)`), so keep that section and that shape. Its forest counts every
   tracker row with a Date Applied, so always fill Date Applied when a job is marked Applied.
+  Its job popup (opened from Begin in the Inbox or from any Tracker row) shows `resume.md` and
+  `cover-letter.md` as one editable card per `## ` heading, with a Copy button and the limit from
+  `canva-layout.md`. The user edits there and pastes box by box into Canva, and those edits are
+  saved back to the files, so re-read them before changing them.
+  Its **Begin** button moves a posting from the inbox into the tracker (Status `To Apply`) and
+  creates the job folder with `posting.md`, `notes.md`, and `resume.md` / `cover-letter.md` holding
+  the empty `## ` box headings. When you tailor a job that already has a tracker row with a Folder,
+  fill in that folder's files instead of creating a new folder or row.
 - `jobs/<YYYY-MM-DD>-<company>-<role>/`: one folder per job (lowercase, hyphenated).
 - Sprout's Search tab (`collector/`): finds job ads through TheirStack and compares each with
   `master-resume.md`. Jobs the user keeps there are added to `inbox.md` like any other posting. Their
@@ -47,6 +65,19 @@ When the user says "set me up" (or the master resume clearly belongs to someone 
    with its space limit in `canva-layout.md`.
 4. Finish with a short summary of what's filled in and what still needs them.
 
+## "Update my CV from LinkedIn"
+1. Read `linkedin.pdf` in full and `master-resume.md` in full. If the PDF is missing, tell the user
+   to follow the steps in Sprout's My CV tab (Update from LinkedIn) and stop.
+2. Compare them. Add to `master-resume.md` only what it doesn't already have: roles, employers,
+   dates, responsibilities and achievements, skills, certificates, courses, languages, volunteering,
+   the headline/summary wording if useful. Put each item in the matching `## ` section.
+   - Never delete or overwrite anything in the master. If the two disagree (e.g. different dates),
+     keep the master's version and add the LinkedIn one next to it with `[verify]`.
+   - Mark anything you had to interpret with `[verify]`.
+   - Make sure the LinkedIn URL from `settings.json` is in the contact details.
+3. Report back in a short list: what was added, under which section, and each `[verify]` to check.
+   The user can then review and edit it all in Sprout's My CV tab.
+
 ## Rules
 - **Never invent anything.** Use only facts in `master-resume.md`. You may reword,
   reorder, and pick which items to include, and match the posting's wording where it's true.
@@ -62,29 +93,33 @@ When the user says "set me up" (or the master resume clearly belongs to someone 
    nice-to-haves, and the top 10 keywords. Give a fit score from 1 to 5 against the master resume.
 3. **Create the job folder** with:
    - `posting.md`: the original posting text plus links.
-   - `resume.md`: the tailored resume, in the order of the Canva boxes, each section under a
-     heading matching the box name, so the user can paste it box by box.
-   - `cover-letter.md`: the tailored cover letter, using the stories and lines from the
-     master's "Cover letter material" section, addressed to the hiring manager if named.
+   - `resume.md`: a `# Resume - <Company> - <Role>` title, then one `## <Box name>` per
+     resume box in `canva-layout.md` (same names, same order) with only the text that goes in
+     that box under it. No other headings or comments in this file: they would show up as boxes.
+   - `cover-letter.md`: the same shape, one `## <Box name>` per cover-letter box. The tailored
+     letter uses the stories and lines from the master's "Cover letter material" section and is
+     addressed to the hiring manager if named.
    - `notes.md`: fit score, matched keywords, gaps, and 2-3 talking points for an interview.
 4. **Update `applications.csv`**: add a row (next ID, today's date, Status `To Apply`,
    Folder = the job folder path). Columns, in order: ID, Date Added, Company, Role, Location,
    Link, Source, Status, Date Applied, Last Update, Follow-up Date, Interview Date, Fit (1-5),
    Salary, Contact, Folder, Notes. Dates are YYYY-MM-DD. If the company + role already exists,
    update it instead of adding a duplicate. Quote any field that contains a comma.
-5. **Canva.** If a Canva tool/connector is available: copy the template design (never edit the
-   template itself), rename the copy `Resume - <Company> - <Role>`, swap in the tailored text box
-   by box, show the user a preview, and save only after they approve. Do the same for the cover
-   letter. Write the Canva links into `notes.md` and the tracker's Notes.
-   If no Canva tool is available (the usual case in Codex): skip this. The user copies the text
-   from `resume.md` and `cover-letter.md` into a copy of their Canva template.
-6. **Report back** briefly: fit score, top gaps, folder path (and Canva links if made).
+5. **Canva: only when the user asks** (e.g. "build Acme in Canva"). By default the user reviews
+   the text in Sprout's job popup and pastes it into Canva themselves, so do not touch Canva.
+   When asked, and a Canva tool/connector is available: copy the template design (never edit the
+   template itself), rename the copy `Resume - <Company> - <Role>`, swap in the text from
+   `resume.md` box by box (re-read it first: the user may have edited it in Sprout), show the
+   user a preview, and save only after they approve. Do the same for the cover letter. Write the
+   Canva links into `notes.md` and the tracker's Notes.
+6. **Report back** briefly: fit score, top gaps, folder path, and that the text is ready to
+   review in Sprout (Tracker, click the job). Add Canva links if you made any.
 
 ## Batch mode ("process the inbox")
 - Split `inbox.md` on `---` and run the steps above for each posting.
 - At the end, show one summary table (company, role, fit, top gap, folder), sorted best fit first.
 - Then clear the processed postings from `inbox.md`, leaving its header text.
-- If Canva tools are available, ask which jobs to build in Canva and do those one at a time.
+- Do not build anything in Canva. If the user then asks for some jobs in Canva, do those one at a time.
 
 ## Feedback loop (self-improving)
 Whenever the user asks for a change to any output (wording, layout, tone, language, what to

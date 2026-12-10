@@ -10,6 +10,7 @@ Standard library only, so it runs unchanged on Windows and on a Raspberry Pi.
     python collector.py status ft-178KQPZ applied
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -31,7 +32,7 @@ SECRETS_PATH = HERE / "secrets.json"
 SAMPLE_PATH = HERE / "sample_jobs.json"
 DEFAULT_DB = HERE / "jobs.db"
 DEFAULT_SHORTLIST = HERE.parent / "shortlist"
-STATUSES = ("new", "kept", "skipped", "applied")
+STATUSES = ("new", "kept", "skipped", "applied", "removed")  # removed: binned, hidden everywhere, kept so it isn't fetched again
 
 
 # --------------------------------------------------------------------------- config
@@ -52,7 +53,38 @@ def load_config():
     sl = cfg.get("shortlist_dir")
     cfg["_shortlist"] = (HERE / sl).resolve() if sl else None  # empty = no shortlist files (Sprout inbox is used)
     cfg["_matcher"] = Matcher(cfg.get("profile"))
+    crit = cfg.setdefault("criteria", {})
+    crit["keyword_groups"] = keyword_groups(crit)
+    crit["keywords"] = group_keywords(crit["keyword_groups"])  # what every source searches for
     return cfg
+
+
+def keyword_groups(crit):
+    """Job titles in named groups that can be switched on and off. A config from before groups
+    existed has a flat 'keywords' list: that becomes one group."""
+    groups = crit.get("keyword_groups")
+    if not isinstance(groups, list):
+        groups = [{"name": "My titles", "on": True, "keywords": crit.get("keywords", [])}]
+    return [{"name": str(g.get("name") or "Untitled").strip(), "on": g.get("on", True) is not False,
+             "keywords": [str(k).strip() for k in g.get("keywords", []) if str(k).strip()]} for g in groups]
+
+
+def group_keywords(groups):
+    out, seen = [], set()
+    for g in groups:
+        if g["on"]:
+            for k in g["keywords"]:
+                if fold(k) not in seen:
+                    seen.add(fold(k))
+                    out.append(k)
+    return out
+
+
+def groups_for_title(cfg, title):
+    """Names of the groups with a title that this job title contains (all its words, any order)."""
+    words = set(re.findall(r"[a-z0-9+#]+", fold(title)))
+    return [g["name"] for g in cfg["criteria"]["keyword_groups"]
+            if any(set(re.findall(r"[a-z0-9+#]+", fold(k))) <= words for k in g["keywords"])]
 
 
 def fold(text):
@@ -284,17 +316,29 @@ def accent_pattern(name):
 MAX_CATCH_UP_DAYS = 14  # never reach further back than this, however long since the last search
 
 
-def theirstack_since(db):
+def theirstack_since(db, window_days):
     """First day to ask for: the day of the last search that got everything on offer (returned fewer jobs
-    than its cap), so days without a search aren't lost. None before the first search."""
+    than its cap), so days without a search aren't lost. The first search ever looks back the whole
+    'posted in the last N days' window."""
     since = kv_get(db, "theirstack_caught_up")
     if not since:  # first search with this version: start from the last successful search, if any
         last = db.execute("SELECT at FROM runs WHERE source='theirstack' AND error IS NULL ORDER BY at DESC LIMIT 1").fetchone()
-        since = last[0][:10] if last else None
-    if not since:
-        return None
-    floor = (date.today() - timedelta(days=MAX_CATCH_UP_DAYS)).isoformat()
+        since = last[0][:10] if last else (date.today() - timedelta(days=window_days)).isoformat()
+    floor = (date.today() - timedelta(days=max(MAX_CATCH_UP_DAYS, window_days))).isoformat()
     return max(since, floor)
+
+
+def theirstack_restart_if_changed(db, body):
+    """New search criteria (titles, skip words, area, window...) are a new search: look back the whole
+    window again. Ads already fetched are still excluded, so only unseen ads cost credits."""
+    what = {k: v for k, v in body.items() if k not in ("page", "limit", "job_id_not", "discovered_at_gte", "discovered_at_max_age_days")}
+    stamp = hashlib.sha1(json.dumps(what, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    old = kv_get(db, "theirstack_criteria")
+    if old != stamp:
+        if old is not None or kv_get(db, "theirstack_caught_up"):
+            kv_set(db, "theirstack_caught_up", (date.today() - timedelta(days=body["posted_at_max_age_days"])).isoformat())
+        kv_set(db, "theirstack_criteria", stamp)
+        db.commit()
 
 
 def theirstack_body(cfg, db):
@@ -309,16 +353,13 @@ def theirstack_body(cfg, db):
         "job_title_or": [k.replace(",", " ") for k in crit["keywords"]],
         "job_title_not": [w.replace(",", " ") for w in crit.get("exclude_title", [])],
     }
-    since = theirstack_since(db)
-    if since:
-        body["discovered_at_gte"] = since
-    else:
-        body["discovered_at_max_age_days"] = opts.get("discovered_within_days", 1)
     if opts.get("location_patterns"):
         body["job_location_pattern_or"] = [accent_pattern(x) for x in opts["location_patterns"]]
+    body.update(theirstack_filters(crit))
+    theirstack_restart_if_changed(db, body)
+    body["discovered_at_gte"] = theirstack_since(db, int(body["posted_at_max_age_days"]))
     if seen:
         body["job_id_not"] = seen
-    body.update(theirstack_filters(crit))
     return body
 
 
@@ -546,6 +587,7 @@ def get_settings(cfg):
     crit, ts, prof = cfg["criteria"], cfg["sources"].get("theirstack", {}), cfg.get("profile", {})
     return {
         "keywords": crit.get("keywords", []),
+        "keyword_groups": crit.get("keyword_groups", []),
         "exclude_title": crit.get("exclude_title", []),
         "include_title": crit.get("include_title", []),
         "contracts": crit.get("contracts", []),
@@ -562,6 +604,7 @@ def get_settings(cfg):
         "published_within_days": ts.get("published_within_days", 7),
         "fetch_limit_per_day": cfg.get("fetch_limit_per_day", 1),
         "languages": prof.get("languages", {}),
+        "cv_languages": cfg["_matcher"].languages_from_cv(),
         "years_experience": prof.get("years_experience"),
         "degree_level": prof.get("degree_level"),
         "has_theirstack_key": bool(cfg["_secrets"].get("THEIRSTACK_API_KEY")),
@@ -578,6 +621,9 @@ def save_settings(data):
     for k in ("keywords", "exclude_title", "include_title", "contracts", "remote"):
         if k in data:
             crit[k] = clean(data[k])
+    if "keyword_groups" in data:
+        crit["keyword_groups"] = [g for g in keyword_groups({"keyword_groups": data["keyword_groups"]}) if g["keywords"] or g["name"] != "Untitled"]
+        crit["keywords"] = group_keywords(crit["keyword_groups"])
     if "min_salary" in data:
         crit["min_salary"] = int(data["min_salary"] or 0)
     if "hide_tracked" in data:

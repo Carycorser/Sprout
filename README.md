@@ -101,7 +101,16 @@ At the end you get a table with the best matches first.
 
 Only want to do one job? Paste it straight into Codex and say "tailor my CV for this".
 
-### 4. Put the text into Canva
+Prefer to start one job yourself? Click **Begin** on its inbox card. Sprout moves it to your
+Tracker, makes its folder and opens the job popup with empty boxes. Fill them yourself, or ask
+Codex to tailor it: it writes straight into those boxes.
+
+### 4. Check the text, then put it into Canva
+In the **Tracker**, click the job. A big popup shows your tailored CV and cover letter, one card
+per Canva box, with a counter that turns red when the text is too long for that box. Change
+anything you like (it saves by itself), then click **Copy** on a card and paste it into the same
+box in Canva. The AI only touches Canva if you ask it to ("build Acme in Canva").
+
 Each job gets its own folder in `jobs/`, for example
 `jobs/2026-12-02-acme-marketing-assistant/`. Inside:
 - `resume.md`: your CV text, laid out box by box in the same order as your Canva template
@@ -113,7 +122,7 @@ In Canva, **make a copy** of your CV template (never edit the original), name it
 job, and paste each section into its box. Same for the cover letter. Download as PDF and send.
 
 ### 5. Click "Applied" in Sprout
-In the **Tracker** tab, click **Applied** on that job. Sprout writes down today's date and
+In the job popup (or the **Tracker** tab), click **Applied**. Sprout writes down today's date and
 reminds you to follow up in a week. A flower grows in this week's garden.
 
 ---

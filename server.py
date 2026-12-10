@@ -176,6 +176,169 @@ def save_master_section(data):
     return True
 
 
+# ---------- job folders (the Review popup) ----------
+# Each tracked job can have jobs/<date>-<company>-<role>/ with posting.md, resume.md, cover-letter.md
+# and notes.md. resume.md and cover-letter.md have one '## ' heading per Canva text box, so the popup
+# shows one card per box. canva-layout.md gives the box names and their space limits.
+
+JOBS_DIR = ROOT / "jobs"
+LAYOUT = ROOT / "canva-layout.md"
+DOC_FILES = {"resume": "resume.md", "cover": "cover-letter.md", "notes": "notes.md", "posting": "posting.md"}
+
+
+def folder_slug(s, limit=40):
+    s = re.sub(r"[^a-z0-9]+", "-", (jobsearch.fold(s) if jobsearch else (s or "").lower())).strip("-")
+    return s[:limit].strip("-")
+
+
+def job_folder(row):
+    """The job's folder as a Path, only if it is inside jobs/ (the Folder column is plain text)."""
+    rel = (row.get("Folder") or "").strip().replace("\\", "/").strip("/")
+    if not rel:
+        return None
+    path = (ROOT / rel).resolve()
+    return path if JOBS_DIR.resolve() in path.parents else None
+
+
+def parse_limit(text):
+    """Numbers out of a free-text limit like 'max 4 bullets, ~90 characters per line'."""
+    t = (text or "").lower()
+    lim = {}
+    for key, pat in (("per_line", r"(\d+)\s*(?:char(?:acter)?s?|chars?)\s*(?:per|each|/|a)\s*(?:line|bullet)"),
+                     ("chars", r"(\d+)\s*(?:char(?:acter)?s?)\b(?!\s*(?:per|each|/|a)\s*(?:line|bullet))"),
+                     ("words", r"(\d+)\s*words?"), ("bullets", r"(\d+)\s*(?:bullets?|points?)"),
+                     ("lines", r"(\d+)\s*lines?\b")):
+        m = re.search(pat, t)
+        if m:
+            lim[key] = int(m.group(1))
+    return lim
+
+
+def read_layout():
+    """{'resume': [(box, limit_text)], 'cover': [...]} from canva-layout.md:
+    '## Resume' / '## Cover letter' sections with one '### Box name' per text box."""
+    out = {"resume": [], "cover": []}
+    if not LAYOUT.exists():
+        return out
+    _, sections = split_master(LAYOUT.read_text(encoding="utf-8"))
+    for heading, body in sections:
+        h = heading.lower()
+        kind = "cover" if "cover" in h or "lettre" in h else "resume" if ("resume" in h or "cv" in h.split()) else None
+        if not kind:
+            continue
+        boxes = []
+        for line in body.split("\n"):
+            if line.startswith("### "):
+                boxes.append([line[4:].strip(), []])
+            elif boxes and line.strip():
+                boxes[-1][1].append(line.strip().lstrip("-* ").strip())
+        out[kind] += [(name, " ".join(lines)) for name, lines in boxes]
+    return out
+
+
+def _box_key(s):
+    return re.sub(r"[^a-z0-9]", "", (jobsearch.fold(s) if jobsearch else (s or "").lower()))
+
+
+def read_doc(path, layout_boxes):
+    """Boxes of resume.md / cover-letter.md. A file without '## ' headings is one box (heading '')."""
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    pre, sections = split_master(text)
+    limits = {_box_key(b): t for b, t in layout_boxes}
+    if not sections:
+        body = re.sub(r"^# .*\n?", "", pre.strip("\n"), count=1).strip("\n")
+        return {"exists": path.exists(), "boxes": [{"heading": "", "body": body, "limit_text": "", "limit": {}}]}
+    boxes = []
+    for h, b in sections:
+        lt = limits.get(_box_key(h), "")
+        boxes.append({"heading": h, "body": b.strip("\n"), "limit_text": lt, "limit": parse_limit(lt)})
+    return {"exists": True, "boxes": boxes}
+
+
+def save_box(path, heading, body):
+    """Replace one '## heading' section's text (or the whole file when heading is '')."""
+    body = (body or "").rstrip("\n")
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    pre, sections = split_master(text)
+    if not heading:
+        title = re.match(r"^# .*", pre.strip("\n"))
+        out = (title.group(0) + "\n\n" if title and not sections else "") + body
+    else:
+        for s in sections:
+            if s[0] == heading:
+                s[1] = "\n" + body + "\n"
+                break
+        else:
+            if sections:
+                sections[-1][1] = sections[-1][1].rstrip("\n") + "\n"
+            sections.append([heading, "\n" + body + "\n"])
+        out = join_master(pre, sections)
+    path.write_text(out.rstrip("\n") + "\n", encoding="utf-8", newline="\n")
+
+
+def job_docs(row):
+    folder = job_folder(row)
+    layout = read_layout()
+    if not folder or not folder.is_dir():
+        return {"folder": row.get("Folder") or "", "exists": False}
+    read = lambda k: (folder / DOC_FILES[k]).read_text(encoding="utf-8") if (folder / DOC_FILES[k]).exists() else ""
+    return {"folder": row.get("Folder"), "exists": True,
+            "resume": read_doc(folder / DOC_FILES["resume"], layout["resume"]),
+            "cover": read_doc(folder / DOC_FILES["cover"], layout["cover"]),
+            "posting": read("posting"), "notes": read("notes")}
+
+
+def create_job_folder(row, posting=None):
+    """Make jobs/<date>-<company>-<role>/ with the posting and empty boxes from canva-layout.md.
+    Files that already exist are left alone. Returns the Folder value for the tracker."""
+    name = "-".join(x for x in (row.get("Date Added") or date.today().isoformat(),
+                                folder_slug(row.get("Company"), 30), folder_slug(row.get("Role"), 40)) if x)
+    folder = JOBS_DIR / name
+    folder.mkdir(parents=True, exist_ok=True)
+    layout = read_layout()
+    title = " - ".join(x for x in (row.get("Company"), row.get("Role")) if x) or "Job"
+
+    def write_new(fname, text):
+        if not (folder / fname).exists():
+            (folder / fname).write_text(text.rstrip("\n") + "\n", encoding="utf-8", newline="\n")
+
+    links = [f"Link: {row['Link']}"] if row.get("Link") else []
+    if posting and posting.get("company_link"):
+        links.append(f"Company link: {posting['company_link']}")
+    write_new("posting.md", "\n".join([f"# {title}", *links, "", (posting or {}).get("text", "")]))
+    for kind, label in (("resume", "Resume"), ("cover", "Cover letter")):
+        boxes = "".join(f"\n## {b}\n\n" for b, _ in layout[kind])
+        write_new(DOC_FILES[kind], f"# {label} - {title}\n{boxes}")
+    write_new("notes.md", f"# Notes - {title}\n\nFit:\n\nMatched keywords:\n\nGaps:\n\nTalking points:\n")
+    return "jobs/" + name
+
+
+def begin_from_inbox(inbox_id, data):
+    """Inbox 'Begin': tracker row (To Apply) + job folder, then the posting leaves the inbox.
+    If the same company + role (or link) is already tracked, that row is reused."""
+    items = read_inbox()
+    post = next((i for i in items if i["id"] == inbox_id), None)
+    if not post:
+        return None
+    rows = read_apps()
+    fields = {k: str(v).strip() for k, v in (data.get("row") or {}).items() if k in COLUMNS and k != "ID"}
+    key = lambda c, r: (_company_key(c) if jobsearch else (c or "").lower(), (r or "").strip().lower())
+    row = next((r for r in rows if (fields.get("Link") and _url_key(r.get("Link")) == _url_key(fields["Link"]))
+                or (fields.get("Company") and key(r.get("Company"), r.get("Role")) == key(fields.get("Company"), fields.get("Role")))), None)
+    if row is None:
+        row = {c: "" for c in COLUMNS} | fields
+        row["ID"] = next_id(rows)
+        row["Date Added"] = date.today().isoformat()
+        row["Status"] = "To Apply"
+        rows.append(row)
+    if not job_folder(row) or not job_folder(row).is_dir():
+        row["Folder"] = create_job_folder(row, post)
+    row["Last Update"] = date.today().isoformat()
+    write_apps(rows)
+    write_inbox([i for i in items if i["id"] != inbox_id])
+    return row
+
+
 # ---------- job search (collector/) ----------
 # The Search tab: fetch ads from TheirStack, match them against master-resume.md, keep or skip.
 # Keeping a job adds it to inbox.md, so "process the inbox" tailors it like any other posting.
@@ -267,6 +430,8 @@ def _all_jobs(cfg):
 
 
 def _in_filter(j, f):
+    if j["status"] == "removed":
+        return False
     if f == "applied":
         return bool(j["applied"])
     return j["listed"] and (f == "all" or j["status"] == f)
@@ -314,6 +479,7 @@ def search_jobs(cfg, status):
     for j in jobs:
         j["site"] = jobsearch.site_name(j["url"])
         j["match"] = cfg["_matcher"].match(j["title"], j["description"])
+        j["groups"] = jobsearch.groups_for_title(cfg, j["title"])
     jobs.sort(key=lambda j: (not j["applied"], not j["tracked"], j["match"]["fit"] is not None, j["match"]["fit"] or 0, j["posted"] or ""), reverse=True)
     return jobs
 
@@ -404,8 +570,22 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(jobsearch.get_settings(cfg))
             else:
                 self._json({"error": "not found"}, 404)
+        elif len(p) == 4 and p[:2] == ["api", "applications"] and p[3] == "docs":
+            row = next((r for r in read_apps() if r["ID"] == p[2]), None)
+            self._json(job_docs(row) if row else {"error": "not found"}, 200 if row else 404)
         elif p == ["api", "settings"]:
             self._json(settings_view())
+        elif p == ["api", "linkedin"]:
+            self._json(linkedin_view())
+        elif p == ["api", "linkedin", "pdf"]:
+            if not LINKEDIN_PDF.exists():
+                return self._json({"error": "No LinkedIn PDF yet."}, 404)
+            body = LINKEDIN_PDF.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif p == ["api", "master"]:
             text = MASTER.read_text(encoding="utf-8") if MASTER.exists() else ""
             pre, sections = split_master(text)
@@ -414,7 +594,22 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "not found"}, 404)
 
     def do_PUT(self):
-        p, data = self._parts(), self._body()
+        p = self._parts()
+        if p == ["api", "linkedin", "pdf"]:  # raw PDF bytes, not JSON
+            n = int(self.headers.get("Content-Length") or 0)
+            if not n or n > 25 * 1024 * 1024:
+                return self._json({"error": "The PDF is empty or too big (25 MB max)."}, 400)
+            body = self.rfile.read(n)
+            if not body.startswith(b"%PDF"):
+                return self._json({"error": "That file isn't a PDF."}, 400)
+            LINKEDIN_PDF.write_bytes(body)
+            return self._json(linkedin_view())
+        data = self._body()
+        if p == ["api", "linkedin"]:
+            try:
+                return self._json(save_linkedin_url(data.get("url")))
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
         if p == ["api", "settings"]:
             try:
                 return self._json(save_settings(data))
@@ -430,6 +625,17 @@ class Handler(BaseHTTPRequestHandler):
             except OSError as e:  # town lookup needs the internet
                 return self._json({"error": f"Couldn't look up the towns (no internet?): {e}"}, 502)
             return self._json(jobsearch.get_settings(search_cfg()))
+        if len(p) == 4 and p[:2] == ["api", "applications"] and p[3] == "docs":
+            row = next((r for r in read_apps() if r["ID"] == p[2]), None)
+            folder = job_folder(row) if row else None
+            kind = data.get("file")
+            if not folder or not folder.is_dir() or kind not in ("resume", "cover", "notes"):
+                return self._json({"error": "This job has no folder yet."}, 404)
+            if kind == "notes":
+                (folder / DOC_FILES["notes"]).write_text((data.get("body") or "").rstrip("\n") + "\n", encoding="utf-8", newline="\n")
+            else:
+                save_box(folder / DOC_FILES[kind], (data.get("heading") or "").strip(), data.get("body"))
+            return self._json({"ok": True})
         if p == ["api", "master", "section"]:
             if save_master_section(data):
                 return self._json({"ok": True})
@@ -455,7 +661,7 @@ class Handler(BaseHTTPRequestHandler):
             cfg = search_cfg()
             if p == ["api", "search", "fetch"]:
                 try:
-                    results = jobsearch.fetch(cfg, data.get("source"), enforce_limit=True)
+                    results = jobsearch.fetch(cfg, data.get("source"))  # no daily cap: TheirStack credits are the only limit
                 except jobsearch.LimitReached as e:
                     return self._json({"error": str(e)}, 429)
                 return self._json({"results": results, "meta": search_meta(cfg)})
@@ -470,6 +676,18 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError as e:
                     return self._json({"error": str(e)}, 400)
             return self._json({"error": "not found"}, 404)
+        if len(p) == 4 and p[:2] == ["api", "inbox"] and p[3] == "begin":
+            row = begin_from_inbox(p[2], data)
+            return self._json(row if row else {"error": "That posting is no longer in the inbox."}, 201 if row else 404)
+        if len(p) == 4 and p[:2] == ["api", "applications"] and p[3] == "folder":
+            rows = read_apps()
+            row = next((r for r in rows if r["ID"] == p[2]), None)
+            if not row:
+                return self._json({"error": "not found"}, 404)
+            if not job_folder(row) or not job_folder(row).is_dir():
+                row["Folder"] = create_job_folder(row)
+                write_apps(rows)
+            return self._json(row)
         if p == ["api", "inbox"]:
             items = read_inbox()
             item = {"id": secrets.token_hex(4), "added": date.today().isoformat(),
@@ -524,7 +742,26 @@ class Handler(BaseHTTPRequestHandler):
 
 # ---------- settings (Settings tab) ----------
 SETTINGS_PATH = ROOT / "settings.json"  # personal: backup choices for this computer
-SETTINGS_DEFAULTS = {"backup_enabled": True, "backup_dir": "", "backup_keep": 30}
+SETTINGS_DEFAULTS = {"backup_enabled": True, "backup_dir": "", "backup_keep": 30, "linkedin_url": ""}
+LINKEDIN_PDF = ROOT / "linkedin.pdf"  # her profile, saved with LinkedIn's More > Save to PDF
+
+
+def linkedin_view():
+    pdf = LINKEDIN_PDF.stat().st_mtime if LINKEDIN_PDF.exists() else None
+    return {"url": read_settings()["linkedin_url"],
+            "pdf_updated": date.fromtimestamp(pdf).isoformat() if pdf else None}
+
+
+def save_linkedin_url(url):
+    url = str(url or "").strip()
+    if url and not re.match(r"^https?://", url):
+        url = "https://" + url
+    if url and "linkedin." not in url.lower():
+        raise ValueError("That doesn't look like a LinkedIn link (e.g. https://www.linkedin.com/in/your-name).")
+    st = read_settings()
+    st["linkedin_url"] = url
+    write_settings(st)
+    return linkedin_view()
 
 
 def read_settings():
@@ -598,7 +835,7 @@ def save_settings(data):
 
 # ---------- daily backups ----------
 BACKUP_FILES = ["applications.csv", "inbox.md", "master-resume.md", "learnings.md", "canva-layout.md",
-                "settings.json", "collector/config.json"]
+                "settings.json", "linkedin.pdf", "collector/config.json"]
 _last_backup = None
 
 
