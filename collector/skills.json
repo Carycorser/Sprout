@@ -331,10 +331,25 @@
    "group": "Networks / protocols",
    "name": "OT cybersecurity",
    "aliases": [
+    "iec 62443",
+    "62443",
+    "cybersecurite industrielle",
+    "cybersecurite ot",
+    "securite ot",
+    "ot security",
+    "ot cybersecurity",
+    "ics security"
+   ]
+  },
+  {
+   "group": "Networks / protocols",
+   "name": "Cybersecurity",
+   "aliases": [
     "cybersecurite",
     "cybersecurity",
-    "iec 62443",
-    "62443"
+    "cyber securite",
+    "securite informatique",
+    "information security"
    ]
   },
   {

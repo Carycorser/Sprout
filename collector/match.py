@@ -1,6 +1,7 @@
 """Compare a job ad with the master resume: which skills and requirements you meet, which you miss.
 
-Free and offline (no AI): skills come from skills.json, and you "have" a skill when one of its
+Free and offline (no AI): skills come from skills.local.json (the person's own list, git-ignored) or,
+without one, the shared starter skills.json; you "have" a skill when one of its
 aliases appears in master-resume.md. Re-read automatically when either file changes.
 """
 import json
@@ -9,7 +10,12 @@ import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SKILLS_PATH = HERE / "skills.json"
+SHARED_SKILLS = HERE / "skills.json"       # starter list that ships with Sprout
+LOCAL_SKILLS = HERE / "skills.local.json"  # the person's own list: wins when it exists
+
+
+def skills_path():
+    return LOCAL_SKILLS if LOCAL_SKILLS.exists() else SHARED_SKILLS
 
 
 def fold(text):
@@ -29,14 +35,17 @@ class Matcher:
         self.profile = profile or {}
         self.resume_path = (HERE / self.profile.get("resume", "../master-resume.md")).resolve()
         self._stamp = None
+        self._cache = {}  # (title, description) -> result; emptied when the CV or skills.json changes
 
     def _load(self):
-        stamp = (SKILLS_PATH.stat().st_mtime,
+        path = skills_path()
+        stamp = (str(path), path.stat().st_mtime,
                  self.resume_path.stat().st_mtime if self.resume_path.exists() else 0)
         if stamp == self._stamp:
             return
         self._stamp = stamp
-        skills = json.loads(SKILLS_PATH.read_text(encoding="utf-8"))["skills"]
+        self._cache = {}
+        skills = json.loads(path.read_text(encoding="utf-8"))["skills"]
         resume = self.resume_path.read_text(encoding="utf-8") if self.resume_path.exists() else ""
         self.has_resume = bool(resume)
         self.cv_languages = cv_languages(resume)
@@ -53,14 +62,32 @@ class Matcher:
         return {k: v["shown"] for k, v in self.cv_languages.items()}
 
     def match(self, title, description):
-        """Return {'fit': 0-100 or None, 'met': [...], 'missing': [...], 'check': [...]}."""
+        """Return {'fit': 0-100 or None, 'met': [...], 'missing': [...], 'check': [...]}.
+        Results are remembered: matching every ad against every skill takes a while, and the Search
+        page asks for the whole list on every filter click."""
         self._load()
+        key = (title or "", description or "", json.dumps(self.profile.get("languages", {}), sort_keys=True))
+        if key not in self._cache:
+            if len(self._cache) > 5000:
+                self._cache = {}
+            self._cache[key] = self._match(title, description)
+        return json.loads(json.dumps(self._cache[key]))  # a copy, so callers can't change the cached one
+
+    def _match(self, title, description):
         raw = f"{title or ''}\n{description or ''}"
         text = fold(raw)
         met, missing, check = [], [], []
         for s in self.skills:
-            if any(rx.search(raw if cs else text) for rx, cs in s["pats"]):
-                (met if s["have"] else missing).append(s["name"])
+            hits = [m for rx, cs in s["pats"] for m in rx.finditer(raw if cs else text)]
+            if not hits:
+                continue
+            if s["have"]:
+                met.append(s["name"])
+            elif any(re.search(OPTIONAL, sentence_around(text, m.start(), m.end())) for m in hits):
+                # the ad says outright it's "un plus / apprécié": other mentions are context (e.g. what the company does)
+                check.append(f"{s['name']} (a plus)")
+            else:
+                missing.append(s["name"])
 
         # Years of experience
         years_have = self.profile.get("years_experience")
@@ -116,15 +143,16 @@ class Matcher:
         # Worth knowing, not scored
         if re.search(r"deplacements?\s+(frequents?|reguliers?|nationaux|internationaux|a l'etranger)|grands? deplacements|\d{2}\s*%\s*(de\s+)?deplacements?", text):
             check.append("Frequent travel")
-        if re.search(r"permis\s+b|driving licen[cs]e", text):
-            check.append("Driving licence")
+        licence = driving_licence(text)
+        if licence:
+            check.append("Driving licence" + (" (a plus)" if licence == "optional" else ""))
         if re.search(r"astreintes?|on-call", text):
             check.append("On-call duty")
 
         total = len(met) + len(missing)
         fit = round(100 * len(met) / total) if total >= 3 else None
         return {"fit": fit, "met": met, "missing": missing, "check": check, "languages": asked,
-                "language_levels": levels}
+                "language_levels": levels, "licence": licence}
 
 
 # Words that name each language, in French and English (accents removed).
@@ -149,9 +177,9 @@ FLUENT_LEVELS = {"native", "fluent", "bilingual", "natif", "courant", "bilingue"
 # when two are equally close, so the more precise CEFR levels come first.
 LEVELS = [
     (r"c2", "C2"), (r"c1", "C1"), (r"b2", "B2"), (r"b1", "B1"), (r"a2", "A2"), (r"a1", "A1"),
-    (r"natif|native|maternelle|mother tongue", "Native"),
-    (r"bilingue|bilingual", "Bilingual"),
-    (r"courant|courante|fluent|fluency|parfaite? maitrise|maitrise parfaite|excellent", "Fluent"),
+    (r"natifs?|natives?|maternelle|mother tongue", "Native"),
+    (r"bilingues?|bilingual", "Bilingual"),
+    (r"courante?s?|fluent|fluency|parfaite? maitrise|maitrise parfaite|excellent", "Fluent"),
     (r"professionnel(?:le)?|professional|operationnel(?:le)?|operational|business|full working", "Professional"),
     (r"technique|technical", "Technical"),
     (r"intermediaire|intermediate|bon niveau|good command|conversationnel", "Intermediate"),
@@ -195,18 +223,51 @@ def cv_languages(resume):
     return out
 
 
+LICENCE = r"permis\s*(?:de\s+conduire|b)\b|driving\s+licen[cs]e|driver'?s\s+licen[cs]e|vehicule(?:e|\(e\))(?![a-z])|vehicule de (?:fonction|service)|voiture\s+personnelle"
+
+
+def sentence_around(text, start, end):
+    """The line or sentence a match sits in (text is folded), for spotting 'is a plus' next to it."""
+    left = max(text.rfind(c, 0, start) for c in ".\n;!?")
+    right = min([i for i in (text.find(c, end) for c in ".\n;!?") if i != -1] or [len(text)])
+    return text[left + 1:right]
+
+
+def driving_licence(text):
+    """'required', 'optional' (permis B appreciated / a plus) or None. Text is folded."""
+    found = None
+    for m in re.finditer(LICENCE, text):
+        after = text[m.end(): m.end() + 30]
+        if re.match(r"[\W_]*(?:nc|n/c|non (?:communique|requis|necessaire|exige|obligatoire)|pas (?:necessaire|requis|obligatoire|exige)|aucun|not (?:required|needed|necessary))\b", after) \
+                or re.search(r"(?:sans|no|not|pas de|aucun)\s+(?:\w+\s+)?$", text[max(0, m.start() - 20): m.start()]):
+            continue  # "Permis de conduire : NC", "pas de permis nécessaire", "no driving licence needed"
+        near = text[max(0, m.start() - 40): m.end() + 50]
+        if re.search(OPTIONAL, near):
+            found = found or "optional"
+        else:
+            return "required"
+    return found
+
+
 def language_level(text, hits):
     """(level, optional) for one language: the level word closest to any mention of it, within the
     same phrase. A list like "fluent English and French" shares its level; "English fluent, German
     a plus" does not."""
     best, optional = None, False
     for hit in hits:
-        # after: up to punctuation or the next language
-        after = text[hit.end():hit.end() + 45]
+        # after: up to punctuation or an unrelated language; "French and English fluent" skips over the
+        # other languages of the list so the shared level after them still counts
+        after = text[hit.end():hit.end() + 60]
         cut = re.search(r"[.,;:!?\n•|]", after)
         after = after[:cut.start()] if cut else after
-        other = re.search(ANY_LANGUAGE, after)
-        after = after[:other.start()] if other else after
+        pos = 0
+        for m in re.finditer(ANY_LANGUAGE, after):
+            if re.fullmatch(r"[\s,/&]*(?:and|et|or|ou)?[\s,/&]*", after[pos:m.start()]):
+                pos = m.end()
+            else:
+                after = after[:m.start()]
+                break
+        after = after[pos:] if pos else after
         # before: skip back over a list of languages joined by and/et/or/, then up to a comma,
         # punctuation or an unrelated language
         window = text[max(0, hit.start() - 60):hit.start()]

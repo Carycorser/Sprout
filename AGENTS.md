@@ -46,7 +46,10 @@ it (ChatGPT Codex reads this file automatically; Claude Code is pointed here by 
   text starts with a "Found with Sprout Search: <site> · <location> · id <id> · fit N%" line and
   Have / Missing / Check lines from a keyword match: use them as hints only, and do your own fit
   analysis. Put the site (e.g. LinkedIn) in the tracker's Source column and the id in Notes.
-  Search settings live in `collector/config.json`, the skill list in `collector/skills.json`.
+  Search settings live in `collector/config.json`. The skills the match looks for live in
+  `collector/skills.local.json` (the user's own list, git-ignored); without it Sprout falls back to the
+  shared starter `collector/skills.json`. Never put personal changes in `skills.json`: it ships with
+  every update.
 
 ## "Set me up" (first run for a new person)
 When the user says "set me up" (or the master resume clearly belongs to someone else):
@@ -63,7 +66,26 @@ When the user says "set me up" (or the master resume clearly belongs to someone 
    Mark anything you had to guess with `[verify]`.
 3. Ask for a screenshot of their Canva resume and cover letter and describe every text box
    with its space limit in `canva-layout.md`.
-4. Finish with a short summary of what's filled in and what still needs them.
+4. Build their skill list in `collector/skills.local.json` (see "Update my skill list" below).
+5. Finish with a short summary of what's filled in and what still needs them.
+
+## "Update my skill list"
+Also run this as part of "set me up", and offer it when the user's field or target jobs change.
+1. Read `master-resume.md`, the job-title groups in `collector/config.json` (`criteria.keyword_groups`)
+   and a sample of the ads in `collector/jobs.db` (table `jobs`, column `description`) to see what
+   their field asks for.
+2. Write `collector/skills.local.json` in the same shape as `collector/skills.json`:
+   `{"_help": "...", "skills": [{"group": "...", "name": "...", "aliases": ["...", ...]}, ...]}`.
+   - 40 to 80 skills that ads in their field actually ask for, in named groups. Leave out fields
+     they don't work in.
+   - Aliases in lower case without accents, in every language the ads use (e.g. "relation client"
+     and "customer relations"). They match whole words, so avoid words that also appear in
+     unrelated parts of ads: "tickets" (tickets restaurant), "transport" (transports en commun),
+     "teams", bare "client". An alias starting with `=` is case-sensitive.
+   - Keep one meaning per skill: don't let a generic word (e.g. "cybersecurite") stand for a
+     specialist skill (e.g. OT cybersecurity).
+3. Report how many skills and groups, and the CV gaps it shows: skills many ads ask for that the
+   CV doesn't mention. The user decides whether to add them to `master-resume.md` (only if true).
 
 ## "Update my CV from LinkedIn"
 1. Read `linkedin.pdf` in full and `master-resume.md` in full. If the PDF is missing, tell the user

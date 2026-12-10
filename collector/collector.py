@@ -52,11 +52,23 @@ def load_config():
     cfg["_db"] = Path(cfg.get("db_path") or DEFAULT_DB)
     sl = cfg.get("shortlist_dir")
     cfg["_shortlist"] = (HERE / sl).resolve() if sl else None  # empty = no shortlist files (Sprout inbox is used)
-    cfg["_matcher"] = Matcher(cfg.get("profile"))
+    cfg["_matcher"] = shared_matcher(cfg.get("profile"))
     crit = cfg.setdefault("criteria", {})
     crit["keyword_groups"] = keyword_groups(crit)
     crit["keywords"] = group_keywords(crit["keyword_groups"])  # what every source searches for
     return cfg
+
+
+_matcher = None
+
+
+def shared_matcher(profile):
+    """One Matcher for every request, so its remembered results survive between page loads.
+    A new one only when the profile (years, degree, languages) changes."""
+    global _matcher
+    if _matcher is None or _matcher.profile != (profile or {}):
+        _matcher = Matcher(profile)
+    return _matcher
 
 
 def keyword_groups(crit):
@@ -209,6 +221,44 @@ def parse_ft_salary(label):
         nums = [n * 1000 for n in nums]
     lo, hi = int(min(nums[:2])), int(max(nums[:2]))
     return lo, hi
+
+
+def thousands(n):
+    """Some ads give a yearly salary in thousands (40 for 40k€)."""
+    return int(n * 1000) if n and n < 1000 else (int(n) if n else None)
+
+
+SALARY_WORDS = r"remuneration|salaire|salary|package|fourchette|compensation|pay range|brut annuel|brut mensuel|\d\s?k ?(?:€|eur)"
+_AMOUNT = r"(\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+|\d+)(?:[.,](\d{1,2}))?\s*(k)?\s*(?:€|eur(?:os?)?)?"
+
+
+def parse_salary_text(text):
+    """(min, max) yearly euros from an ad's text, or (None, None). Reads 'Rémunération : 39 000€ à
+    45 000€', '40-45k€', '45K€ brut annuel', '2 500 € brut mensuel' (x12), '€40,000 - €50,000'.
+    Hourly rates and amounts that don't look like a salary are ignored."""
+    t = fold(text or "").replace("\u2013", "-").replace("\u2014", "-")
+    for m in re.finditer(SALARY_WORDS, t):
+        window = t[max(0, m.start() - 60): m.end() + 90]
+        if re.search(r"/\s*h\b|par heure|horaire|per hour|hourly|/\s*jour|par jour|per day|tjm", window):
+            continue
+        monthly = re.search(r"/\s*mois|par mois|mensuel|per month|monthly|x ?1[23] ?mois", window)
+        nums = []
+        for a in re.finditer(_AMOUNT, window):
+            raw, dec, k = a.group(1), a.group(2), a.group(3)
+            if re.fullmatch(r"\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+", raw):
+                n = int(re.sub(r"[^0-9]", "", raw))
+            else:
+                n = int(raw)
+            # "40-45k€": the k after the second number applies to the first one too
+            if k or (n < 1000 and re.match(r"\s*(?:-|a|to|et)?\s*\d*\s*k", window[a.end():a.end() + 12])):
+                n *= 1000
+            if monthly and 800 <= n <= 15000:
+                n *= 12
+            if 15000 <= n <= 300000:
+                nums.append(n)
+        if nums:
+            return min(nums[:2]), max(nums[:2])
+    return None, None
 
 
 # --------------------------------------------------------------------------- sources
@@ -420,8 +470,8 @@ def source_theirstack(cfg):
             "location": location,
             "remote": remote,
             "contract": contract,
-            "salary_min": r.get("min_annual_salary") if eur else None,
-            "salary_max": r.get("max_annual_salary") if eur else None,
+            "salary_min": thousands(r.get("min_annual_salary")) if eur else None,
+            "salary_max": thousands(r.get("max_annual_salary")) if eur else None,
             "source": "theirstack",
             "url": r.get("final_url") or r.get("url") or r.get("source_url") or "",
             "posted": (r.get("date_posted") or "")[:10],
@@ -447,6 +497,27 @@ SOURCES = {"france-travail": source_france_travail, "adzuna": source_adzuna,
 
 
 # --------------------------------------------------------------------------- filtering and scoring
+
+COUNTRY_NAMES = {"FR": ["france"], "BE": ["belgique", "belgium"], "CH": ["suisse", "switzerland", "schweiz"],
+                 "LU": ["luxembourg"], "DE": ["germany", "allemagne", "deutschland"], "ES": ["spain", "espagne", "espana"]}
+
+
+def outside_area(job, ts):
+    """Safety net for TheirStack's own location filter, which now and then returns an ad from abroad:
+    True when the ad's location names none of the area's towns and none of the searched countries.
+    An ad without a location is kept (nothing to judge by)."""
+    loc = fold(job.get("location"))
+    if not loc.strip():
+        return False
+    if any(re.search(accent_pattern(t), loc) for t in ts.get("location_patterns", [])):
+        return False
+    countries = [w for c in ts.get("countries", ["FR"]) for w in COUNTRY_NAMES.get(c.upper(), [c.lower()])]
+    if any(re.search(r"(?<![a-z])" + re.escape(w) + r"(?![a-z])", loc) for w in countries):
+        # in the country: fine when no area is set; with an area, only if TheirStack matched a town we
+        # can't see here (e.g. a district name), so keep it rather than lose a real local ad
+        return False
+    return True
+
 
 def passes_filters(job, crit):
     """Return None if the job passes, else the reason it was dropped."""
@@ -528,16 +599,22 @@ def fetch(cfg, only=None, enforce_limit=False):
             if key and db.execute("SELECT 1 FROM jobs WHERE dedupe_key=?", (key,)).fetchone():
                 dupes += 1
                 continue
+            if not job.get("salary_min") and not job.get("salary_max"):  # many ads only state it in the text
+                job["salary_min"], job["salary_max"] = parse_salary_text(job.get("description"))
             if passes_filters(job, crit):
                 filtered += 1
                 continue
+            outside = name == "theirstack" and outside_area(job, cfg["sources"]["theirstack"])
+            if outside:  # kept as 'removed' so the same ad isn't fetched (and paid for) again
+                filtered += 1
+                print(f"[{name}] dropped {job['id']}: location '{job.get('location')}' is outside the search area")
             row = {f: job.get(f) for f in ("id", "title", "company", "location", "remote", "contract",
                                            "salary_min", "salary_max", "source", "url", "posted", "description")}
-            row.update(status="new", score=score(job, crit), dedupe_key=key, status_changed=today,
+            row.update(status="removed" if outside else "new", score=score(job, crit), dedupe_key=key, status_changed=today,
                        fetched=datetime.now().isoformat(timespec="seconds"))  # date and time, for "where you left off"
             cols = ",".join(row)
             db.execute(f"INSERT INTO jobs ({cols}) VALUES ({','.join('?' * len(row))})", list(row.values()))
-            added += 1
+            added += 0 if outside else 1
         db.execute("INSERT INTO runs VALUES (?,?,?,?,?,?,?)",
                    (datetime.now().isoformat(timespec="seconds"), name, len(found), added, filtered, dupes, None))
         db.commit()
@@ -593,6 +670,7 @@ def get_settings(cfg):
         "contracts": crit.get("contracts", []),
         "min_salary": crit.get("min_salary") or 0,
         "hide_tracked": crit.get("hide_tracked", True),
+        "no_driving_licence": crit.get("no_driving_licence", False),
         "tidy_after_days": crit.get("tidy_after_days", 30),
         "remote": crit.get("remote", []),
         "area_city": (ts.get("area") or {}).get("city", ""),
@@ -628,6 +706,8 @@ def save_settings(data):
         crit["min_salary"] = int(data["min_salary"] or 0)
     if "hide_tracked" in data:
         crit["hide_tracked"] = bool(data["hide_tracked"])
+    if "no_driving_licence" in data:
+        crit["no_driving_licence"] = bool(data["no_driving_licence"])
     if "tidy_after_days" in data:
         crit["tidy_after_days"] = max(0, int(data["tidy_after_days"] or 0))
     if "area_city" in data or "extra_towns" in data:

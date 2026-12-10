@@ -417,11 +417,13 @@ def _all_jobs(cfg):
     tracked = tracked_job_ids(cfg, db)
     db.close()
     apps, hide = read_apps(), hide_tracked_on(cfg)
+    no_licence = cfg["criteria"].get("no_driving_licence", False)
     inbox_ids = {i["id"] for i in read_inbox()}
     for j in rows:
         j["tracked"] = j["id"] in tracked
         j["applied"], j["applied_on"] = tracker_status(j, apps)
-        j["listed"] = not (j["tracked"] and hide)
+        j["needs_licence"] = no_licence and cfg["_matcher"].match(j["title"], j["description"]).get("licence") == "required"
+        j["listed"] = not (j["tracked"] and hide) and not j["needs_licence"]
         # where a kept job is now: still waiting in the inbox, or already moved to the tracker by Claude
         j["in_inbox"] = bool(j.get("inbox_id")) and j["inbox_id"] in inbox_ids
         j["in_tracker"] = any(_url_key(j["url"]) and _url_key(j["url"]) == _url_key(r.get("Link"))
@@ -460,6 +462,7 @@ def search_meta(cfg):
     meta = {
         "counts": counts,
         "tracked": sum(j["tracked"] for j in jobs),
+        "licence_hidden": sum(1 for j in jobs if j["needs_licence"] and j["status"] != "removed"),
         "hide_tracked": hide_tracked_on(cfg),
         "fetches_today": jobsearch.fetches_today(db),
         "fetch_limit": cfg.get("fetch_limit_per_day", 1),
@@ -835,7 +838,7 @@ def save_settings(data):
 
 # ---------- daily backups ----------
 BACKUP_FILES = ["applications.csv", "inbox.md", "master-resume.md", "learnings.md", "canva-layout.md",
-                "settings.json", "linkedin.pdf", "collector/config.json"]
+                "settings.json", "linkedin.pdf", "collector/config.json", "collector/skills.local.json"]
 _last_backup = None
 
 

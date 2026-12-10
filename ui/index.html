@@ -437,6 +437,9 @@ dialog form { padding: 24px; display: grid; gap: 14px; }
 .mini-toggle input:checked + .track { background: var(--accent); opacity: 1; }
 .mini-toggle input:checked + .track .knob { transform: translateX(16px); }
 .mini-toggle input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+a.pill.map-link { text-decoration: none; }
+a.pill.map-link:hover { background: var(--accent-soft); color: var(--accent); }
+a.pill.map-link .ph-arrow-up-right { font-size: 11px; opacity: .7; }
 .pill.grp { background: var(--accent-soft); color: var(--accent); }
 .lang-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; }
 
@@ -785,6 +788,12 @@ tbody tr.clickable { cursor: pointer; }
       <span><b>Hide jobs already in my Tracker or Inbox</b>
         <span class="help">Same ad link, or the same company with a very similar title (also catches the same job on another site).</span></span>
     </label>
+    <label class="big-toggle">
+      <input type="checkbox" name="no_driving_licence" role="switch">
+      <span class="track" aria-hidden="true"><span class="knob"></span></span>
+      <span><b>Hide jobs that need a driving licence</b>
+        <span class="help">Hides ads asking for a licence (permis B, véhiculé(e)). Ads where it's only "a plus" stay. Switch off to see them again.</span></span>
+    </label>
     <div class="field">Job titles to search for, in groups
       <span class="help">A job matches if its title contains all the words of one of these. Only groups that are switched on are searched; each job card shows which group found it.</span>
       <div id="groupList" class="group-list"></div>
@@ -898,6 +907,8 @@ const addDays = (s, n) => { const d = s ? new Date(s + "T12:00:00") : new Date()
 const fmt = s => s ? new Date(s + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
 const slug = s => s.toLowerCase().replace(/[^a-z]+/g, "-");
 const $ = s => document.querySelector(s);
+// Google Maps search for "company, town": lands on the office when Google knows it, else on the town.
+const mapsUrl = (place, company) => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([company, place].filter(Boolean).join(", "));
 const linkify = s => esc(s).replace(/https?:\/\/[^\s"<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.length > 40 ? u.slice(0, 38) + "..." : u}</a>`);
 
 let apps = [], posts = [], filter = "Active";
@@ -1234,6 +1245,7 @@ function renderJobHead() {
     a["Follow-up Date"] && ACTIVE.includes(a.Status) ? `<span class="pill">Follow up ${esc(fmt(a["Follow-up Date"]))}</span>` : "",
     a["Interview Date"] ? `<span class="pill">Interview ${esc(fmt(a["Interview Date"]))}</span>` : "",
     a.Link ? `<a class="btn tiny ghost" href="${esc(a.Link)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i> Job ad</a>` : "",
+    a.Location ? `<a class="btn tiny ghost" href="${esc(mapsUrl(a.Location, a.Company))}" target="_blank" rel="noopener"><i class="ph ph-map-pin"></i> Map</a>` : "",
   ].join("");
   $("#jdActions").innerHTML = actionButtons(a);
   document.querySelectorAll("#jdTabs [data-jt]").forEach(b => b.setAttribute("aria-selected", b.dataset.jt === jobTab));
@@ -1616,6 +1628,7 @@ function renderSearch() {
     m.fetches_today ? stat("ph-magnifying-glass", `${m.fetches_today} search${m.fetches_today > 1 ? "es" : ""} today`) : "",
     m.credits_left != null ? stat("ph-coins", `${m.credits_left} credits left`, `TheirStack credits. Each job found uses 1; they renew each month.`) : "",
     m.tracked ? stat("ph-eye-slash", m.hide_tracked ? `${m.tracked} hidden` : `${m.tracked} already tracked`, "Already in your Tracker or Inbox (change this in Criteria)") : "",
+    m.licence_hidden ? stat("ph-car", `${m.licence_hidden} need a licence (hidden)`, "Hidden by your Criteria: Hide jobs that need a driving licence") : "",
     !m.has_key ? stat("ph-key", "Add your TheirStack key in Settings", "", "warn") : "",
   ].join("");
   // Credits: warn when about 3 searches are left, pause searching at 0.
@@ -1656,7 +1669,7 @@ function jobDetails(j) {
     : j.auto_skipped && j.status === "skipped" ? `<span class="pill tidied"><i class="ph ph-broom"></i>Tidied away: posted a while ago</span>`
     : j.tracked ? `<span class="pill tracked"><i class="ph ph-check-circle"></i>Already in your Tracker or Inbox</span>` : "") + [
     ...(shown("group") ? (j.groups || []).map(g => `<span class="pill grp" title="Found by this group of job titles"><i class="ph ph-folder-simple"></i>${esc(g)}</span>`) : []),
-    chip("site", from, "ph-globe"), chip("location", j.location, "ph-map-pin"), chip("contract", j.contract, "ph-file-text"),
+    chip("site", from, "ph-globe"), shown("location") && j.location ? `<a class="pill map-link" href="${esc(mapsUrl(j.location, j.company))}" target="_blank" rel="noopener" title="Open in Google Maps"><i class="ph ph-map-pin"></i>${esc(j.location)}<i class="ph ph-arrow-up-right"></i></a>` : "", chip("contract", j.contract, "ph-file-text"),
     chip("remote", j.remote !== "unknown" ? j.remote : "", "ph-house-line"), chip("salary", salaryOf(j), "ph-coins"),
   ].join("");
   const row = (key, label, cls, items) => shown(key) && (items || []).length
@@ -2025,6 +2038,7 @@ $("#openCriteria").onclick = async () => {
     `<label><input type="checkbox" value="${v}" ${(s.contracts || []).includes(v) ? "checked" : ""}> ${t}</label>`).join("");
   f.min_salary.value = s.min_salary || "";
   f.hide_tracked.checked = s.hide_tracked !== false;
+  f.no_driving_licence.checked = !!s.no_driving_licence;
   f.tidy_after_days.value = s.tidy_after_days ?? 30;
   f.max_jobs_per_run.value = s.max_jobs_per_run;
   f.published_within_days.value = s.published_within_days;
@@ -2050,7 +2064,7 @@ $("#critDlg").addEventListener("close", async () => {
     keyword_groups: critGroups.map(g => g.get()), exclude_title: tagExclude.get(), extra_towns: tagExtra.get(),
     area_city: f.area_city.value.trim(), area_radius_km: f.area_radius_km.value,
     contracts: [...document.querySelectorAll("#contractChecks input:checked")].map(i => i.value),
-    min_salary: f.min_salary.value || 0, hide_tracked: f.hide_tracked.checked, tidy_after_days: f.tidy_after_days.value === "" ? 30 : +f.tidy_after_days.value, max_jobs_per_run: f.max_jobs_per_run.value || 10,
+    min_salary: f.min_salary.value || 0, hide_tracked: f.hide_tracked.checked, no_driving_licence: f.no_driving_licence.checked, tidy_after_days: f.tidy_after_days.value === "" ? 30 : +f.tidy_after_days.value, max_jobs_per_run: f.max_jobs_per_run.value || 10,
 published_within_days: f.published_within_days.value || 7,
     remote: f.remote.value ? f.remote.value.split(",") : [], languages,
     years_experience: f.years_experience.value, degree_level: f.degree_level.value,
