@@ -38,6 +38,7 @@ A technical map of the code, so you don't have to scan it. For the AI's job-tail
 | File | Owner | Format / notes |
 |---|---|---|
 | `my-data/applications.csv` | user data | 17 columns (see `COLUMNS` in server.py); extra columns are kept. UTF-8, LF. Rewritten on every start to migrate the columns. |
+| `my-data/history.csv` | user data, Sprout only | Stage history for Insights: `When, ID, Company, Role, Status, Via`. One line per status change. `sync_history` runs on every `write_apps` (Via `app`, When = now) and `read_apps` (Via `file`: a change made outside Sprout, When = its Last Update or now). Going back to the previous status the same day is an undo and removes the last line. Missing file: rebuilt from the tracker's dates (Via `backfill`, approximate). Company/Role are copied so history outlives a deleted row. |
 | `my-data/inbox.md` | user data | Header, then entries split on `^---$`. Entry: `<!-- id:<hex8> added:<date> -->`, optional `## title`, `Link:`, `Company link:`, blank line, text. |
 | `my-data/master-resume.md` | user data | Split on `## ` (level 2) headings. `split_master`/`join_master` round-trip the text exactly. |
 | `my-data/canva-layout.md` | user data | `## Resume` / `## Cover letter` sections, one `### Box` each, with the limit text under it. Parsed by `read_layout` + `parse_limit`. |
@@ -48,6 +49,7 @@ A technical map of the code, so you don't have to scan it. For the AI's job-tail
 | `my-data/search/config.json` | user data | Copied from `collector/config.default.json` on the first run. Search criteria, sources, profile (`profile.resume` is ignored: the CV is always `my-data/master-resume.md`). |
 | `my-data/search/secrets.json` | user data | `THEIRSTACK_API_KEY`, `TECHMAP_RAPIDAPI_KEY`. Environment variables override it. |
 | `my-data/search/skills.local.json` | user data | The user's own skill list. It wins over the shared `skills.json`. |
+| `collector/title-suggestions.json` | code | Shared job-title families, offered as one-click suggestions under each title group in Criteria. Never personal: added titles go to `config.json`. |
 | `my-data/search/jobs.db` | user data | SQLite, see below. |
 | `version.json`, `.update-status.json` | runtime | At the root, written by `scripts/update.ps1`. |
 | `backups/` | runtime | Fallback backup folder at the root (only when OneDrive isn't available). Not inside `my-data/`, or each backup would copy the previous ones. |
@@ -63,6 +65,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | POST | `/api/inbox` | Add an entry `{title, link, company_link, text}`. |
 | PATCH/DELETE | `/api/inbox/<id>` | Edit or remove an entry. |
 | POST | `/api/inbox/<id>/begin` | `{row:{...}}`: makes (or reuses: same link, or same company + role) a tracker row with Status `To Apply`, creates the job folder and removes the entry from the inbox. |
+| GET | `/api/insights` | `{today, jobs:[...]}`: one record per applied job (not `To Apply`): `source`, `fit`, `place` (city / Remote / Hybrid), `lang` (of the posting), `role_type` (first Search title group the title matches, else Other), `applied`, `replied` / `interview` / `offer` (ever reached, from history.csv + current row), `reply_days` (+ `reply_approx` when from backfill or Last Update), `gaps` (the Search matcher's Missing for posting.md, against today's CV). |
 | GET/POST | `/api/applications` | List rows / add a row (next ID, defaults for Date Added and Status). |
 | PATCH/DELETE | `/api/applications/<id>` | Update fields / delete a row. |
 | GET | `/api/applications/<id>/docs` | The folder's boxes (with limits), posting and notes. |
@@ -80,7 +83,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | POST | `/api/update` | Starts `scripts/update.ps1 -NoOpen` as a detached process. Refused in a git checkout or while an AI run is going. |
 | GET | `/api/search/jobs?status=all\|new\|kept\|skipped\|applied` | Jobs with `match`, `site`, `groups`, `tracked`, `applied`, `in_inbox`, `in_tracker`. |
 | GET | `/api/search/meta` | Counts, credits, Techmap quota, last fetch. |
-| GET/PUT | `/api/search/settings` | The parts of config.json the UI can edit. A PUT with an area looks up the towns at geo.api.gouv.fr. |
+| GET/PUT | `/api/search/settings` | The parts of config.json the UI can edit, plus `title_suggestions` (GET only, from `collector/title-suggestions.json`). A PUT with an area looks up the towns at geo.api.gouv.fr. |
 | POST | `/api/search/fetch` | `{source?}`: runs the sources. |
 | POST | `/api/search/seen` | `{ids}` or `{all:true}` |
 | POST | `/api/search/jobs/<id>/status` | `{status}`: `kept` adds an inbox entry (with a "Found with Sprout Search" header); leaving `kept` removes it again. |
@@ -88,7 +91,8 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 ## Concurrency and consistency
 - **No locks on the files.** Every write re-reads the file, changes it in memory and rewrites the
   whole file. This is how changes made by the AI (or by hand) survive. Last writer wins, so if you
-  add code, re-read right before you write.
+  add code, re-read right before you write. Exception: `history.csv` has a thread lock
+  (`_hist_lock`), since every tracker read can append to it.
 - The UI calls `load()` on window `focus` to pick up outside edits. It polls `/api/ai` every 3 s
   while a run is busy.
 - Only one AI run at a time: a queue with one worker thread (`_ai_loop`). The runs' state is kept
@@ -134,11 +138,17 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 - The CLI (`python collector.py fetch|list|status`) is for testing.
 
 ## UI (ui/index.html)
-- Tabs: Home (forest, weekly goal, follow-ups, new search jobs), Search, Inbox, Tracker, My CV, Settings.
+- Tabs: Home (forest, weekly goal, follow-ups, new search jobs), Search, Inbox, Tracker, Insights, My CV, Settings.
+- Insights (hidden for now: `INSIGHTS_ON` and the tab button's `hidden`) (`loadInsights` / `renderInsights`): loads `/api/insights` when the tab opens (and on window focus while it's open) and counts
+  everything in the browser. State `IN` (period, month, stage, dimension filters, gap); each chart calls `inPick(<its own key>)`, which
+  skips its own filter, so its other options stay visible. Hints need 5+ jobs on each side. Rows open the job popup.
   A job popup (`openJob`) shows the folder's boxes with character/word counters (`countBox`) and autosave (`queueSave`). Its Details tab (`renderJobDetails`) edits the tracker row in place, saved as you type (`queueDetailSave`); the dialog `#dlg` only creates rows (Add a job, Mark as applied from the Inbox).
 - The status buttons (`nextActions` / `ACTIONS`) set the dates on the client side, as in AGENTS.md
-  "Status updates" (e.g. Applied → Date Applied today, Follow-up +7 days).
-- `localStorage`: `sproutGoal`, `sproutTab`, `sproutSearchShow`, `sproutSearchSort`, `sproutLastVisit`.
+  "Status updates" (e.g. Applied → Date Applied today, Follow-up +7 days). Every step is undoable: `undos` keeps the
+  fields it changed per job (in `localStorage` `sproutUndos`), shown in the ⋯ menu until the next step on that job.
+- `localStorage`: `sproutGoal`, `sproutTab`, `sproutSearchShow`, `sproutSearchSort`, `sproutLastVisit`, `sproutUndos`,
+  `sproutTheme` (`system`/`light`/`dark`, applied as `data-theme` on `<html>` by a script in `<head>`; dark CSS keys off
+  `:root[data-theme="dark"]`, never the media query).
 - `render()` redraws every view from the `apps` / `posts` / `master` state.
 
 ## Lifecycle scripts (Windows)

@@ -1,0 +1,24 @@
+{
+ "_help": "Job-title suggestions shown under each title group in Search > Criteria. Shared starter that ships with Sprout: never put personal changes here (titles you add go to my-data/search/config.json). A title matches an ad when the ad's title contains all its words, so keep them short. A group gets the family whose name or titles overlap most with its own.",
+ "families": [
+  {"name": "Customer success", "titles": [
+   "customer success", "customer success manager", "CSM", "customer success specialist", "customer success associate",
+   "succès client", "chargé de succès client", "responsable succès client", "onboarding", "onboarding specialist",
+   "onboarding manager", "chargé d'onboarding", "adoption manager", "customer experience", "expérience client",
+   "enablement"]},
+  {"name": "Account management", "titles": [
+   "account manager", "key account manager", "KAM", "customer account manager", "chargé de compte", "chargé de comptes",
+   "chef de compte", "gestionnaire de comptes", "responsable de comptes", "grands comptes", "responsable grands comptes",
+   "chargé de clientèle", "chargée de clientèle", "renewal manager", "account executive"]},
+  {"name": "Customer relations", "titles": [
+   "relation client", "chargé de relation client", "conseiller relation client", "customer support", "support client",
+   "chargé de support client", "customer service", "service client", "responsable service client",
+   "Customer Service Manager", "customer care", "customer happiness", "customer operations"]},
+  {"name": "International / languages", "titles": [
+   "export", "assistant export", "ADV", "administration des ventes", "international account", "international sales",
+   "bilingue", "trilingue", "chargé d'affaires export", "area manager export"]},
+  {"name": "Neighbouring fields", "titles": [
+   "implementation", "implementation consultant", "deployment", "chef de projet déploiement", "consultant fonctionnel",
+   "partner manager", "customer operations", "business developer", "inside sales", "sales development"]}
+ ]
+}

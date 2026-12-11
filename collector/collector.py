@@ -29,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "my-data" / "search"  # the person's search files; this folder (collector/) is only code
 CONFIG_PATH = DATA / "config.json"
 DEFAULT_CONFIG_PATH = HERE / "config.default.json"  # copied to config.json on first run
+TITLE_SUGGESTIONS_PATH = HERE / "title-suggestions.json"  # shared starter, shown under each title group
 SECRETS_PATH = DATA / "secrets.json"
 SAMPLE_PATH = HERE / "sample_jobs.json"
 DEFAULT_DB = DATA / "jobs.db"
@@ -762,6 +763,15 @@ def towns_near(city, radius_km, min_population=5000):
     return found[0]["nom"], names
 
 
+def title_suggestions():
+    """Job-title families offered under each title group in Criteria (an empty list if the file is missing)."""
+    try:
+        data = json.loads(TITLE_SUGGESTIONS_PATH.read_text(encoding="utf-8"))
+        return [{"name": f["name"], "titles": list(f.get("titles", []))} for f in data.get("families", []) if f.get("name")]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
 def get_settings(cfg):
     """The parts of config.json the Search page lets you edit."""
     crit, ts, prof = cfg["criteria"], cfg["sources"].get("theirstack", {}), cfg.get("profile", {})
@@ -788,6 +798,7 @@ def get_settings(cfg):
         "cv_languages": cfg["_matcher"].languages_from_cv(),
         **cfg["_matcher"].facts_from_cv(),  # years_experience, degree_level: read from the CV
         "has_theirstack_key": bool(cfg["_secrets"].get("THEIRSTACK_API_KEY")),
+        "title_suggestions": title_suggestions(),
     }
 
 

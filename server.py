@@ -107,7 +107,9 @@ def read_apps():
         return []
     with CSV_PATH.open(encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
-    return [{c: (r.get(c) or "") for c in COLUMNS} | {k: v for k, v in r.items() if k and k not in COLUMNS} for r in rows]
+    rows = [{c: (r.get(c) or "") for c in COLUMNS} | {k: v for k, v in r.items() if k and k not in COLUMNS} for r in rows]
+    sync_history(rows, "file")  # picks up status changes made outside Sprout (e.g. by the AI)
+    return rows
 
 
 def write_apps(rows):
@@ -122,6 +124,85 @@ def write_apps(rows):
     for r in rows:
         w.writerow({k: r.get(k, "") for k in COLUMNS + extra})
     CSV_PATH.write_text(buf.getvalue(), encoding="utf-8", newline="\n")
+    sync_history(rows, "app")
+
+
+# ---------- history.csv (stage history, for Insights) ----------
+# One line per status change. The tracker only holds each job's current status; this keeps the path
+# it took. Sprout is the only writer: on every tracker write ("app") and read ("file": a change made
+# outside Sprout, e.g. by the AI) it compares each row's Status with its last logged one.
+# Going back to the previous status on the same day counts as an undo and removes the last line.
+HISTORY = DATA / "history.csv"
+HIST_COLS = ["When", "ID", "Company", "Role", "Status", "Via"]
+_hist_lock = threading.Lock()
+
+
+def read_history():
+    if not HISTORY.exists():
+        return []
+    with HISTORY.open(encoding="utf-8-sig", newline="") as f:
+        return [{c: (r.get(c) or "") for c in HIST_COLS} for r in csv.DictReader(f)]
+
+
+def _write_history(events):
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=HIST_COLS, lineterminator="\n")
+    w.writeheader()
+    w.writerows(events)
+    HISTORY.write_text(buf.getvalue(), encoding="utf-8", newline="\n")
+
+
+def _is_date(s):
+    return bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", s or ""))
+
+
+def _backfill(rows):
+    """First run: rebuild a best-guess history from the dates already in the tracker."""
+    events = []
+    for r in rows:
+        ev = lambda when, st: events.append({"When": when, "ID": r["ID"], "Company": r["Company"], "Role": r["Role"], "Status": st, "Via": "backfill"})
+        added, applied, iv, last = (r.get(k, "") for k in ("Date Added", "Date Applied", "Interview Date", "Last Update"))
+        st = r.get("Status") or "To Apply"
+        if _is_date(added) and (not applied or added < applied):
+            ev(added, "To Apply")
+        if _is_date(applied):
+            ev(applied, "Applied")
+        if _is_date(iv) and st in ("Offer", "Rejected", "Withdrawn"):
+            ev(min(iv, last) if _is_date(last) else iv, "Interviewing")
+        prev = [e for e in events if e["ID"] == r["ID"]]
+        if not prev or prev[-1]["Status"] != st:
+            when = last if _is_date(last) else (prev[-1]["When"] if prev else (added if _is_date(added) else date.today().isoformat()))
+            ev(when, st)
+    return events
+
+
+def sync_history(rows, via):
+    try:
+        with _hist_lock:
+            if not HISTORY.exists():
+                _write_history(_backfill(rows))
+                return
+            events = read_history()
+            by_id = {}
+            for e in events:
+                by_id.setdefault(e["ID"], []).append(e)
+            now = datetime.now().isoformat(timespec="minutes")
+            changed = False
+            for r in rows:
+                st, mine = r.get("Status", ""), by_id.get(r.get("ID", ""), [])
+                if not st or not r.get("ID") or (mine and mine[-1]["Status"] == st):
+                    continue
+                if len(mine) >= 2 and mine[-2]["Status"] == st and mine[-1]["When"][:10] == now[:10] and mine[-1]["Via"] != "backfill":
+                    events.remove(mine[-1])  # an undo
+                else:
+                    last = r.get("Last Update", "")
+                    when = now if via == "app" or not _is_date(last) or last == now[:10] else last
+                    events.append({"When": when, "ID": r["ID"], "Company": r.get("Company", ""), "Role": r.get("Role", ""), "Status": st, "Via": via})
+                changed = True
+            if changed:
+                _write_history(events)
+    except Exception as e:  # history must never break the tracker
+        print(f"History not updated: {e}")
 
 
 def next_id(rows):
@@ -344,6 +425,84 @@ def begin_from_inbox(inbox_id, data):
     return row
 
 
+# ---------- insights (the Insights tab) ----------
+# One record per job that was applied to, with the facts the charts count. The page does the counting.
+REPLIES = {"Heard Back", "Interviewing", "Offer", "Rejected"}  # any answer counts as a reply, a no too
+FR_WORDS = {"le", "la", "les", "des", "et", "vous", "nous", "pour", "avec", "une", "dans", "est", "sur", "votre"}
+EN_WORDS = {"the", "and", "you", "we", "for", "with", "our", "your", "are", "will", "to", "of", "in", "is"}
+
+
+def _ad_language(text):
+    words = re.findall(r"[a-zà-ÿ']+", (text or "").lower())
+    fr, en = sum(w in FR_WORDS for w in words), sum(w in EN_WORDS for w in words)
+    if fr + en < 15:
+        return "Unknown"
+    return "French" if fr >= en else "English"
+
+
+def _place(loc):
+    l = jobsearch.fold(loc or "") if jobsearch else (loc or "").lower()
+    if re.search(r"remote|teletravail|full remote|a distance", l):
+        return "Remote"
+    if re.search(r"hybrid|hybride", l):
+        return "Hybrid"
+    city = re.sub(r"\s*\d+.*$", "", (loc or "").split(",")[0]).strip()  # "Lyon 09, Auvergne..." -> "Lyon"
+    return city or "Unknown"
+
+
+def _days(a, b):
+    try:
+        return (date.fromisoformat(b[:10]) - date.fromisoformat(a[:10])).days
+    except ValueError:
+        return None
+
+
+def insights():
+    rows, hist = read_apps(), read_history()
+    by_id = {}
+    for e in hist:
+        by_id.setdefault(e["ID"], []).append(e)
+    cfg = None
+    if jobsearch:
+        try:
+            cfg = search_cfg()
+        except Exception:
+            cfg = None
+    out = []
+    for r in rows:
+        events = by_id.get(r["ID"], [])
+        seen = {e["Status"] for e in events} | {r["Status"]}
+        applied = r.get("Date Applied") or next((e["When"][:10] for e in events if e["Status"] == "Applied"), "")
+        if not _is_date(applied) or r["Status"] == "To Apply":
+            continue  # Insights starts at "applied"
+        reply = next((e for e in events if e["Status"] in REPLIES and e["When"][:10] >= applied), None)
+        reply_day = reply["When"][:10] if reply else (r.get("Last Update") if r["Status"] in REPLIES else "")
+        rd = _days(applied, reply_day) if reply_day else None
+        posting, title = "", r.get("Role", "")
+        folder = job_folder(r)
+        if folder and (folder / "posting.md").exists():
+            posting = (folder / "posting.md").read_text(encoding="utf-8")
+        body = "\n".join(l for l in posting.splitlines() if not re.match(r"^(#|Link:|Company link:|Found with Sprout Search|Have:|Missing:|Check:)", l))
+        gaps, role_type = [], "Other"
+        if cfg:
+            if body.strip():
+                gaps = [g for g in cfg["_matcher"].match(title, body).get("missing", []) if "(you:" not in g]
+            groups = jobsearch.groups_for_title(cfg, title)
+            role_type = groups[0] if groups else "Other"
+        fit = (r.get("Fit (1-5)") or "").strip()[:1]
+        out.append({
+            "id": r["ID"], "company": r["Company"], "title": title, "status": r["Status"],
+            "source": (r.get("Source") or "").strip() or "Unknown", "fit": int(fit) if fit.isdigit() else None,
+            "place": _place(r.get("Location")), "lang": _ad_language(body), "role_type": role_type,
+            "applied": applied, "replied": bool(seen & REPLIES),
+            "reply_days": max(0, rd) if rd is not None else None,
+            "reply_approx": bool(reply and reply["Via"] == "backfill") or (not reply and rd is not None),
+            "interview": bool(seen & {"Interviewing", "Offer"}) or bool(r.get("Interview Date")),
+            "offer": "Offer" in seen, "gaps": gaps,
+        })
+    return {"today": date.today().isoformat(), "jobs": out}
+
+
 # ---------- job search (collector/) ----------
 # The Search tab: fetch ads from TheirStack and Techmap, match them against master-resume.md, keep or skip.
 # Keeping a job adds it to inbox.md, so "process the inbox" tailors it like any other posting.
@@ -441,6 +600,8 @@ def _in_filter(j, f):
         return False
     if f == "applied":
         return bool(j["applied"])
+    if j["applied"] and f != "all":  # once applied it lives under Applied, not still under Kept / New / Skipped
+        return False
     return j["listed"] and (f == "all" or j["status"] == f)
 
 
@@ -509,7 +670,8 @@ def search_set_status(cfg, job_id, status):
     db = jobsearch.connect(cfg)
     row = jobsearch.set_status(cfg, db, job_id, status)
     db.execute("UPDATE jobs SET seen=1 WHERE id=?", (job_id,))
-    if status == "kept" and not row.get("inbox_id"):
+    in_inbox = bool(row.get("inbox_id")) and any(i["id"] == row["inbox_id"] for i in read_inbox())
+    if status == "kept" and not in_inbox:  # new keep, or kept again after its inbox entry was removed
         m = cfg["_matcher"].match(row["title"], row["description"])
         site = jobsearch.site_name(row["url"]) or row["source"]
         fit = "" if m["fit"] is None else f" · fit {m['fit']}%"
@@ -577,6 +739,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(read_inbox())
         elif p == ["api", "applications"]:
             self._json(read_apps())
+        elif p == ["api", "insights"]:
+            self._json(insights())
         elif p[:2] == ["api", "search"]:
             if not jobsearch:
                 return self._json({"error": f"Job search isn't available: {JOBSEARCH_ERROR}"}, 500)
