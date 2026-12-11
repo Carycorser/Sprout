@@ -345,6 +345,85 @@ i.bump { display: inline-block; }
 @keyframes shoot { 0% { opacity: 0; transform: translate(0, 0); } 1% { opacity: 1; } 4%, 100% { opacity: 0; transform: translate(-260px, 90px); } }
 @keyframes petal { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 10% { opacity: .9; } 80% { opacity: .8; } 100% { opacity: 0; transform: translate(-70px, 90px) rotate(260deg); } }
 
+/* ---------- insights ---------- */
+/* Outcome colours follow the tracker stages; checked for colour-blind separation in both themes. */
+:root { --c-offer: #d6537a; --c-iv: #257de0; --c-rep: #00b894; --c-rej: #f2a600; --c-gh: #a89ca5; --c-wd: #8a7d88; --c-wait: #ddd3da; }
+:root[data-theme="dark"] { --c-offer: #e24d8b; --c-iv: #338ced; --c-rep: #00a888; --c-rej: #d28e05; --c-gh: #6d6170; --c-wd: #8f8295; --c-wait: #463c4b; }
+.ins { max-width: 1240px; margin: 0 auto; }
+.ins h1 { font-size: clamp(24px, 3vw, 32px); font-weight: 800; text-wrap: balance; margin-top: 4px; }
+.in-sub { color: var(--muted); margin: 4px 0 16px; }
+.in-filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.in-seg { display: flex; background: var(--surface-2); border-radius: 999px; padding: 3px; }
+.in-seg button { border: 0; background: none; padding: 8px 14px; border-radius: 999px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; color: inherit; }
+.in-seg button[aria-pressed="true"] { background: var(--surface); box-shadow: var(--shadow); }
+.in-chip { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--accent-soft); color: var(--accent); font: inherit; font-weight: 800; font-size: 13px; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
+.in-clear { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; text-decoration: underline; }
+.in-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.in-tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); padding: 14px 18px; }
+.in-tile b { display: block; font-size: 30px; line-height: 1.1; font-weight: 800; }
+.in-tile span { font-size: 13px; color: var(--muted); font-weight: 700; }
+.in-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.in-grid .card { padding: 18px 20px; min-width: 0; }
+.in-grid h2 { font-size: 17px; font-weight: 800; }
+.in-hint { font-size: 13px; color: var(--muted); margin: 2px 0 12px; }
+.in-wide { grid-column: 1 / -1; }
+.in-frow, .in-brow { display: grid; align-items: center; gap: 10px; border: 0; background: none; width: 100%; padding: 5px 4px; border-radius: 12px; cursor: pointer; text-align: left; font: inherit; color: inherit; }
+.in-frow { grid-template-columns: 92px minmax(0, 1fr) 56px; }
+.in-brow { grid-template-columns: 140px minmax(0, 1fr) 64px; }
+.in-frow:hover, .in-brow:hover, .in-sel { background: var(--surface-2); }
+.in-sel { outline: 2px solid var(--accent); }
+.in-lab { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.in-num { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.in-track { height: 24px; display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 14px; min-width: 0; }
+.in-bar { height: 24px; border-radius: 0 4px 4px 0; flex: none; }
+.in-few { height: 18px; width: 40%; border-radius: 0 4px 4px 0; background: repeating-linear-gradient(135deg, var(--line) 0 4px, transparent 4px 8px); }
+.in-cols { display: flex; align-items: flex-end; gap: 10px; height: 210px; padding-top: 18px; border-bottom: 1px solid var(--line); }
+.in-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; border: 0; background: none; cursor: pointer; padding: 0 2px; border-radius: 10px 10px 0 0; font: inherit; color: inherit; min-width: 0; }
+.in-col:hover { background: var(--surface-2); }
+.in-col.in-sel { outline-offset: -2px; }
+.in-stack { width: min(24px, 70%); display: flex; flex-direction: column-reverse; gap: 2px; }
+.in-stack i { display: block; }
+.in-stack i:last-child { border-radius: 4px 4px 0 0; }
+.in-col small { font-size: 12px; font-weight: 800; margin-bottom: 4px; }
+.in-mlabs, .in-hlabs { display: flex; gap: 10px; margin-top: 6px; }
+.in-mlabs span, .in-hlabs span { flex: 1; text-align: center; font-size: 12px; color: var(--muted); font-weight: 700; min-width: 0; overflow: hidden; }
+.in-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 13px; color: var(--muted); font-weight: 700; }
+.in-legend span { display: flex; align-items: center; gap: 6px; }
+.in-legend i, .in-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.in-dtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.in-dtabs button { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 6px 12px; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; color: inherit; }
+.in-dtabs button[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--text); }
+.in-hist { display: flex; align-items: flex-end; gap: 10px; height: 120px; border-bottom: 1px solid var(--line); }
+.in-hist div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 12px; font-weight: 800; }
+.in-hist i { width: min(24px, 70%); background: var(--c-rep); border-radius: 4px 4px 0 0; display: block; }
+.in-facts { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; font-size: 14px; }
+.in-facts b { font-size: 20px; display: block; }
+.in-gcols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.in-gcols h3 { font-size: 13px; color: var(--muted); margin: 0 0 6px; font-weight: 800; }
+.in-grow { display: flex; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: none; padding: 6px 8px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 700; color: inherit; text-align: left; }
+.in-grow:hover { background: var(--surface-2); }
+.in-grow span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+.in-hints { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.in-hints li { display: flex; gap: 10px; align-items: flex-start; background: var(--surface-2); border-radius: 14px; padding: 10px 14px; font-size: 15px; }
+.in-hints i { color: var(--accent); font-size: 20px; flex: none; margin-top: 1px; }
+.in-jobs { width: 100%; border-collapse: collapse; font-size: 14px; }
+.in-jobs th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 800; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.in-jobs td { padding: 9px 8px; border-bottom: 1px solid var(--line); }
+.in-jobs .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.in-jobs tr[data-openjob] { cursor: pointer; }
+.in-jobs tr[data-openjob]:hover td { background: var(--surface-2); }
+.in-out { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); white-space: nowrap; }
+.in-more { margin-top: 10px; }
+.in-note { font-size: 12px; color: var(--muted); margin-top: 10px; }
+.in-small-empty { color: var(--muted); font-size: 14px; padding: 16px 0; }
+#inTip { position: fixed; pointer-events: none; background: var(--text); color: var(--surface); font-size: 13px; font-weight: 700; padding: 7px 10px; border-radius: 10px; max-width: 260px; z-index: 50; opacity: 0; transition: opacity .12s; }
+@media (prefers-reduced-motion: no-preference) {
+  .in-bar { transition: width .5s var(--ease-out); }
+  .in-stack i, .in-hist i { transition: height .5s var(--ease-out); }
+}
+@media (max-width: 900px) { .in-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .in-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .in-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .in-gcols { grid-template-columns: minmax(0, 1fr); } .in-brow { grid-template-columns: 96px minmax(0, 1fr) 52px; } .in-jobs .in-hide-s { display: none; } }
+
 /* ---------- my cv ---------- */
 .cv { display: grid; grid-template-columns: 230px 1fr; gap: 18px; align-items: start; }
 .cv-nav { position: sticky; top: calc(var(--head, 72px) + 16px); display: grid; gap: 2px; padding: 12px; }
@@ -796,6 +875,7 @@ tbody tr.clickable { cursor: pointer; }
       <button class="tab" role="tab" data-tab="search" aria-selected="false"><i class="ph ph-magnifying-glass"></i> Search <span class="count" id="searchCount" hidden></span></button>
       <button class="tab" role="tab" data-tab="inbox" aria-selected="false"><i class="ph ph-tray"></i> Inbox <span class="count" id="inboxCount" hidden></span></button>
       <button class="tab" role="tab" data-tab="tracker" aria-selected="false"><i class="ph ph-list-checks"></i> Tracker</button>
+      <button class="tab" role="tab" data-tab="insights" aria-selected="false" hidden><i class="ph ph-chart-bar"></i> Insights</button>
       <button class="tab" role="tab" data-tab="cv" aria-selected="false"><i class="ph ph-identification-card"></i> My CV</button>
       <button class="tab" role="tab" data-tab="settings" aria-selected="false"><i class="ph ph-gear-six"></i> Settings</button>
     </nav>
@@ -897,6 +977,34 @@ tbody tr.clickable { cursor: pointer; }
       <thead><tr><th>Job</th><th>Status</th><th>Applied</th><th>Follow up</th><th>Interview</th><th>Fit</th><th style="text-align:right">Next step</th></tr></thead>
       <tbody id="rows"></tbody>
     </table><div id="rowsEmpty"></div></div>
+  </section>
+
+  <!-- INSIGHTS: counts what happened to your applications. Data from /api/insights (tracker + history.csv). -->
+  <section class="view" id="view-insights">
+    <div class="ins" id="ins">
+      <h1 id="inTitle">Insights</h1>
+      <p class="in-sub" id="inSub"></p>
+      <div id="inBody">
+        <div class="in-filters"><div class="in-seg" id="inPeriod" role="group" aria-label="Period"></div><span id="inChips" style="display:contents"></span></div>
+        <section class="in-tiles" id="inTiles" aria-label="Key numbers"></section>
+        <div class="in-grid">
+          <section class="card"><h2>Funnel</h2><p class="in-hint">How far your applications get. Click a step to see those jobs.</p><div id="inFun"></div></section>
+          <section class="card"><h2>Applications per month</h2><p class="in-hint">Colour shows where each one is now. Click a month to filter.</p>
+            <div class="in-cols" id="inCols"></div><div class="in-mlabs" id="inMlabs"></div><div class="in-legend" id="inLegend"></div></section>
+          <section class="card in-wide"><h2>What gets you interviews</h2><p class="in-hint">Interview rate per group. Groups under 5 jobs are striped: too few to tell. Click a bar to filter.</p>
+            <div class="in-dtabs" id="inDtabs" role="group" aria-label="Break down by"></div><div id="inBrk"></div><div class="in-note" id="inAvg"></div></section>
+          <section class="card"><h2>How fast they reply</h2><p class="in-hint">Days from applying to the first answer, a no included.</p>
+            <div class="in-hist" id="inHist"></div><div class="in-hlabs" id="inHlabs"></div><div class="in-facts" id="inFacts"></div><div class="in-note" id="inApprox"></div></section>
+          <section class="card"><h2>Skills the ads asked for</h2><p class="in-hint">Skills your CV doesn't show, read from each job's posting. Click one to filter.</p><div class="in-gcols" id="inGaps"></div></section>
+          <section class="card in-wide"><h2>What stands out</h2><p class="in-hint">Only patterns with at least 5 jobs on each side.</p><ul class="in-hints" id="inHints"></ul></section>
+          <section class="card in-wide"><h2 id="inJtitle">Jobs</h2>
+            <table class="in-jobs"><thead><tr><th>Company</th><th class="in-hide-s">Role</th><th class="in-hide-s">Source</th><th class="r">Fit</th><th class="r">Applied</th><th>Where it is</th></tr></thead><tbody id="inJobs"></tbody></table>
+            <div id="inJmore"></div></section>
+        </div>
+      </div>
+      <div class="card empty" id="inEmpty" hidden><i class="ph ph-chart-bar"></i><b>Nothing to count yet</b>Mark a job as Applied in the Tracker and your insights start growing here.</div>
+    </div>
+    <div id="inTip" role="tooltip"></div>
   </section>
 
   <!-- MY CV -->
@@ -1300,6 +1408,7 @@ async function load() {
   render();
   if (firstLoad) { firstLoad = false; const t = localStorage.getItem("sproutTab") || "home"; if (STAGGER[t]) stagger($(STAGGER[t])); }
   if (jobId && !jobDirty) refreshJobDocs();  // Claude may have just written this job's files
+  if (localStorage.getItem("sproutTab") === "insights") loadInsights();
 }
 let toastT;
 function toast(kind, icon = "ph-heart") {
@@ -1608,6 +1717,7 @@ function showTab(name) {
   if (REVEAL[name]) resetReveal($(REVEAL[name]));
   localStorage.setItem("sproutTab", name);
   if (name === "settings" && typeof loadSettings === "function") loadSettings();
+  if (name === "insights") loadInsights();
 }
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 
@@ -3311,6 +3421,167 @@ $("#homeJobs").addEventListener("click", e => {
 });
 $("#homeSearch").onclick = () => $("#runSearch").click();
 
+/* ---------- insights ---------- */
+// The server sends one record per applied job (/api/insights); everything is counted here, so clicks are instant.
+// Each chart ignores its own filter, so its other options stay visible and clickable.
+let insData = null;
+const IN = { period: "all", month: null, stage: null, f: {}, gap: null, dim: "source", showAll: false };
+const IN_OUT = [["Offer", "--c-offer"], ["Interviewing", "--c-iv"], ["Heard back", "--c-rep"], ["Rejected", "--c-rej"], ["Withdrawn", "--c-wd"], ["Ghosted", "--c-gh"], ["Waiting", "--c-wait"]];
+const IN_OCOL = Object.fromEntries(IN_OUT);
+const inOutcome = j => ({ Offer: "Offer", Interviewing: "Interviewing", "Heard Back": "Heard back", Rejected: "Rejected", Withdrawn: "Withdrawn", Ghosted: "Ghosted" }[j.status] || "Waiting");
+const IN_DIMS = {
+  source: ["Source", j => j.source],
+  fit: ["Fit", j => j.fit == null ? "Not scored" : j.fit <= 2 ? "1–2" : j.fit === 3 ? "3" : "4–5"],
+  role_type: ["Role type", j => j.role_type],
+  place: ["Location", j => j.place],
+  lang: ["Ad language", j => j.lang],
+};
+const IN_STAGES = { replied: ["Replied", j => j.replied], interview: ["Interview", j => j.interview], offer: ["Offer", j => j.offer] };
+const IN_PERIODS = [["month", "This month"], ["3m", "3 months"], ["year", "This year"], ["all", "All"]];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const pc = (a, b) => b ? Math.round(100 * a / b) : 0;
+const inDays = (a, b) => Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
+const mName = m => MONTHS[+m.slice(5) - 1] + (m.slice(0, 4) === today().slice(0, 4) ? "" : " " + m.slice(2, 4));
+
+async function loadInsights() {
+  try { insData = await api("/api/insights"); } catch { insData = insData || { jobs: [] }; }
+  renderInsights();
+}
+function inPick(skip) {
+  const t = today();
+  return insData.jobs.filter(j => {
+    if (IN.period === "month" && j.applied.slice(0, 7) !== t.slice(0, 7)) return false;
+    if (IN.period === "3m" && inDays(j.applied, t) > 91) return false;
+    if (IN.period === "year" && j.applied.slice(0, 4) !== t.slice(0, 4)) return false;
+    if (skip !== "month" && IN.month && j.applied.slice(0, 7) !== IN.month) return false;
+    if (skip !== "stage" && IN.stage && !IN_STAGES[IN.stage][1](j)) return false;
+    if (skip !== "gap" && IN.gap && !j.gaps.includes(IN.gap)) return false;
+    for (const k in IN.f) if (skip !== k && IN_DIMS[k][1](j) !== IN.f[k]) return false;
+    return true;
+  });
+}
+const inCount = js => ({ n: js.length, rep: js.filter(j => j.replied).length, iv: js.filter(j => j.interview).length, off: js.filter(j => j.offer).length });
+const inMedian = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2); };
+
+function renderInsights() {
+  if (!insData) return;
+  const none = !insData.jobs.length;
+  $("#inBody").hidden = none; $("#inEmpty").hidden = !none;
+  if (none) { $("#inTitle").textContent = "Insights"; $("#inSub").textContent = ""; return; }
+  const all = inPick(), c = inCount(all);
+
+  $("#inPeriod").innerHTML = IN_PERIODS.map(([k, l]) => `<button aria-pressed="${IN.period === k}" data-in-period="${k}">${l}</button>`).join("");
+  const chips = [];
+  if (IN.month) chips.push(["month", `${MONTHS[+IN.month.slice(5) - 1]} ${IN.month.slice(0, 4)}`]);
+  if (IN.stage) chips.push(["stage", `Reached: ${IN_STAGES[IN.stage][0]}`]);
+  for (const k in IN.f) chips.push(["f:" + k, `${IN_DIMS[k][0]}: ${IN.f[k]}`]);
+  if (IN.gap) chips.push(["gap", `Asked for: ${IN.gap}`]);
+  $("#inChips").innerHTML = chips.map(([k, l]) => `<button class="in-chip" data-in-unset="${esc(k)}" aria-label="Remove filter ${esc(l)}">${esc(l)} <i class="ph-bold ph-x"></i></button>`).join("")
+    + (chips.length > 1 ? `<button class="in-clear" data-in-unset="all">Clear all</button>` : "");
+
+  const replyDays = all.filter(j => j.reply_days != null).map(j => j.reply_days), med = inMedian(replyDays);
+  $("#inTiles").innerHTML = [[c.n, "Applications"], [pc(c.rep, c.n) + "%", "Got a reply"], [pc(c.iv, c.n) + "%", "Got an interview"], [c.off, c.off === 1 ? "Offer" : "Offers"], [med == null ? "–" : med + " d", "Typical reply time"]]
+    .map(([v, l]) => `<div class="in-tile"><b>${v}</b><span>${l}</span></div>`).join("");
+
+  // funnel
+  const fc = inCount(inPick("stage")), fmax = fc.n || 1;
+  $("#inFun").innerHTML = [[null, "Applied", fc.n, "--c-gh"], ["replied", "Replied", fc.rep, "--c-rep"], ["interview", "Interview", fc.iv, "--c-iv"], ["offer", "Offer", fc.off, "--c-offer"]]
+    .map(([k, l, v, col], i) => `<button class="in-frow${k && IN.stage === k ? " in-sel" : ""}" data-in-stage="${k || ""}" data-tip="${esc(`${l}: ${v} of ${fc.n} applications (${pc(v, fc.n)}%)`)}">
+      <span class="in-lab">${l}</span><span class="in-track"><span class="in-bar" style="width:${v ? Math.max(1.5, 85 * v / fmax) : 0}%;background:var(${col})"></span>${v}</span><span class="in-num">${i ? pc(v, fc.n) + "%" : ""}</span></button>`).join("");
+
+  // months
+  const mj = inPick("month"), months = [...new Set(mj.map(j => j.applied.slice(0, 7)))].sort();
+  const mmax = Math.max(1, ...months.map(m => mj.filter(j => j.applied.startsWith(m)).length));
+  $("#inCols").innerHTML = months.map(m => {
+    const js = mj.filter(j => j.applied.startsWith(m));
+    const tip = `${mName(m)}: ${js.length} applied · ` + IN_OUT.map(([o]) => [o, js.filter(j => inOutcome(j) === o).length]).filter(x => x[1]).map(([o, n]) => `${n} ${o.toLowerCase()}`).join(", ");
+    return `<button class="in-col${IN.month === m ? " in-sel" : ""}" data-in-month="${m}" data-tip="${esc(tip)}"><small>${js.length}</small><span class="in-stack" style="height:${85 * js.length / mmax}%">${IN_OUT.map(([o, col]) => { const n = js.filter(j => inOutcome(j) === o).length; return n ? `<i style="height:${100 * n / js.length}%;background:var(${col})"></i>` : ""; }).join("")}</span></button>`;
+  }).join("") || `<div class="in-small-empty">No applications in this period.</div>`;
+  $("#inMlabs").innerHTML = months.map(m => `<span>${mName(m)}</span>`).join("");
+  $("#inLegend").innerHTML = IN_OUT.map(([o, col]) => `<span><i style="background:var(${col})"></i>${o}</span>`).join("");
+
+  // breakdown
+  $("#inDtabs").innerHTML = Object.entries(IN_DIMS).map(([k, [l]]) => `<button aria-pressed="${IN.dim === k}" data-in-dim="${k}">${l}</button>`).join("");
+  const bj = inPick(IN.dim), get = IN_DIMS[IN.dim][1], groups = {};
+  bj.forEach(j => (groups[get(j)] ||= []).push(j));
+  const gl = Object.entries(groups).map(([g, js]) => ({ g, ...inCount(js) })).sort((a, b) => (b.n >= 5) - (a.n >= 5) || pc(b.iv, b.n) - pc(a.iv, a.n) || b.n - a.n);
+  const top = Math.max(1, ...gl.filter(x => x.n >= 5).map(x => pc(x.iv, x.n)));
+  $("#inBrk").innerHTML = gl.map(x => {
+    const r = pc(x.iv, x.n), few = x.n < 5;
+    const tip = few ? `${x.g}: only ${x.n} job${x.n > 1 ? "s" : ""}, too few to tell` : `${x.g}: ${x.iv} interview${x.iv === 1 ? "" : "s"} from ${x.n} applications (${r}%) · ${pc(x.rep, x.n)}% got a reply`;
+    return `<button class="in-brow${IN.f[IN.dim] === x.g ? " in-sel" : ""}" data-in-group="${esc(x.g)}" data-tip="${esc(tip)}"><span class="in-lab">${esc(x.g)}</span>
+      <span class="in-track">${few ? `<span class="in-few"></span><span class="muted" style="font-size:13px">too few</span>` : `<span class="in-bar" style="width:${Math.max(1, 85 * r / top)}%;background:var(--c-iv)"></span>${r}%`}</span><span class="in-num">${x.n} job${x.n === 1 ? "" : "s"}</span></button>`;
+  }).join("") || `<div class="in-small-empty">No jobs match these filters.</div>`;
+  const bc = inCount(bj); $("#inAvg").textContent = bj.length ? `Across these ${bc.n} jobs: ${pc(bc.iv, bc.n)}% got an interview.` : "";
+
+  // speed
+  const BINS = [[0, 3, "0–3"], [4, 7, "4–7"], [8, 14, "8–14"], [15, 21, "15–21"], [22, 1e9, "22+"]];
+  const bn = BINS.map(([a, b]) => replyDays.filter(d => d >= a && d <= b).length), hm = Math.max(1, ...bn);
+  $("#inHist").innerHTML = BINS.map(([, , l], i) => `<div data-tip="${esc(`${bn[i]} repl${bn[i] === 1 ? "y" : "ies"} after ${l} days`)}">${bn[i] || ""}<i style="height:${85 * bn[i] / hm}%"></i></div>`).join("");
+  $("#inHlabs").innerHTML = BINS.map(([, , l]) => `<span>${l} d</span>`).join("");
+  const silent = all.filter(j => !j.replied && ["Applied", "Ghosted"].includes(j.status) && inDays(j.applied, today()) > 21).length;
+  const quick = replyDays.filter(d => d <= 14).length;
+  $("#inFacts").innerHTML = `<div><b>${med == null ? "–" : med + " day" + (med === 1 ? "" : "s")}</b>typical first reply</div><div><b>${replyDays.length ? pc(quick, replyDays.length) + "%" : "–"}</b>of replies within 2 weeks</div><div><b>${silent}</b>silent for 3+ weeks</div>`;
+  const approx = all.filter(j => j.reply_days != null && j.reply_approx).length;
+  $("#inApprox").textContent = approx ? `${approx} reply time${approx === 1 ? " is an estimate" : "s are estimates"}: from before Sprout kept a history.` : "";
+
+  // gaps
+  const gj = inPick("gap"), side = js => { const m = {}; js.forEach(j => j.gaps.forEach(g => m[g] = (m[g] || 0) + 1)); return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 5); };
+  const gcol = (h, js) => `<div><h3>${h} (${js.length})</h3>${side(js).map(([g, n]) => `<button class="in-grow${IN.gap === g ? " in-sel" : ""}" data-in-gap="${esc(g)}" data-tip="${esc(`${g}: asked for in ${n} of these ${js.length} jobs`)}"><span>${esc(g)}</span><span>${pc(n, js.length)}%</span></button>`).join("") || `<div class="in-small-empty">Nothing noted.</div>`}</div>`;
+  $("#inGaps").innerHTML = gcol("Jobs that got an interview", gj.filter(j => j.interview)) + gcol("Jobs that didn't", gj.filter(j => !j.interview));
+
+  // hints: only when both sides have 5+ jobs and the gap is clear
+  const hints = [];
+  const cmp = (label, test, extra = "") => {
+    const a = all.filter(test), b = all.filter(j => !test(j));
+    if (a.length < 5 || b.length < 5) return;
+    const ra = a.filter(j => j.interview).length / a.length, rb = b.filter(j => j.interview).length / b.length;
+    if (ra >= rb * 1.6 && ra - rb > .08) hints.push(["ph-trend-up", ra - rb, `${label} got an interview ${rb ? (ra / rb).toFixed(1).replace(/\.0$/, "") + "× as often" : "much more often"} (${Math.round(ra * 100)}% vs ${Math.round(rb * 100)}%).${extra ? " " + extra : ""}`]);
+    else if (rb >= ra * 1.6 && rb - ra > .08) hints.push(["ph-trend-down", rb - ra, `${label} got fewer interviews: ${Math.round(ra * 100)}% vs ${Math.round(rb * 100)}% for the rest.`]);
+  };
+  cmp("Jobs with fit 4–5", j => j.fit >= 4, "Worth spending your energy there.");
+  const PHRASE = { source: g => `Applications via ${g}`, role_type: g => `${g} roles`, place: g => ["Remote", "Hybrid"].includes(g) ? `${g} jobs` : `Jobs in ${g}`, lang: g => `${g} ads` };
+  for (const k in PHRASE) [...new Set(all.map(IN_DIMS[k][1]))].filter(g => !["Unknown", "Other"].includes(g)).forEach(g => cmp(PHRASE[k](g), j => IN_DIMS[k][1](j) === g));
+  [...new Set(all.flatMap(j => j.gaps))].forEach(g => cmp(`Ads asking for ${g}`, j => j.gaps.includes(g)));
+  hints.sort((a, b) => b[1] - a[1]);
+  if (silent >= 5) hints.push(["ph-ghost", 0, `${silent} applications have been silent for 3+ weeks. Mark them as No reply to keep your tracker tidy.`]);
+  $("#inHints").innerHTML = hints.length ? hints.slice(0, 4).map(([ic, , t]) => `<li><i class="ph-fill ${ic}"></i><span>${esc(t)}</span></li>`).join("")
+    : `<li><i class="ph-fill ph-plant"></i><span>Not enough jobs in this view to spot a pattern yet. It needs at least 5 on each side. Keep going.</span></li>`;
+  const lead = hints.find(h => h[0] !== "ph-ghost");
+  $("#inTitle").textContent = lead ? lead[2].replace(/ \(.*$/, "").replace(/:.*$/, "") : "Insights";
+  $("#inSub").textContent = c.n ? `${c.n} application${c.n === 1 ? "" : "s"} in view · ${c.iv} interview${c.iv === 1 ? "" : "s"} · ${c.off} offer${c.off === 1 ? "" : "s"}` : "No applications match these filters.";
+
+  // jobs (click a row to open it)
+  const sorted = [...all].sort((a, b) => b.applied.localeCompare(a.applied)), shown = IN.showAll ? sorted : sorted.slice(0, 10);
+  $("#inJtitle").textContent = `Jobs in this view (${all.length})`;
+  $("#inJobs").innerHTML = shown.map(j => { const o = inOutcome(j); return `<tr data-openjob="${esc(j.id)}"><td><b>${esc(j.company)}</b></td><td class="in-hide-s">${esc(j.title)}</td><td class="in-hide-s">${esc(j.source)}</td><td class="r">${j.fit ? j.fit + "/5" : "–"}</td><td class="r">${fmt(j.applied)}</td><td><span class="in-out"><i class="in-dot" style="background:var(${IN_OCOL[o]})"></i>${o}</span></td></tr>`; }).join("");
+  $("#inJmore").innerHTML = all.length > 10 ? `<button class="btn tiny in-more" data-in-more>${IN.showAll ? "Show fewer" : `Show all ${all.length}`}</button>` : "";
+}
+$("#ins").addEventListener("click", e => {
+  const row = e.target.closest("tr[data-openjob]");
+  if (row) return openJob(row.dataset.openjob);
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.inPeriod) { IN.period = d.inPeriod; IN.month = null; }
+  else if (d.inMonth) IN.month = IN.month === d.inMonth ? null : d.inMonth;
+  else if ("inStage" in d) IN.stage = !d.inStage || IN.stage === d.inStage ? null : d.inStage;
+  else if (d.inDim) IN.dim = d.inDim;
+  else if ("inGroup" in d) { if (IN.f[IN.dim] === d.inGroup) delete IN.f[IN.dim]; else IN.f[IN.dim] = d.inGroup; }
+  else if (d.inGap) IN.gap = IN.gap === d.inGap ? null : d.inGap;
+  else if (d.inUnset) { const u = d.inUnset; if (u === "all") { IN.month = IN.stage = IN.gap = null; IN.f = {}; } else if (u.startsWith("f:")) delete IN.f[u.slice(2)]; else IN[u] = null; }
+  else if ("inMore" in d) IN.showAll = !IN.showAll;
+  else return;
+  $("#inTip").style.opacity = 0; renderInsights();
+});
+{
+  const tip = $("#inTip");
+  const show = (el, x, y) => { tip.textContent = el.dataset.tip; tip.style.opacity = 1; const w = tip.offsetWidth; tip.style.left = Math.min(innerWidth - w - 8, Math.max(8, x - w / 2)) + "px"; tip.style.top = Math.max(8, y - tip.offsetHeight - 12) + "px"; };
+  $("#ins").addEventListener("pointermove", e => { const el = e.target.closest("[data-tip]"); if (el) show(el, e.clientX, e.clientY); else tip.style.opacity = 0; });
+  $("#ins").addEventListener("pointerleave", () => tip.style.opacity = 0);
+  $("#ins").addEventListener("focusin", e => { const el = e.target.closest("[data-tip]"); if (el) { const r = el.getBoundingClientRect(); show(el, r.left + r.width / 2, r.top); } });
+  $("#ins").addEventListener("focusout", () => tip.style.opacity = 0);
+}
+
 function render() { renderForest(); renderHome(); renderTracker(); renderInbox(); renderCV(); renderHomeJobs(); if (jobId) { renderJobHead(); if (!jobDirty && !$("#jdBody").contains(document.activeElement)) renderJobBody(); } }
 // Appearance: theme lives in this browser only (no server setting needed)
 document.querySelectorAll('input[name="theme"]').forEach(r => {
@@ -3322,6 +3593,9 @@ loadSearch();
 window.addEventListener("focus", load);  // pick up changes Claude made to the files
 loadLinkedin();
 loadAi();
+// Insights is built but hidden for now: set INSIGHTS_ON = true (and drop `hidden` on its tab button) to show it.
+const INSIGHTS_ON = false;
+if (!INSIGHTS_ON && localStorage.getItem("sproutTab") === "insights") localStorage.setItem("sproutTab", "home");
 showTab(localStorage.getItem("sproutTab") || "home");
 if (localStorage.getItem("sproutTab") === "settings") loadSettings();
 load();

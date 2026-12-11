@@ -425,6 +425,84 @@ def begin_from_inbox(inbox_id, data):
     return row
 
 
+# ---------- insights (the Insights tab) ----------
+# One record per job that was applied to, with the facts the charts count. The page does the counting.
+REPLIES = {"Heard Back", "Interviewing", "Offer", "Rejected"}  # any answer counts as a reply, a no too
+FR_WORDS = {"le", "la", "les", "des", "et", "vous", "nous", "pour", "avec", "une", "dans", "est", "sur", "votre"}
+EN_WORDS = {"the", "and", "you", "we", "for", "with", "our", "your", "are", "will", "to", "of", "in", "is"}
+
+
+def _ad_language(text):
+    words = re.findall(r"[a-zà-ÿ']+", (text or "").lower())
+    fr, en = sum(w in FR_WORDS for w in words), sum(w in EN_WORDS for w in words)
+    if fr + en < 15:
+        return "Unknown"
+    return "French" if fr >= en else "English"
+
+
+def _place(loc):
+    l = jobsearch.fold(loc or "") if jobsearch else (loc or "").lower()
+    if re.search(r"remote|teletravail|full remote|a distance", l):
+        return "Remote"
+    if re.search(r"hybrid|hybride", l):
+        return "Hybrid"
+    city = re.sub(r"\s*\d+.*$", "", (loc or "").split(",")[0]).strip()  # "Lyon 09, Auvergne..." -> "Lyon"
+    return city or "Unknown"
+
+
+def _days(a, b):
+    try:
+        return (date.fromisoformat(b[:10]) - date.fromisoformat(a[:10])).days
+    except ValueError:
+        return None
+
+
+def insights():
+    rows, hist = read_apps(), read_history()
+    by_id = {}
+    for e in hist:
+        by_id.setdefault(e["ID"], []).append(e)
+    cfg = None
+    if jobsearch:
+        try:
+            cfg = search_cfg()
+        except Exception:
+            cfg = None
+    out = []
+    for r in rows:
+        events = by_id.get(r["ID"], [])
+        seen = {e["Status"] for e in events} | {r["Status"]}
+        applied = r.get("Date Applied") or next((e["When"][:10] for e in events if e["Status"] == "Applied"), "")
+        if not _is_date(applied) or r["Status"] == "To Apply":
+            continue  # Insights starts at "applied"
+        reply = next((e for e in events if e["Status"] in REPLIES and e["When"][:10] >= applied), None)
+        reply_day = reply["When"][:10] if reply else (r.get("Last Update") if r["Status"] in REPLIES else "")
+        rd = _days(applied, reply_day) if reply_day else None
+        posting, title = "", r.get("Role", "")
+        folder = job_folder(r)
+        if folder and (folder / "posting.md").exists():
+            posting = (folder / "posting.md").read_text(encoding="utf-8")
+        body = "\n".join(l for l in posting.splitlines() if not re.match(r"^(#|Link:|Company link:|Found with Sprout Search|Have:|Missing:|Check:)", l))
+        gaps, role_type = [], "Other"
+        if cfg:
+            if body.strip():
+                gaps = [g for g in cfg["_matcher"].match(title, body).get("missing", []) if "(you:" not in g]
+            groups = jobsearch.groups_for_title(cfg, title)
+            role_type = groups[0] if groups else "Other"
+        fit = (r.get("Fit (1-5)") or "").strip()[:1]
+        out.append({
+            "id": r["ID"], "company": r["Company"], "title": title, "status": r["Status"],
+            "source": (r.get("Source") or "").strip() or "Unknown", "fit": int(fit) if fit.isdigit() else None,
+            "place": _place(r.get("Location")), "lang": _ad_language(body), "role_type": role_type,
+            "applied": applied, "replied": bool(seen & REPLIES),
+            "reply_days": max(0, rd) if rd is not None else None,
+            "reply_approx": bool(reply and reply["Via"] == "backfill") or (not reply and rd is not None),
+            "interview": bool(seen & {"Interviewing", "Offer"}) or bool(r.get("Interview Date")),
+            "offer": "Offer" in seen, "gaps": gaps,
+        })
+    return {"today": date.today().isoformat(), "jobs": out}
+
+
 # ---------- job search (collector/) ----------
 # The Search tab: fetch ads from TheirStack and Techmap, match them against master-resume.md, keep or skip.
 # Keeping a job adds it to inbox.md, so "process the inbox" tailors it like any other posting.
@@ -661,6 +739,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(read_inbox())
         elif p == ["api", "applications"]:
             self._json(read_apps())
+        elif p == ["api", "insights"]:
+            self._json(insights())
         elif p[:2] == ["api", "search"]:
             if not jobsearch:
                 return self._json({"error": f"Job search isn't available: {JOBSEARCH_ERROR}"}, 500)

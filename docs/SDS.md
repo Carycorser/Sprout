@@ -64,6 +64,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | POST | `/api/inbox` | Add an entry `{title, link, company_link, text}`. |
 | PATCH/DELETE | `/api/inbox/<id>` | Edit or remove an entry. |
 | POST | `/api/inbox/<id>/begin` | `{row:{...}}`: makes (or reuses: same link, or same company + role) a tracker row with Status `To Apply`, creates the job folder and removes the entry from the inbox. |
+| GET | `/api/insights` | `{today, jobs:[...]}`: one record per applied job (not `To Apply`): `source`, `fit`, `place` (city / Remote / Hybrid), `lang` (of the posting), `role_type` (first Search title group the title matches, else Other), `applied`, `replied` / `interview` / `offer` (ever reached, from history.csv + current row), `reply_days` (+ `reply_approx` when from backfill or Last Update), `gaps` (the Search matcher's Missing for posting.md, against today's CV). |
 | GET/POST | `/api/applications` | List rows / add a row (next ID, defaults for Date Added and Status). |
 | PATCH/DELETE | `/api/applications/<id>` | Update fields / delete a row. |
 | GET | `/api/applications/<id>/docs` | The folder's boxes (with limits), posting and notes. |
@@ -136,11 +137,17 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 - The CLI (`python collector.py fetch|list|status`) is for testing.
 
 ## UI (ui/index.html)
-- Tabs: Home (forest, weekly goal, follow-ups, new search jobs), Search, Inbox, Tracker, My CV, Settings.
+- Tabs: Home (forest, weekly goal, follow-ups, new search jobs), Search, Inbox, Tracker, Insights, My CV, Settings.
+- Insights (hidden for now: `INSIGHTS_ON` and the tab button's `hidden`) (`loadInsights` / `renderInsights`): loads `/api/insights` when the tab opens (and on window focus while it's open) and counts
+  everything in the browser. State `IN` (period, month, stage, dimension filters, gap); each chart calls `inPick(<its own key>)`, which
+  skips its own filter, so its other options stay visible. Hints need 5+ jobs on each side. Rows open the job popup.
   A job popup (`openJob`) shows the folder's boxes with character/word counters (`countBox`) and autosave (`queueSave`). Its Details tab (`renderJobDetails`) edits the tracker row in place, saved as you type (`queueDetailSave`); the dialog `#dlg` only creates rows (Add a job, Mark as applied from the Inbox).
 - The status buttons (`nextActions` / `ACTIONS`) set the dates on the client side, as in AGENTS.md
-  "Status updates" (e.g. Applied → Date Applied today, Follow-up +7 days).
-- `localStorage`: `sproutGoal`, `sproutTab`, `sproutSearchShow`, `sproutSearchSort`, `sproutLastVisit`.
+  "Status updates" (e.g. Applied → Date Applied today, Follow-up +7 days). Every step is undoable: `undos` keeps the
+  fields it changed per job (in `localStorage` `sproutUndos`), shown in the ⋯ menu until the next step on that job.
+- `localStorage`: `sproutGoal`, `sproutTab`, `sproutSearchShow`, `sproutSearchSort`, `sproutLastVisit`, `sproutUndos`,
+  `sproutTheme` (`system`/`light`/`dark`, applied as `data-theme` on `<html>` by a script in `<head>`; dark CSS keys off
+  `:root[data-theme="dark"]`, never the media query).
 - `render()` redraws every view from the `apps` / `posts` / `master` state.
 
 ## Lifecycle scripts (Windows)
