@@ -22,8 +22,9 @@ from urllib.parse import parse_qs, urlparse
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-INBOX = ROOT / "inbox.md"
-CSV_PATH = ROOT / "applications.csv"
+DATA = ROOT / "my-data"  # everything personal lives here; the rest of the folder is code
+INBOX = DATA / "inbox.md"
+CSV_PATH = DATA / "applications.csv"
 UI = ROOT / "ui" / "index.html"
 PORT = int(os.environ.get("SPROUT_PORT") or 8765)  # SPROUT_PORT: only for testing a second copy
 STATIC_TYPES = {
@@ -130,7 +131,7 @@ def next_id(rows):
 
 # ---------- master-resume.md ----------
 
-MASTER = ROOT / "master-resume.md"
+MASTER = DATA / "master-resume.md"
 
 
 def split_master(text):
@@ -184,8 +185,8 @@ def save_master_section(data):
 # and notes.md. resume.md and cover-letter.md have one '## ' heading per Canva text box, so the popup
 # shows one card per box. canva-layout.md gives the box names and their space limits.
 
-JOBS_DIR = ROOT / "jobs"
-LAYOUT = ROOT / "canva-layout.md"
+JOBS_DIR = DATA / "jobs"
+LAYOUT = DATA / "canva-layout.md"
 DOC_FILES = {"resume": "resume.md", "cover": "cover-letter.md", "notes": "notes.md", "posting": "posting.md"}
 
 
@@ -195,11 +196,12 @@ def folder_slug(s, limit=40):
 
 
 def job_folder(row):
-    """The job's folder as a Path, only if it is inside jobs/ (the Folder column is plain text)."""
+    """The job's folder as a Path, only if it is inside my-data/jobs/ (the Folder column is plain text).
+    The Folder column holds 'my-data/jobs/<name>'; an old 'jobs/<name>' value still works."""
     rel = (row.get("Folder") or "").strip().replace("\\", "/").strip("/")
     if not rel:
         return None
-    path = (ROOT / rel).resolve()
+    path = ((DATA if rel.startswith("jobs/") else ROOT) / rel).resolve()
     return path if JOBS_DIR.resolve() in path.parents else None
 
 
@@ -292,7 +294,7 @@ def job_docs(row):
 
 
 def create_job_folder(row, posting=None):
-    """Make jobs/<date>-<company>-<role>/ with the posting and empty boxes from canva-layout.md.
+    """Make my-data/jobs/<date>-<company>-<role>/ with the posting and empty boxes from canva-layout.md.
     Files that already exist are left alone. Returns the Folder value for the tracker."""
     name = "-".join(x for x in (row.get("Date Added") or date.today().isoformat(),
                                 folder_slug(row.get("Company"), 30), folder_slug(row.get("Role"), 40)) if x)
@@ -313,7 +315,7 @@ def create_job_folder(row, posting=None):
         boxes = "".join(f"\n## {b}\n\n" for b, _ in layout[kind])
         write_new(DOC_FILES[kind], f"# {label} - {title}\n{boxes}")
     write_new("notes.md", f"# Notes - {title}\n\nFit:\n\nMatched keywords:\n\nGaps:\n\nTalking points:\n")
-    return "jobs/" + name
+    return "my-data/jobs/" + name
 
 
 def begin_from_inbox(inbox_id, data):
@@ -812,16 +814,18 @@ def ai_prompt(row, canva):
     return f"""You were started in the background by Sprout's "Begin with AI" button. Nobody can answer you:
 never ask questions, decide sensibly, and write anything uncertain into notes.md.
 
-Tailor the application for tracker row ID {row['ID']} in applications.csv: {row.get('Company') or '?'} - {row.get('Role') or '?'}.
+Tailor the application for tracker row ID {row['ID']} in my-data/applications.csv: {row.get('Company') or '?'} - {row.get('Role') or '?'}.
 Its folder is {folder}; the posting is in {folder}/posting.md.
 
-Follow AGENTS.md ("Rules" and "Steps for each job"), learnings.md if it exists, and canva-layout.md:
+Follow AGENTS.md ("Rules" and "Steps for each job"), my-data/learnings.md if it exists, and my-data/canva-layout.md.
+The facts about the user are in my-data/master-resume.md.
 - Write the tailored text into {folder}/resume.md and {folder}/cover-letter.md: one "## <Box name>" per
   Canva box (keep the headings already there), only the text for that box under each.
 - Fill {folder}/notes.md: fit score, matched keywords, gaps, 2-3 interview talking points.
-- Update row {row['ID']} in applications.csv (Fit (1-5), Location, Salary, Contact, Notes if useful).
+- Update row {row['ID']} in my-data/applications.csv (Fit (1-5), Location, Salary, Contact, Notes if useful).
   Don't add a row and don't change its Status or dates. Re-read the file right before editing it.
-- Don't edit inbox.md or master-resume.md, or files outside the folder except applications.csv and learnings.md.
+- Don't edit my-data/inbox.md or my-data/master-resume.md, or files outside the folder except
+  my-data/applications.csv and my-data/learnings.md.
 - {canva_line}
 
 End with a 3-line summary: fit score, top gaps, anything the user should check."""
@@ -931,10 +935,10 @@ def ai_test(tool, path):
 
 
 # ---------- settings (Settings tab) ----------
-SETTINGS_PATH = ROOT / "settings.json"  # personal: backup choices for this computer
+SETTINGS_PATH = DATA / "settings.json"  # personal: backup choices for this computer
 SETTINGS_DEFAULTS = {"backup_enabled": True, "backup_dir": "", "backup_keep": 30, "linkedin_url": "",
                      "ai_tool": "claude", "ai_path": "", "ai_canva": False}
-LINKEDIN_PDF = ROOT / "linkedin.pdf"  # her profile, saved with LinkedIn's More > Save to PDF
+LINKEDIN_PDF = DATA / "linkedin.pdf"  # her profile, saved with LinkedIn's More > Save to PDF
 
 
 def linkedin_view():
@@ -968,7 +972,7 @@ def write_settings(new):
 
 
 def secrets_path():
-    return jobsearch.SECRETS_PATH if jobsearch else ROOT / "collector" / "secrets.json"
+    return jobsearch.SECRETS_PATH if jobsearch else DATA / "search" / "secrets.json"
 
 
 def read_secrets():
@@ -1037,8 +1041,6 @@ def save_settings(data):
 
 
 # ---------- daily backups ----------
-BACKUP_FILES = ["applications.csv", "inbox.md", "master-resume.md", "learnings.md", "canva-layout.md",
-                "settings.json", "linkedin.pdf", "collector/config.json", "collector/skills.local.json"]
 _last_backup = None
 
 
@@ -1059,8 +1061,8 @@ def backup_dir():
 
 
 def backup_today(force=False):
-    """Once a day (or now, when forced): copy the tracker, inbox, CV, notes, job folders, settings and
-    search data into a folder named after the date. Keeps the newest backup_keep days."""
+    """Once a day (or now, when forced): copy all of my-data/ (tracker, inbox, CV, job folders, settings,
+    search data) into <backup dir>/<date>/my-data/. Keeps the newest backup_keep days."""
     global _last_backup
     today = date.today().isoformat()
     st = read_settings()
@@ -1075,22 +1077,17 @@ def backup_today(force=False):
         shutil.rmtree(dest)  # "Back up now" replaces today's copy with a fresh one
     try:
         dest.mkdir(parents=True)
-        for name in BACKUP_FILES:
-            src = ROOT / name
-            if src.exists():
-                (dest / name).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src, dest / name)
-        db = ROOT / "collector" / "jobs.db"
-        if db.exists():  # SQLite's own backup, safe while Sprout is using the file
-            (dest / "collector").mkdir(exist_ok=True)
-            src, out = sqlite3.connect(db), sqlite3.connect(dest / "collector" / "jobs.db")
+        if DATA.is_dir():  # the database is copied below with SQLite's own backup, safe while it's in use
+            shutil.copytree(DATA, dest / "my-data", ignore=shutil.ignore_patterns("jobs.db", "jobs.db-*"))
+        db = DATA / "search" / "jobs.db"
+        if db.exists():
+            (dest / "my-data" / "search").mkdir(parents=True, exist_ok=True)
+            src, out = sqlite3.connect(db), sqlite3.connect(dest / "my-data" / "search" / "jobs.db")
             try:
                 src.backup(out)
             finally:
                 src.close()
                 out.close()
-        if (ROOT / "jobs").is_dir():
-            shutil.copytree(ROOT / "jobs", dest / "jobs")
         old = sorted(d for d in base.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name))
         for d in old[:-int(st["backup_keep"])]:
             shutil.rmtree(d, ignore_errors=True)
@@ -1196,6 +1193,57 @@ def start_update():
     return {"ok": True, "boot": BOOT_ID}
 
 
+# ---------- one-time move into my-data/ ----------
+# Before my-data/ existed, the personal files sat next to server.py and in collector/. Move them once.
+# Never overwrites: a file already in my-data/ wins and the old one is left where it is.
+OLD_DATA = ["inbox.md", "applications.csv", "master-resume.md", "canva-layout.md", "learnings.md",
+            "linkedin.pdf", "settings.json", "jobs"]
+OLD_SEARCH_DATA = ["config.json", "secrets.json", "skills.local.json",
+                   "jobs.db", "jobs.db-wal", "jobs.db-shm", "jobs.db-journal"]
+
+
+def _move(src, dest, moved):
+    if not src.exists():
+        return
+    if not dest.exists():
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), str(dest))
+        moved.append(str(dest.relative_to(ROOT)))
+    elif src.is_dir() and dest.is_dir():  # e.g. jobs/ in both: bring over the job folders my-data lacks
+        for child in src.iterdir():
+            _move(child, dest / child.name, moved)
+        try:
+            src.rmdir()  # only if it's empty now
+        except OSError:
+            pass
+    else:
+        print(f"[my-data] kept both: {src} (old) and {dest} (in use)")
+
+
+def migrate_to_my_data():
+    moved = []
+    try:
+        for name in OLD_DATA:
+            _move(ROOT / name, DATA / name, moved)
+        for name in OLD_SEARCH_DATA:
+            _move(ROOT / "collector" / name, DATA / "search" / name, moved)
+    except OSError as e:  # stop here; what's left is moved at the next start
+        print(f"[my-data] move stopped: {e}")
+    if CSV_PATH.exists():  # Folder column: jobs/<name> -> my-data/jobs/<name>
+        rows = read_apps()
+        changed = False
+        for r in rows:
+            f = (r.get("Folder") or "").strip().replace("\\", "/")
+            if f.startswith("jobs/"):
+                r["Folder"], changed = "my-data/" + f, True
+        if changed:
+            write_apps(rows)
+            moved.append("applications.csv Folder column")
+    if moved:
+        print("[my-data] moved: " + ", ".join(moved))
+    return moved
+
+
 OLD_SCRIPTS = ["install-sprout.ps1", "restart.ps1", "uninstall-sprout.ps1", "update.ps1"]
 
 
@@ -1218,6 +1266,8 @@ if __name__ == "__main__":
     except OSError:
         print(f"Sprout is already running at http://127.0.0.1:{PORT}")
         raise SystemExit(0)
+    migrate_to_my_data()  # first: nothing may create a file in my-data/ before the old one is moved
+    DATA.mkdir(exist_ok=True)
     write_apps(read_apps())  # migrate the CSV to the current column set
     backup_today()
     threading.Timer(30, remove_old_scripts).start()  # non-daemon is fine: it ends within 30 s

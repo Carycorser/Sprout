@@ -12,7 +12,8 @@ $statusFile = Join-Path $here '.update-status.json'
 $started = (Get-Date).ToString('s')
 
 # Files that belong to the person, never to the code. Even if one turned up in the download,
-# it would be skipped.
+# it would be skipped. Everything personal lives in my-data\ (skipped as a whole below); the
+# names after it are where those files were before my-data\ existed, for copies not yet moved.
 $personal = @('master-resume.md', 'applications.csv', 'inbox.md', 'learnings.md', 'canva-layout.md',
               'settings.json', 'linkedin.pdf', 'version.json', '.update-status.json',
               'collector\config.json', 'collector\secrets.json', 'collector\jobs.db', 'collector\skills.local.json')
@@ -65,7 +66,7 @@ try {
     $changed = @()
     Get-ChildItem $src -Recurse -File | ForEach-Object {
         $rel = $_.FullName.Substring($src.Length + 1)
-        if ($personal -contains $rel -or $rel -like 'jobs\*') { return }
+        if ($personal -contains $rel -or $rel -like 'my-data\*' -or $rel -like 'jobs\*') { return }
         $dest = Join-Path $here $rel
         if ((Test-Path $dest) -and ((Get-FileHash $dest).Hash -eq (Get-FileHash $_.FullName).Hash)) { return }
         New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null

@@ -1,8 +1,8 @@
 """Compare a job ad with the master resume: which skills and requirements you meet, which you miss.
 
-Free and offline (no AI): skills come from skills.local.json (the person's own list, git-ignored) or,
+Free and offline (no AI): skills come from my-data/search/skills.local.json (the person's own list) or,
 without one, the shared starter skills.json; you "have" a skill when one of its
-aliases appears in master-resume.md. Re-read automatically when either file changes.
+aliases appears in my-data/master-resume.md. Re-read automatically when either file changes.
 """
 import json
 import re
@@ -11,7 +11,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SHARED_SKILLS = HERE / "skills.json"       # starter list that ships with Sprout
-LOCAL_SKILLS = HERE / "skills.local.json"  # the person's own list: wins when it exists
+DATA = HERE.parent / "my-data"
+LOCAL_SKILLS = DATA / "search" / "skills.local.json"  # the person's own list: wins when it exists
+RESUME = DATA / "master-resume.md"
 
 
 def skills_path():
@@ -33,7 +35,7 @@ def _pattern(alias):
 class Matcher:
     def __init__(self, profile):
         self.profile = profile or {}
-        self.resume_path = (HERE / self.profile.get("resume", "../master-resume.md")).resolve()
+        self.resume_path = RESUME  # profile "resume" in old configs pointed at the old place: ignored
         self._stamp = None
         self._cache = {}  # (title, description) -> result; emptied when the CV or skills.json changes
 

@@ -3,39 +3,40 @@
 This folder is a job-search kit. These instructions are for any AI coding assistant working in
 it (Codex and Claude Code both read this file automatically when opened in this folder, and Sprout's
 "Begin with AI" runs name it in their prompt). All paths below are relative to this folder.
-For how the app itself works (API, data formats, scripts), read `SDS.md` instead of scanning the code.
+Everything about the user lives in `my-data/` (never in git); the rest of the folder is Sprout's code.
+For how the app itself works (API, data formats, scripts), read `docs/SDS.md` instead of scanning the code.
 
 ## Files
-- `master-resume.md`: the single source of truth about the user. Read it in full every time.
-- `learnings.md`: rules learned from the user's feedback. Read it every time and follow it;
+- `my-data/master-resume.md`: the single source of truth about the user. Read it in full every time.
+- `my-data/learnings.md`: rules learned from the user's feedback. Read it every time and follow it;
   it overrides the defaults in this file.
-- `canva-layout.md`: the user's Canva text boxes and space limits. Shape the output to fit them.
+- `my-data/canva-layout.md`: the user's Canva text boxes and space limits. Shape the output to fit them.
   Sprout reads this file, so keep it in this shape (rewrite it into this shape if it isn't):
   a `## Resume` section and a `## Cover letter` section, with one `### <Box name>` per text box,
   in the order they appear in the design, and the box's limit on the lines below it, e.g.
   `Max 350 characters.` or `4 bullets, ~90 characters per line.` Use the words characters,
   words, bullets, lines or "characters per line" with a number, so Sprout can count them.
-- `applications.csv`: the tracker. One row per job.
-- `linkedin.pdf`: the user's LinkedIn profile, saved with LinkedIn's "Save to PDF" and dropped into
-  Sprout's My CV tab. Their profile link is `linkedin_url` in `settings.json`. LinkedIn pages
+- `my-data/applications.csv`: the tracker. One row per job.
+- `my-data/linkedin.pdf`: the user's LinkedIn profile, saved with LinkedIn's "Save to PDF" and dropped into
+  Sprout's My CV tab. Their profile link is `linkedin_url` in `my-data/settings.json`. LinkedIn pages
   can't be fetched (login wall), so never try the link: read the PDF.
-- `inbox.md`: postings saved for batch processing, separated by lines of `---`. Entries added
+- `my-data/inbox.md`: postings saved for batch processing, separated by lines of `---`. Entries added
   through the Sprout app have an `<!-- id:... added:... -->` line, an optional `## title`, an
   optional `Link:` (job posting) and an optional `Company link:` (company website) before the
   posting text. If a company link is given, read the site and use what you learn (what they make,
   sectors, values) to personalise the cover letter. Put both links in `posting.md`, the job link
   in the tracker's Link column, and the company link in Notes.
 - Sprout app (`server.py` + `ui/`, installed with `install-sprout.bat`, which starts it at
-  login; `start-sprout.bat` starts it by hand; Chrome can install it as an app): edits `inbox.md`,
-  `applications.csv` and `master-resume.md` directly, so always re-read those files right before
-  changing them. Its My CV tab splits `master-resume.md` on `## ` headings, so keep every top-level
+  login; `start-sprout.bat` starts it by hand; Chrome can install it as an app): edits `my-data/inbox.md`,
+  `my-data/applications.csv` and `my-data/master-resume.md` directly, so always re-read those files right before
+  changing them. Its My CV tab splits `my-data/master-resume.md` on `## ` headings, so keep every top-level
   section as a `## ` heading (use `### ` and deeper inside sections). Its Search tab reads the user's
   languages from the `## Languages` section, one per line as `- <Language>: <level>` (e.g.
   `- English: fluent (C1)`), so keep that section and that shape. Its forest counts every
   tracker row with a Date Applied, so always fill Date Applied when a job is marked Applied.
   Its job popup (opened from Begin in the Inbox or from any Tracker row) shows `resume.md` and
   `cover-letter.md` as one editable card per `## ` heading, with a Copy button and the limit from
-  `canva-layout.md`. The user edits there and pastes box by box into Canva, and those edits are
+  `my-data/canva-layout.md`. The user edits there and pastes box by box into Canva, and those edits are
   saved back to the files, so re-read them before changing them.
   Its **Begin** button moves a posting from the inbox into the tracker (Status `To Apply`) and
   creates the job folder with `posting.md`, `notes.md`, and `resume.md` / `cover-letter.md` holding
@@ -46,41 +47,41 @@ For how the app itself works (API, data formats, scripts), read `SDS.md` instead
   tracker row and folder. In that mode nobody can answer: never ask questions, decide sensibly, put
   anything uncertain in `notes.md`, and don't change the row's Status or dates. Sprout shows the run's
   output from `<folder>/.ai-log.txt`.
-- `jobs/<YYYY-MM-DD>-<company>-<role>/`: one folder per job (lowercase, hyphenated).
+- `my-data/jobs/<YYYY-MM-DD>-<company>-<role>/`: one folder per job (lowercase, hyphenated).
 - Sprout's Search tab (`collector/`): finds job ads through TheirStack (and Techmap, if it has a key) and compares each with
-  `master-resume.md`. Jobs the user keeps there are added to `inbox.md` like any other posting. Their
+  `my-data/master-resume.md`. Jobs the user keeps there are added to `my-data/inbox.md` like any other posting. Their
   text starts with a "Found with Sprout Search: <site> · <location> · id <id> · fit N%" line and
   Have / Missing / Check lines from a keyword match: use them as hints only, and do your own fit
   analysis. Put the site (e.g. LinkedIn) in the tracker's Source column and the id in Notes.
-  Search settings live in `collector/config.json`. The skills the match looks for live in
-  `collector/skills.local.json` (the user's own list, git-ignored); without it Sprout falls back to the
+  Search settings live in `my-data/search/config.json`. The skills the match looks for live in
+  `my-data/search/skills.local.json` (the user's own list, git-ignored); without it Sprout falls back to the
   shared starter `collector/skills.json`. Never put personal changes in `skills.json`: it ships with
   every update.
 
 ## "Set me up" (first run for a new person)
 When the user says "set me up" (or the master resume clearly belongs to someone else):
 1. Confirm in one line that you'll clear the previous person's data, then:
-   - delete everything inside `jobs/`
-   - reset `applications.csv` to its header row only
-   - reset `inbox.md` to its header text only
-   - reset `learnings.md` to only the "Content & wording" rule and an empty change log
-   - reset `master-resume.md` and `canva-layout.md` to empty templates (keep the headings)
+   - delete everything inside `my-data/jobs/`
+   - reset `my-data/applications.csv` to its header row only
+   - reset `my-data/inbox.md` to its header text only
+   - reset `my-data/learnings.md` to only the "Content & wording" rule and an empty change log
+   - reset `my-data/master-resume.md` and `my-data/canva-layout.md` to empty templates (keep the headings)
 2. Ask the user to paste their current resume text (or a screenshot, LinkedIn profile, old
-   cover letters). Sort everything into `master-resume.md`. Then interview them, a few
+   cover letters). Sort everything into `my-data/master-resume.md`. Then interview them, a few
    questions at a time, to fill the gaps: extra achievements with numbers, tools, languages,
    stories for cover letters, and preferences (length, tone, languages they apply in).
    Mark anything you had to guess with `[verify]`.
 3. Ask for a screenshot of their Canva resume and cover letter and describe every text box
-   with its space limit in `canva-layout.md`.
-4. Build their skill list in `collector/skills.local.json` (see "Update my skill list" below).
+   with its space limit in `my-data/canva-layout.md`.
+4. Build their skill list in `my-data/search/skills.local.json` (see "Update my skill list" below).
 5. Finish with a short summary of what's filled in and what still needs them.
 
 ## "Update my skill list"
 Also run this as part of "set me up", and offer it when the user's field or target jobs change.
-1. Read `master-resume.md`, the job-title groups in `collector/config.json` (`criteria.keyword_groups`)
-   and a sample of the ads in `collector/jobs.db` (table `jobs`, column `description`) to see what
+1. Read `my-data/master-resume.md`, the job-title groups in `my-data/search/config.json` (`criteria.keyword_groups`)
+   and a sample of the ads in `my-data/search/jobs.db` (table `jobs`, column `description`) to see what
    their field asks for.
-2. Write `collector/skills.local.json` in the same shape as `collector/skills.json`:
+2. Write `my-data/search/skills.local.json` in the same shape as `collector/skills.json`:
    `{"_help": "...", "skills": [{"group": "...", "name": "...", "aliases": ["...", ...]}, ...]}`.
    - 40 to 80 skills that ads in their field actually ask for, in named groups. Leave out fields
      they don't work in.
@@ -91,27 +92,27 @@ Also run this as part of "set me up", and offer it when the user's field or targ
    - Keep one meaning per skill: don't let a generic word (e.g. "cybersecurite") stand for a
      specialist skill (e.g. OT cybersecurity).
 3. Report how many skills and groups, and the CV gaps it shows: skills many ads ask for that the
-   CV doesn't mention. The user decides whether to add them to `master-resume.md` (only if true).
+   CV doesn't mention. The user decides whether to add them to `my-data/master-resume.md` (only if true).
 
 ## "Update my CV from LinkedIn"
-1. Read `linkedin.pdf` in full and `master-resume.md` in full. If the PDF is missing, tell the user
+1. Read `my-data/linkedin.pdf` in full and `my-data/master-resume.md` in full. If the PDF is missing, tell the user
    to follow the steps in Sprout's My CV tab (Update from LinkedIn) and stop.
-2. Compare them. Add to `master-resume.md` only what it doesn't already have: roles, employers,
+2. Compare them. Add to `my-data/master-resume.md` only what it doesn't already have: roles, employers,
    dates, responsibilities and achievements, skills, certificates, courses, languages, volunteering,
    the headline/summary wording if useful. Put each item in the matching `## ` section.
    - Never delete or overwrite anything in the master. If the two disagree (e.g. different dates),
      keep the master's version and add the LinkedIn one next to it with `[verify]`.
    - Mark anything you had to interpret with `[verify]`.
-   - Make sure the LinkedIn URL from `settings.json` is in the contact details.
+   - Make sure the LinkedIn URL from `my-data/settings.json` is in the contact details.
 3. Report back in a short list: what was added, under which section, and each `[verify]` to check.
    The user can then review and edit it all in Sprout's My CV tab.
 
 ## Rules
-- **Never invent anything.** Use only facts in `master-resume.md`. You may reword,
+- **Never invent anything.** Use only facts in `my-data/master-resume.md`. You may reword,
   reorder, and pick which items to include, and match the posting's wording where it's true.
   If the posting asks for something the master doesn't show, list it under "Gaps" and do not add it.
 - Follow the "Preferences & notes" section of the master resume.
-- Fit the limits in `canva-layout.md` (bullet counts, line lengths, word counts).
+- Fit the limits in `my-data/canva-layout.md` (bullet counts, line lengths, word counts).
 - Write plain text the user can paste straight into Canva: no markdown tables inside resume content.
 
 ## Steps for each job
@@ -122,14 +123,14 @@ Also run this as part of "set me up", and offer it when the user's field or targ
 3. **Create the job folder** with:
    - `posting.md`: the original posting text plus links.
    - `resume.md`: a `# Resume - <Company> - <Role>` title, then one `## <Box name>` per
-     resume box in `canva-layout.md` (same names, same order) with only the text that goes in
+     resume box in `my-data/canva-layout.md` (same names, same order) with only the text that goes in
      that box under it. No other headings or comments in this file: they would show up as boxes.
    - `cover-letter.md`: the same shape, one `## <Box name>` per cover-letter box. The tailored
      letter uses the stories and lines from the master's "Cover letter material" section and is
      addressed to the hiring manager if named.
    - `notes.md`: fit score, matched keywords, gaps, and 2-3 talking points for an interview.
-4. **Update `applications.csv`**: add a row (next ID, today's date, Status `To Apply`,
-   Folder = the job folder path). Columns, in order: ID, Date Added, Company, Role, Location,
+4. **Update `my-data/applications.csv`**: add a row (next ID, today's date, Status `To Apply`,
+   Folder = the job folder path, e.g. `my-data/jobs/2026-12-02-acme-marketing-assistant`). Columns, in order: ID, Date Added, Company, Role, Location,
    Link, Source, Status, Date Applied, Last Update, Follow-up Date, Interview Date, Fit (1-5),
    Salary, Contact, Folder, Notes. Dates are YYYY-MM-DD. If the company + role already exists,
    update it instead of adding a duplicate. Quote any field that contains a comma.
@@ -144,9 +145,9 @@ Also run this as part of "set me up", and offer it when the user's field or targ
    review in Sprout (Tracker, click the job). Add Canva links if you made any.
 
 ## Batch mode ("process the inbox")
-- Split `inbox.md` on `---` and run the steps above for each posting.
+- Split `my-data/inbox.md` on `---` and run the steps above for each posting.
 - At the end, show one summary table (company, role, fit, top gap, folder), sorted best fit first.
-- Then clear the processed postings from `inbox.md`, leaving its header text.
+- Then clear the processed postings from `my-data/inbox.md`, leaving its header text.
 - Do not build anything in Canva. If the user then asks for some jobs in Canva, do those one at a time.
 
 ## Feedback loop (self-improving)
@@ -156,17 +157,17 @@ so ("just this once", "only for this job", "one-off").
 
 For a permanent change:
 1. Apply it to the current job.
-2. Record it as a rule in `learnings.md` (right section + a Change log row). If it replaces an
+2. Record it as a rule in `my-data/learnings.md` (right section + a Change log row). If it replaces an
    older rule, edit that rule instead of adding a contradicting one.
 3. If it's really a fact about the user (new skill, corrected date, removed claim), update
-   `master-resume.md`. If it's about the Canva boxes or space limits, update `canva-layout.md`.
+   `my-data/master-resume.md`. If it's about the Canva boxes or space limits, update `my-data/canva-layout.md`.
 4. If it changes how the Canva template itself should look, tell the user to change the template.
 5. Tell the user in one line what was saved and where.
 
 For a one-off change: apply it to the current job only, and note it in that job's `notes.md`.
 If it's unclear which one the user meant and the difference matters, ask in one short question.
 At the end of every job, add anything you had to fix yourself (text too long for a box, a
-wording issue) to `learnings.md` too, so the same issue doesn't come back next time.
+wording issue) to `my-data/learnings.md` too, so the same issue doesn't come back next time.
 
 ## Status updates
 When the user says things like "applied to Acme today" or "Acme rejected me", update that

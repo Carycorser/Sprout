@@ -3,7 +3,7 @@
 This folder is the engine behind the **Search** tab in Sprout. It fetches job ads from TheirStack
 (LinkedIn, Indeed, Welcome to the Jungle, HelloWork, company career sites…) and, if you add a key,
 Techmap (LinkedIn, HelloWork, France Travail, company career sites; no Indeed), stores them in
-`jobs.db`, and compares each one with `../master-resume.md`. Python standard library only.
+`my-data/search/jobs.db`, and compares each one with `my-data/master-resume.md`. Python standard library only.
 
 ## Using it (in Sprout)
 
@@ -32,22 +32,24 @@ sources (same company and title) is kept once.
 Each card shows a fit % and lines for **Missing** (in the ad, not in your CV), **Check** (worth
 knowing: a fluent language asked, frequent travel, on-call…) and **You have**.
 
-- Skills are listed in `skills.local.json` (your own list, git-ignored), or without one in the shared
+- Skills are listed in `my-data/search/skills.local.json` (your own list), or without one in the shared
   starter `skills.json` (automation and customer success, in French and English).
-  You "have" one when it appears in `master-resume.md`, so adding a skill to your CV updates every card.
+  You "have" one when it appears in `my-data/master-resume.md`, so adding a skill to your CV updates every card.
 - Languages, years of experience and degree level come from Criteria → About you.
 - Fit = met ÷ (met + missing). It's a keyword check: it can't tell "required" from "nice to have",
   and an ad with few recognised skills gives a shakier %. Claude does the real analysis when tailoring.
 
 ## Files
 
+Your own search files are in `my-data/search/`; this folder only holds the code.
+
 | File | What |
 | --- | --- |
-| `config.json` | Your search criteria (made from `config.default.json` on first run; edited by Criteria) |
-| `secrets.json` | Your TheirStack and Techmap keys (written by Settings). Never share it. |
-| `jobs.db` | Every job fetched and whether you kept or skipped it |
-| `skills.json` | Starter list of the skills the match looks for |
-| `skills.local.json` | Your own skill list (wins over `skills.json`; not in git) |
+| `my-data/search/config.json` | Your search criteria (made from `config.default.json` on first run; edited by Criteria) |
+| `my-data/search/secrets.json` | Your TheirStack and Techmap keys (written by Settings). Never share it. |
+| `my-data/search/jobs.db` | Every job fetched and whether you kept or skipped it |
+| `my-data/search/skills.local.json` | Your own skill list (wins over `skills.json`) |
+| `skills.json` | Starter list of the skills the match looks for (ships with Sprout) |
 | `collector.py`, `match.py` | The code |
 
 ## Command line (optional)

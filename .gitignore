@@ -1,12 +1,12 @@
 # This repository is PUBLIC. It holds only Sprout's code.
-# Everything is ignored unless listed below, so personal files (CV, tracker, inbox, notes,
-# job folders, backups, settings, keys, the job database) can never be committed by accident.
+# Everything is ignored unless listed below. Personal files live in my-data/ (CV, tracker, inbox, notes,
+# job folders, settings, keys, the job database) and backups/ are never listed, so they can never be committed.
 /*
 !/.gitignore
 !/.gitattributes
 !/AGENTS.md
 !/README.md
-!/SDS.md
+!/docs/
 !/server.py
 !/ui/
 !/collector/

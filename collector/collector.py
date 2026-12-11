@@ -26,11 +26,12 @@ from pathlib import Path
 from match import Matcher
 
 HERE = Path(__file__).resolve().parent
-CONFIG_PATH = HERE / "config.json"
+DATA = HERE.parent / "my-data" / "search"  # the person's search files; this folder (collector/) is only code
+CONFIG_PATH = DATA / "config.json"
 DEFAULT_CONFIG_PATH = HERE / "config.default.json"  # copied to config.json on first run
-SECRETS_PATH = HERE / "secrets.json"
+SECRETS_PATH = DATA / "secrets.json"
 SAMPLE_PATH = HERE / "sample_jobs.json"
-DEFAULT_DB = HERE / "jobs.db"
+DEFAULT_DB = DATA / "jobs.db"
 DEFAULT_SHORTLIST = HERE.parent / "shortlist"
 STATUSES = ("new", "kept", "skipped", "applied", "removed")  # removed: binned, hidden everywhere, kept so it isn't fetched again
 
@@ -39,6 +40,7 @@ STATUSES = ("new", "kept", "skipped", "applied", "removed")  # removed: binned, 
 
 def load_config():
     if not CONFIG_PATH.exists():
+        DATA.mkdir(parents=True, exist_ok=True)
         CONFIG_PATH.write_text(DEFAULT_CONFIG_PATH.read_text(encoding="utf-8"), encoding="utf-8")
     cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     secrets = {}
@@ -725,7 +727,7 @@ def fetch(cfg, only=None, enforce_limit=False):
         print(f"[{name}] {len(found)} found, {added} new, {filtered} filtered out, {dupes} already seen")
         results.append({"source": name, "found": len(found), "added": added, "filtered": filtered, "duplicates": dupes})
     if not any_ran and not only:
-        print("No source ran. Add API keys to collector/secrets.json, or test with: python collector.py fetch --source sample")
+        print("No source ran. Add API keys to my-data/search/secrets.json, or test with: python collector.py fetch --source sample")
     db.close()
     return results
 

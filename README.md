@@ -4,7 +4,7 @@ This folder helps you apply for jobs faster, with a CV and cover letter tailored
 
 It has three parts:
 
-1. **Your master resume** (`master-resume.md`). One long document with *everything* you've
+1. **Your master resume** (`my-data/master-resume.md`). One long document with *everything* you've
    ever done. You only write it once. The AI picks the best bits for each job.
 2. **The AI (ChatGPT Codex).** You give it job postings. It writes a tailored CV and cover
    letter for each one, tells you how good a match you are, and tracks everything.
@@ -138,8 +138,8 @@ per Canva box, with a counter that turns red when the text is too long for that 
 anything you like (it saves by itself), then click **Copy** on a card and paste it into the same
 box in Canva. The AI only touches Canva if you ask it to ("build Acme in Canva").
 
-Each job gets its own folder in `jobs/`, for example
-`jobs/2026-12-02-acme-marketing-assistant/`. Inside:
+Each job gets its own folder in `my-data/jobs/`, for example
+`my-data/jobs/2026-12-02-acme-marketing-assistant/`. Inside:
 - `resume.md`: your CV text, laid out box by box in the same order as your Canva template
 - `cover-letter.md`: your cover letter
 - `notes.md`: fit score, gaps and interview talking points
@@ -207,7 +207,7 @@ Just talk normally. Some useful things to say:
 
 ### It learns from you
 When you ask for a change, Codex **remembers it for every future application** (it saves it
-in `learnings.md`). If you only want it for one job, say so: **just this once**.
+in `my-data/learnings.md`). If you only want it for one job, say so: **just this once**.
 
 ### It never makes things up
 It only uses what's in your master resume. If a job wants something you don't have, it puts
@@ -224,14 +224,15 @@ it, tell Codex and it will add it to your master resume.
 | `install-sprout.bat` | Sets Sprout up as an app that starts by itself | Double-click once |
 | `start-sprout.bat` | Starts Sprout by hand, if it ever isn't running | Only if needed |
 | `uninstall-sprout.bat` | Stops Sprout starting by itself (keeps all your files) | Only if you want to |
-| `master-resume.md` | Everything about you | Through the My CV tab or Codex |
-| `inbox.md` | Jobs waiting to be done | Through Sprout |
-| `applications.csv` | Your tracker (opens in Excel too) | Through Sprout |
-| `jobs/` | One folder per job with the CV, letter and notes | Copy text from here |
-| `learnings.md` | Rules Codex learned from your feedback | No, Codex updates it |
-| `canva-layout.md` | Description of your Canva boxes | No, Codex updates it |
+| `my-data/master-resume.md` | Everything about you | Through the My CV tab or Codex |
+| `my-data/inbox.md` | Jobs waiting to be done | Through Sprout |
+| `my-data/applications.csv` | Your tracker (opens in Excel too) | Through Sprout |
+| `my-data/jobs/` | One folder per job with the CV, letter and notes | Copy text from here |
+| `my-data/learnings.md` | Rules Codex learned from your feedback | No, Codex updates it |
+| `my-data/canva-layout.md` | Description of your Canva boxes | No, Codex updates it |
+| `my-data/` | **All your own files** (the ones above, plus your settings, LinkedIn PDF and saved searches). Copy this folder to keep everything | Back it up if you like |
 | `AGENTS.md` | Instructions for the AI | No |
-| `server.py`, `ui/` | Sprout's code | No |
+| `server.py`, `ui/`, `collector/`, `scripts/`, `docs/` | Sprout's code | No |
 
 ---
 

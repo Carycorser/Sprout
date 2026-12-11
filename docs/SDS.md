@@ -12,8 +12,10 @@ A technical map of the code, so you don't have to scan it. For the AI's job-tail
   External dependencies: Google Fonts (Nunito) and Phosphor icons from unpkg.
 - `collector/`: the job-search engine (`collector.py`) and the CV match (`match.py`). The server imports it.
   If the import fails, Sprout still runs without the Search tab.
-- The data lives in plain files (Markdown, CSV and JSON) plus one SQLite database. There's no other
-  database. The AI edits the same files.
+- **All personal data lives in `my-data/`** (git-ignored); everything else in the folder is code. The
+  data is plain files (Markdown, CSV and JSON) plus one SQLite database, and the AI edits the same files.
+  Path constants: `DATA` in server.py, `DATA` in collector.py (`my-data/search`), `DATA`/`RESUME` in match.py.
+- `AGENTS.md` and `README.md` must stay at the root (Codex/Claude Code and GitHub look for them there).
 
 ```
  Browser / PWA (ui/index.html)
@@ -22,30 +24,33 @@ A technical map of the code, so you don't have to scan it. For the AI's job-tail
  server.py ──────────────┬─────────────────────────┬─────────────────────────┐
    │ read/write files    │ import collector        │ subprocess              │ subprocess
    ▼                     ▼                         ▼                         ▼
- inbox.md            collector.py ─► jobs.db    claude -p / codex exec    scripts/update.ps1
- applications.csv      │  TheirStack API          (Begin with AI,           (GitHub zip, restart)
- master-resume.md      │  Techmap (RapidAPI)       cwd = repo root,
- canva-layout.md       │  geo.api.gouv.fr          follows AGENTS.md)
- settings.json         ▼
- jobs/<folder>/      match.py ◄─ skills(.local).json + master-resume.md
+ my-data/            collector.py ─► search/jobs.db  claude -p / codex exec   scripts/update.ps1
+  inbox.md            │  TheirStack API          (Begin with AI,           (GitHub zip, restart,
+  applications.csv    │  Techmap (RapidAPI)       cwd = repo root,          never touches my-data/)
+  master-resume.md    │  geo.api.gouv.fr          follows AGENTS.md)
+  canva-layout.md     ▼
+  settings.json     match.py ◄─ skills.json or my-data/search/skills.local.json
+  jobs/<folder>/                + my-data/master-resume.md
+  search/
 ```
 
 ## Files and who owns them
 | File | Owner | Format / notes |
 |---|---|---|
-| `applications.csv` | user data | 17 columns (see `COLUMNS` in server.py); extra columns are kept. UTF-8, LF. Rewritten on every start to migrate the columns. |
-| `inbox.md` | user data | Header, then entries split on `^---$`. Entry: `<!-- id:<hex8> added:<date> -->`, optional `## title`, `Link:`, `Company link:`, blank line, text. |
-| `master-resume.md` | user data | Split on `## ` (level 2) headings. `split_master`/`join_master` round-trip the text exactly. |
-| `canva-layout.md` | user data | `## Resume` / `## Cover letter` sections, one `### Box` each, with the limit text under it. Parsed by `read_layout` + `parse_limit`. |
-| `learnings.md` | user data | Only the AI reads it. It can be missing. |
-| `jobs/<date>-<company>-<role>/` | user data | `posting.md`, `resume.md`, `cover-letter.md` (one `## Box` per Canva box), `notes.md`, `.ai-log.txt`. |
-| `settings.json` | user data | `backup_*`, `linkedin_url`, `ai_tool` (`claude`/`codex`), `ai_path`, `ai_canva`. Unknown keys are dropped. |
-| `linkedin.pdf` | user data | Uploaded through the My CV tab (PUT, max 25 MB, must start with `%PDF`). |
-| `collector/config.json` | user data | Copied from `config.default.json` on the first run. Search criteria, sources, profile. |
-| `collector/secrets.json` | user data | `THEIRSTACK_API_KEY`, `TECHMAP_RAPIDAPI_KEY`. Environment variables override it. |
-| `collector/skills.local.json` | user data | The user's own skill list. It wins over the shared `skills.json`. |
-| `collector/jobs.db` | user data | SQLite, see below. |
-| `version.json`, `.update-status.json` | runtime | Written by `update.ps1`. |
+| `my-data/applications.csv` | user data | 17 columns (see `COLUMNS` in server.py); extra columns are kept. UTF-8, LF. Rewritten on every start to migrate the columns. |
+| `my-data/inbox.md` | user data | Header, then entries split on `^---$`. Entry: `<!-- id:<hex8> added:<date> -->`, optional `## title`, `Link:`, `Company link:`, blank line, text. |
+| `my-data/master-resume.md` | user data | Split on `## ` (level 2) headings. `split_master`/`join_master` round-trip the text exactly. |
+| `my-data/canva-layout.md` | user data | `## Resume` / `## Cover letter` sections, one `### Box` each, with the limit text under it. Parsed by `read_layout` + `parse_limit`. |
+| `my-data/learnings.md` | user data | Only the AI reads it. It can be missing. |
+| `my-data/jobs/<date>-<company>-<role>/` | user data | `posting.md`, `resume.md`, `cover-letter.md` (one `## Box` per Canva box), `notes.md`, `.ai-log.txt`. The CSV Folder column holds `my-data/jobs/<name>` (relative to the root; an old `jobs/<name>` still resolves). |
+| `my-data/settings.json` | user data | `backup_*`, `linkedin_url`, `ai_tool` (`claude`/`codex`), `ai_path`, `ai_canva`. Unknown keys are dropped. |
+| `my-data/linkedin.pdf` | user data | Uploaded through the My CV tab (PUT, max 25 MB, must start with `%PDF`). |
+| `my-data/search/config.json` | user data | Copied from `collector/config.default.json` on the first run. Search criteria, sources, profile (`profile.resume` is ignored: the CV is always `my-data/master-resume.md`). |
+| `my-data/search/secrets.json` | user data | `THEIRSTACK_API_KEY`, `TECHMAP_RAPIDAPI_KEY`. Environment variables override it. |
+| `my-data/search/skills.local.json` | user data | The user's own skill list. It wins over the shared `skills.json`. |
+| `my-data/search/jobs.db` | user data | SQLite, see below. |
+| `version.json`, `.update-status.json` | runtime | At the root, written by `scripts/update.ps1`. |
+| `backups/` | runtime | Fallback backup folder at the root (only when OneDrive isn't available). Not inside `my-data/`, or each backup would copy the previous ones. |
 | Everything else allowed in `.gitignore` | code | The repo is **public**. `.gitignore` ignores everything except the code files it lists. Add new code files to that list. |
 
 ## HTTP API (server.py `Handler`)
@@ -88,7 +93,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   while a run is busy.
 - Only one AI run at a time: a queue with one worker thread (`_ai_loop`). The runs' state is kept
   **in memory** (`AI_RUNS`) and lost on restart.
-- Job folder paths come from the CSV `Folder` column and are only used if they resolve inside `jobs/`
+- Job folder paths come from the CSV `Folder` column and are only used if they resolve inside `my-data/jobs/`
   (`job_folder`).
 
 ## AI tailoring (Begin with AI)
@@ -140,15 +145,25 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | `install-sprout.bat` | Puts a `Sprout.lnk` in the Startup folder (runs `pythonw server.py`), starts Sprout and opens it in Chrome. |
 | `start-sprout.bat` | Starts Sprout hidden by hand and opens it. |
 | `restart-sprout.bat` | Kills the python process whose command line contains this `server.py`, waits for the port to be free, starts it again. |
-| `update-sprout.bat` | Downloads the GitHub zip of `Carycorser/Sprout` `main`, copies only the changed code files (the `$personal` list and `jobs\` are never copied), writes `version.json`, restarts. Refuses to run in a git checkout. |
+| `update-sprout.bat` | Downloads the GitHub zip of `Carycorser/Sprout` `main`, copies only the changed code files (`my-data\` and the pre-`my-data` file names in `$personal` are never copied), writes `version.json`, restarts. Refuses to run in a git checkout. |
 | `uninstall-sprout.bat` | Removes the Startup shortcut and stops the server. |
 
 Each `.bat` at the root runs the `.ps1` of the same job in `scripts/` (`restart.ps1`, `update.ps1`, `install-sprout.ps1`, `uninstall-sprout.ps1`); the scripts work on their parent folder. `server.py` deletes any old copies left next to it from before the move (`remove_old_scripts`). `.bat` and `.ps1` files must stay CRLF (`.gitattributes`).
 
+## One-time move into my-data/
+Before `my-data/` existed, the user files were at the root and in `collector/`. `migrate_to_my_data()` runs
+first at server start (after the port is bound, before anything writes):
+- It moves each old file or folder to its `my-data/` place (`OLD_DATA`, `OLD_SEARCH_DATA`, including the
+  `jobs.db-wal/-shm/-journal` files). It never overwrites: if both exist, it keeps both and logs it.
+  For `jobs/`, it moves the job folders that `my-data/jobs/` doesn't have yet.
+- It rewrites the CSV Folder values `jobs/...` to `my-data/jobs/...`.
+- It's safe to run again. It does nothing once everything is moved.
+- `remove_old_scripts()` (30 s after start) deletes the old root `.ps1` copies the same way.
+
 ## Backups
-`backup_today()`: once a day on the first GET (and before an update), copies the user files in
-`BACKUP_FILES` + `jobs/` + `jobs.db` (with SQLite's backup API) to `<backup_dir>/<YYYY-MM-DD>/`. The
-default folder is `%OneDrive%\Sprout backups` (or `./backups` if the repo itself is in OneDrive).
+`backup_today()`: once a day on the first GET (and before an update), copies all of `my-data/` to
+`<backup_dir>/<YYYY-MM-DD>/my-data/` (`jobs.db` with SQLite's backup API, safe while in use). To restore,
+copy that `my-data/` back. The default folder is `%OneDrive%\Sprout backups` (or `./backups` if the repo itself is in OneDrive).
 It keeps the newest `backup_keep` days.
 
 ## Conventions
@@ -156,5 +171,5 @@ It keeps the newest `backup_keep` days.
 - Text is UTF-8 with LF line endings; the CSV is read with `utf-8-sig`.
 - Matching folds text with `fold()`: lowercase and no accents.
 - Text the user sees, in comments and messages, is plain, friendly English.
-- The user's data never goes in the repo; new user files go in `BACKUP_FILES` and in `$personal` in `scripts/update.ps1`.
+- The user's data never goes in the repo. Put any new user file in `my-data/`: it's then backed up, skipped by the updater and git-ignored with no other change.
 - No tests. Check a change by running the server (`python server.py`, or `SPROUT_PORT=8766` for a second copy) and using the UI.
