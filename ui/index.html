@@ -43,6 +43,9 @@
   --shadow: 0 1px 2px rgb(120 60 90 / .06), 0 8px 24px rgb(120 60 90 / .07);
   --r-card: 20px;
   --r-input: 12px;
+  --gold: #9a6a00;
+  --gold-soft: #fff3cf;
+  --gold-glow: rgb(240 180 20 / .45);
   color-scheme: light;
 }
 :root[data-theme="dark"] {
@@ -57,6 +60,9 @@
     --accent-soft: #3b2532;
     --accent-soft-2: #55304a;
     --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .25);
+    --gold: #ffd463;
+    --gold-soft: #3a2e10;
+    --gold-glow: rgb(255 196 50 / .55);
     color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -691,6 +697,15 @@ dialog.desc-dlg[open] { display: flex; flex-direction: column; }
 .tags input { border: 0; background: transparent; padding: 4px; flex: 1; min-width: 140px; width: auto; box-shadow: none !important; }
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; align-items: start; }
 .job-meta { display: flex; align-items: center; gap: 10px; flex: none; }
+/* Ads straight from a company's own career site: gold, glowing. */
+.career-src { display: inline-flex; align-items: center; gap: 3px; color: var(--gold); font-weight: 800;
+  text-shadow: 0 0 6px var(--gold-glow), 0 0 14px var(--gold-glow); }
+.pill.career { background: var(--gold-soft); color: var(--gold); font-weight: 800; border: 1px solid var(--gold-glow);
+  box-shadow: 0 0 8px var(--gold-glow), 0 0 18px var(--gold-glow); }
+@media (prefers-reduced-motion: no-preference) {
+  .career-src, .pill.career { animation: gold-glow 2.4s ease-in-out infinite alternate; }
+  @keyframes gold-glow { from { filter: brightness(1); } to { filter: brightness(1.18) drop-shadow(0 0 4px var(--gold-glow)); } }
+}
 .posted { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .left-off { display: flex; align-items: center; gap: 14px; margin: 6px 0 18px; color: var(--accent); }
 .left-off::before, .left-off::after { content: ""; flex: 1; border-top: 2px dashed var(--accent-soft-2, var(--line)); }
@@ -2781,7 +2796,7 @@ function jobDetails(j) {
     : j.auto_skipped && j.status === "skipped" ? `<span class="pill tidied"><i class="ph ph-broom"></i>Tidied away: posted a while ago</span>`
     : j.tracked ? `<span class="pill tracked"><i class="ph ph-check-circle"></i>Already in your Tracker or Inbox</span>` : "") + [
     ...(shown("group") ? (j.groups || []).map(g => `<span class="pill grp" title="Found by this group of job titles"><i class="ph ph-folder-simple"></i>${esc(g)}</span>`) : []),
-    chip("site", from, "ph-globe"), shown("location") && j.location ? `<a class="pill map-link" href="${esc(mapsUrl(j.location, j.company))}" target="_blank" rel="noopener" title="Open in Google Maps"><i class="ph ph-map-pin"></i>${esc(j.location)}<i class="ph ph-arrow-up-right"></i></a>` : "", chip("contract", j.contract, "ph-file-text"),
+    j.source === "careers" && shown("site") && from ? `<span class="pill career" title="Straight from the company's own career site"><i class="ph-fill ph-sparkle"></i>${esc(from)}</span>` : chip("site", from, "ph-globe"), shown("location") && j.location ? `<a class="pill map-link" href="${esc(mapsUrl(j.location, j.company))}" target="_blank" rel="noopener" title="Open in Google Maps"><i class="ph ph-map-pin"></i>${esc(j.location)}<i class="ph ph-arrow-up-right"></i></a>` : "", chip("contract", j.contract, "ph-file-text"),
     chip("remote", j.remote !== "unknown" ? j.remote : "", "ph-house-line"), chip("salary", salaryOf(j), "ph-coins"),
   ].join("");
   const row = (key, label, cls, items) => shown(key) && (items || []).length
@@ -2834,7 +2849,9 @@ function jcParts(j) {
   const facts = fact("Where", [where, remote].filter(Boolean).join(", ")) + fact("Salary", shown("salary") ? esc(salaryOf(j)) : "")
     + fact("Contract", shown("contract") ? esc(j.contract || "") : "");
   // Posted date and source share one line: "Dec 10 on HelloWork via TheirStack".
-  const posted = shown("posted") && j.posted ? esc(fmt(j.posted)) : "", site = shown("site") && from ? esc(from) : "";
+  const posted = shown("posted") && j.posted ? esc(fmt(j.posted)) : "";
+  const site = !(shown("site") && from) ? "" : j.source === "careers"
+    ? `<span class="career-src" title="Straight from the company's own career site"><i class="ph-fill ph-sparkle"></i>${esc(from)}</span>` : esc(from);
   const postedLine = posted && site ? `${posted} <span class="muted">on</span> ${site}` : posted || site;
   const facts2 = facts + fact(posted ? "Posted" : "Source", postedLine);
 
