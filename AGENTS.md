@@ -1,8 +1,9 @@
 # Job application assistant: instructions for the AI
 
 This folder is a job-search kit. These instructions are for any AI coding assistant working in
-it (ChatGPT Codex reads this file automatically; Claude Code is pointed here by its
-`tailor-application` skill). All paths below are relative to this folder.
+it (Codex and Claude Code both read this file automatically when opened in this folder, and Sprout's
+"Begin with AI" runs name it in their prompt). All paths below are relative to this folder.
+For how the app itself works (API, data formats, scripts), read `SDS.md` instead of scanning the code.
 
 ## Files
 - `master-resume.md`: the single source of truth about the user. Read it in full every time.
@@ -25,7 +26,7 @@ it (ChatGPT Codex reads this file automatically; Claude Code is pointed here by 
   sectors, values) to personalise the cover letter. Put both links in `posting.md`, the job link
   in the tracker's Link column, and the company link in Notes.
 - Sprout app (`server.py` + `ui/`, installed with `install-sprout.bat`, which starts it at
-  login; `start-tracker.bat` starts it by hand; Chrome can install it as an app): edits `inbox.md`,
+  login; `start-sprout.bat` starts it by hand; Chrome can install it as an app): edits `inbox.md`,
   `applications.csv` and `master-resume.md` directly, so always re-read those files right before
   changing them. Its My CV tab splits `master-resume.md` on `## ` headings, so keep every top-level
   section as a `## ` heading (use `### ` and deeper inside sections). Its Search tab reads the user's

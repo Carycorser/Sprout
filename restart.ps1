@@ -1,9 +1,12 @@
 # Restarts Sprout so it picks up new files (after an update), then opens it.
 # Easiest: double-click restart-sprout.bat, which runs this script.
+# -NoOpen: don't open the browser (used by the Update button, which reloads the page itself).
+param([switch]$NoOpen)
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $server = Join-Path $here 'server.py'
-$url = 'http://127.0.0.1:8765'
+$port = if ($env:SPROUT_PORT) { [int]$env:SPROUT_PORT } else { 8765 }  # SPROUT_PORT: only for testing a second copy
+$url = "http://127.0.0.1:$port"
 
 # 1. Stop the Sprout that is running from this folder (and nothing else).
 $running = Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
@@ -13,7 +16,7 @@ if ($running) { Write-Host "Stopped Sprout." }
 
 # Wait until the port is free again (up to 5 seconds).
 for ($i = 0; $i -lt 20; $i++) {
-    if (-not (Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue)) { break }
+    if (-not (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) { break }
     Start-Sleep -Milliseconds 250
 }
 
@@ -34,4 +37,4 @@ if (-not $ok) {
     exit 1
 }
 Write-Host "Sprout restarted."
-Start-Process $url
+if (-not $NoOpen) { Start-Process $url }

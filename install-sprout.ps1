@@ -42,7 +42,7 @@ for ($i = 0; $i -lt 20; $i++) {
     catch { Start-Sleep -Milliseconds 500 }
 }
 if (-not $ready) {
-    Write-Host '  Sprout did not start. Try double-clicking start-tracker.bat to see why.' -ForegroundColor Yellow
+    Write-Host '  Sprout did not start. Try double-clicking start-sprout.bat.' -ForegroundColor Yellow
     exit 1
 }
 Write-Host '  [ok] Sprout is running.' -ForegroundColor Green

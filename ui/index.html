@@ -801,6 +801,17 @@ tbody tr.clickable { cursor: pointer; }
         <details class="bk-list"><summary>All backups</summary><div id="bkDates" class="muted small"></div></details>
         <p class="muted small">To restore: open a backup folder and copy the files you need back into your job-search folder, with Sprout closed.</p>
       </form>
+
+      <div class="card set-card" id="upCard">
+        <h2><i class="ph-fill ph-arrow-circle-up"></i> Updates</h2>
+        <p class="muted small">Gets the newest version of Sprout. Only the app itself changes: your CV, tracker, inbox, notes and job folders are never touched, and Sprout backs them up first.</p>
+        <div class="set-status" id="upStatus"><i class="ph ph-hourglass"></i> Checking…</div>
+        <div class="muted small" id="upLast" hidden></div>
+        <div class="set-actions">
+          <button class="btn ghost" type="button" id="upCheck"><i class="ph ph-arrows-clockwise"></i> Check again</button>
+          <button class="btn primary" type="button" id="upGo"><i class="ph ph-download-simple"></i> Update Sprout</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1093,7 +1104,7 @@ async function load() {
     } catch { inboxJobs = {}; }
   } catch (e) {
     $("#err").hidden = false;
-    $("#err").textContent = "Sprout's helper isn't running. Double-click start-tracker.bat in your job-search folder, then come back.";
+    $("#err").textContent = "Sprout's helper isn't running. Double-click start-sprout.bat in your job-search folder, then come back.";
   }
   render();
   if (jobId && !jobDirty) refreshJobDocs();  // Claude may have just written this job's files
@@ -2159,7 +2170,80 @@ async function loadSettings() {
   s2.innerHTML = (bk.last ? `<i class="ph-fill ph-check-circle"></i> Last backup: ${bk.last === today() ? "today" : fmt(bk.last)}` : `<i class="ph ph-info"></i> No backup yet`)
     + (bk.backup_enabled ? "" : " · daily backups are off") + `<div class="muted small" style="word-break:break-all">Saved in ${esc(bk.dir_in_use)}</div>`;
   $("#bkDates").textContent = bk.dates.length ? bk.dates.map(fmt).join(" · ") : "None yet.";
+  loadVersion();
 }
+
+/* ---------- updates ---------- */
+let updating = false;
+const shortSha = v => v?.sha ? String(v.sha).slice(0, 7) : "";
+function versionText(v) { return v ? `${v.date ? fmt(v.date) : ""}${v.sha ? ` (${esc(shortSha(v))})` : ""}` : "unknown"; }
+async function loadVersion(refresh) {
+  if (updating) return;
+  const s = $("#upStatus"), go = $("#upGo");
+  let v;
+  try { v = await api("/api/version" + (refresh ? "?refresh=1" : "")); }
+  catch { s.className = "set-status warn"; s.innerHTML = `<i class="ph-fill ph-warning"></i> Couldn't reach Sprout.`; return; }
+  const mine = `Installed: ${versionText(v.local)}`;
+  if (v.git) {
+    s.className = "set-status"; s.innerHTML = `<i class="ph ph-git-branch"></i> ${mine}. This copy is a git checkout: update it with git pull.`;
+    go.disabled = true;
+  } else if (v.remote?.error) {
+    s.className = "set-status warn"; s.innerHTML = `<i class="ph-fill ph-warning"></i> ${mine}. ${esc(v.remote.error)}`;
+    go.disabled = false;
+  } else if (v.available) {
+    s.className = "set-status warn";
+    s.innerHTML = `<i class="ph-fill ph-arrow-circle-up"></i> A newer version is ready (${versionText(v.remote)}).`
+      + `<div class="muted small">${mine}${v.remote.message ? ` · What's new: ${esc(v.remote.message)}` : ""}</div>`;
+    go.disabled = false;
+  } else {
+    s.className = "set-status good"; s.innerHTML = `<i class="ph-fill ph-check-circle"></i> Up to date. ${mine}.`;
+    go.disabled = false;
+  }
+  go.classList.toggle("primary", !!v.available);
+  const st = v.status, last = $("#upLast");
+  last.hidden = !st || st.state === "running";
+  if (st && st.state !== "running") {
+    const when = st.finished ? `${fmt(st.finished.slice(0, 10))} ${st.finished.slice(11, 16)}` : "";
+    last.innerHTML = (st.state === "error" ? `<i class="ph-fill ph-warning"></i> Last update failed${when ? ` (${when})` : ""}: ` : `Last update${when ? ` (${when})` : ""}: `) + esc(st.message);
+  }
+}
+$("#upCheck").onclick = () => loadVersion(true);
+$("#upGo").onclick = async () => {
+  if (!confirm("Update Sprout now? It closes and reopens by itself, which takes about half a minute.")) return;
+  const s = $("#upStatus"), btns = [$("#upGo"), $("#upCheck")];
+  let start;
+  try {
+    const res = await fetch("/api/update", { method: "POST" });
+    start = await res.json();
+    if (!res.ok) throw new Error(start.error || res.status);
+  } catch (e) { alert("Couldn't update: " + e.message); return; }
+  updating = true; btns.forEach(b => b.disabled = true);
+  s.className = "set-status"; s.innerHTML = `<i class="ph ph-hourglass"></i> Updating… Sprout will restart in a moment.`;
+  // Done when the script reports "up to date" or an error, or when a new Sprout answers (new boot id).
+  for (let i = 0; i < 90; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    let v;
+    try { v = await api("/api/version"); } catch { continue; }  // restarting
+    const st = v.status || {};
+    if (v.boot !== start.boot) {
+      try { sessionStorage.setItem("sproutUpdated", st.message || "Sprout was updated."); } catch {}
+      return location.reload();
+    }
+    if (st.state === "uptodate" || st.state === "error") {
+      updating = false; btns.forEach(b => b.disabled = false);
+      if (st.state === "error") alert(st.message);
+      else toastText(st.message, "ph-check-circle");
+      return loadVersion();
+    }
+  }
+  updating = false; btns.forEach(b => b.disabled = false);
+  s.className = "set-status warn";
+  s.innerHTML = `<i class="ph-fill ph-warning"></i> Sprout didn't come back after the update. Run restart-sprout.bat in your job-search folder, or restart the computer.`;
+};
+try {
+  const msg = sessionStorage.getItem("sproutUpdated");
+  if (msg) { sessionStorage.removeItem("sproutUpdated"); setTimeout(() => toastText(msg, "ph-check-circle"), 500); }
+} catch {}
 async function putSettings(body, msg) {
   try {
     const res = await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

@@ -6,6 +6,7 @@
 !/.gitattributes
 !/AGENTS.md
 !/README.md
+!/SDS.md
 !/server.py
 !/ui/
 !/collector/

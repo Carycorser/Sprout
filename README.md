@@ -222,7 +222,7 @@ it, tell Codex and it will add it to your master resume.
 |---|---|---|
 | `README.md` | This guide | Read it |
 | `install-sprout.bat` | Sets Sprout up as an app that starts by itself | Double-click once |
-| `start-tracker.bat` | Starts Sprout by hand, if it ever isn't running | Only if needed |
+| `start-sprout.bat` | Starts Sprout by hand, if it ever isn't running | Only if needed |
 | `uninstall-sprout.bat` | Stops Sprout starting by itself (keeps all your files) | Only if you want to |
 | `master-resume.md` | Everything about you | Through the My CV tab or Codex |
 | `inbox.md` | Jobs waiting to be done | Through Sprout |
@@ -237,7 +237,7 @@ it, tell Codex and it will add it to your master resume.
 
 ## If something goes wrong
 
-- **Sprout says "Sprout's helper isn't running"**: double-click `start-tracker.bat`, then
+- **Sprout says "Sprout's helper isn't running"**: double-click `start-sprout.bat`, then
   reopen Sprout. If it keeps happening after restarts, run `install-sprout.bat` again.
 - **The installer says Python is not installed**: Python isn't installed, or "Add to PATH"
   wasn't ticked. Run the Python installer again, tick it, then run `install-sprout.bat` again.

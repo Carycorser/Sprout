@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent
 INBOX = ROOT / "inbox.md"
 CSV_PATH = ROOT / "applications.csv"
 UI = ROOT / "ui" / "index.html"
-PORT = 8765
+PORT = int(os.environ.get("SPROUT_PORT") or 8765)  # SPROUT_PORT: only for testing a second copy
 STATIC_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
@@ -593,6 +593,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(job_docs(row) if row else {"error": "not found"}, 200 if row else 404)
         elif p == ["api", "settings"]:
             self._json(settings_view())
+        elif p == ["api", "version"]:
+            self._json(version_view("refresh" in parse_qs(urlparse(self.path).query)))
         elif p == ["api", "linkedin"]:
             self._json(linkedin_view())
         elif p == ["api", "ai"]:
@@ -671,6 +673,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"path": backup_today(force=True), **settings_view()})
             except OSError as e:
                 return self._json({"error": f"Backup failed: {e.strerror or e}"}, 500)
+        if p == ["api", "update"]:
+            try:
+                return self._json(start_update())
+            except RuntimeError as e:
+                return self._json({"error": str(e)}, 409)
         if p == ["api", "backup", "open"]:
             folder = backup_dir()
             folder.mkdir(parents=True, exist_ok=True)
@@ -1094,6 +1101,99 @@ def backup_today(force=False):
         if force:
             raise
         return None
+
+
+# ---------- updates (Settings > Updates) ----------
+# The Update button runs update.ps1 as its own hidden process: it downloads the latest code from
+# GitHub (never the person's files), then restarts Sprout. It must outlive this server, which the
+# restart stops. update.ps1 reports progress in .update-status.json and records the installed
+# version in version.json.
+REPO = "Carycorser/Sprout"
+VERSION_PATH = ROOT / "version.json"
+UPDATE_STATUS = ROOT / ".update-status.json"
+BOOT_ID = secrets.token_hex(4)  # changes on every start, so the page can tell the restart happened
+_remote = {"at": 0, "data": None}
+
+
+def _read_json(path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+
+
+def local_version():
+    v = _read_json(VERSION_PATH)
+    if v and v.get("sha"):
+        return {"sha": v["sha"], "date": v.get("date")}
+    if (ROOT / ".git").exists():  # a developer's checkout
+        try:
+            out = subprocess.run(["git", "log", "-1", "--format=%H %cs"], cwd=ROOT, capture_output=True, text=True,
+                                 timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.split()
+            if len(out) == 2:
+                return {"sha": out[0], "date": out[1]}
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return None
+
+
+def remote_version(refresh=False):
+    """The newest version on GitHub, asked at most once an hour unless refresh."""
+    if _remote["data"] and not refresh and time.time() - _remote["at"] < 3600:
+        return _remote["data"]
+    import urllib.request
+    try:
+        req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/commits/main",
+                                     headers={"User-Agent": "Sprout", "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            c = json.loads(r.read().decode("utf-8"))
+        first = (c["commit"]["message"] or "").splitlines()[0]
+        _remote.update(at=time.time(), data={"sha": c["sha"], "date": c["commit"]["committer"]["date"][:10], "message": first})
+        return _remote["data"]
+    except Exception as e:
+        return {"error": f"Couldn't check GitHub (no internet?): {getattr(e, 'reason', e)}"}
+
+
+def update_status():
+    st = _read_json(UPDATE_STATUS)
+    if st and st.get("state") == "running":
+        try:
+            if time.time() - datetime.fromisoformat(st.get("started", "")).timestamp() > 600:
+                st = {**st, "state": "error", "message": "The update didn't finish. Try again, or run update-sprout.bat."}
+        except ValueError:
+            pass
+    return st
+
+
+def version_view(refresh=False):
+    local, remote = local_version(), remote_version(refresh)
+    return {"local": local, "remote": remote, "boot": BOOT_ID, "status": update_status(),
+            "git": (ROOT / ".git").exists(),
+            "available": bool(remote.get("sha")) and (not local or local["sha"] != remote["sha"])}
+
+
+def start_update():
+    if (ROOT / ".git").exists():
+        raise RuntimeError("This copy of Sprout is a git checkout: update it with git pull instead.")
+    if (update_status() or {}).get("state") == "running":
+        raise RuntimeError("An update is already running.")
+    if any(r.get("state") in ("queued", "running") for r in AI_RUNS.values()):
+        raise RuntimeError("The AI is still working on a job. Update when it's done.")
+    try:  # a safety copy of her files first; a failed backup doesn't block the update
+        backup_today(force=True)
+    except OSError as e:
+        print(f"Backup before update failed: {e}")
+    now = datetime.now().isoformat(timespec="seconds")
+    UPDATE_STATUS.write_text(json.dumps({"state": "running", "started": now, "message": "Starting..."}), encoding="utf-8")
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    try:
+        subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "update.ps1"), "-NoOpen"],
+                         cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         creationflags=flags, close_fds=True)
+    except OSError as e:
+        UPDATE_STATUS.write_text(json.dumps({"state": "error", "started": now, "message": f"Couldn't start the update: {e}"}), encoding="utf-8")
+        raise RuntimeError(f"Couldn't start the update: {e}")
+    return {"ok": True, "boot": BOOT_ID}
 
 
 if __name__ == "__main__":
