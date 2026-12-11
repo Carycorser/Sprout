@@ -27,6 +27,7 @@ A technical map of the code, so you don't have to scan it. For the AI's job-tail
  my-data/            collector.py ─► search/jobs.db  claude -p / codex exec   scripts/update.ps1
   inbox.md            │  TheirStack API          (Begin with AI,           (GitHub zip, restart,
   applications.csv    │  Techmap (RapidAPI)       cwd = repo root,          never touches my-data/)
+  │  your Pi (jobhub, via Tailscale Funnel)
   master-resume.md    │  geo.api.gouv.fr          follows AGENTS.md)
   canva-layout.md     ▼
   settings.json     match.py ◄─ skills.json or my-data/search/skills.local.json
@@ -47,7 +48,7 @@ A technical map of the code, so you don't have to scan it. For the AI's job-tail
 | `my-data/settings.json` | user data | `backup_*`, `linkedin_url`, `ai_tool` (`claude`/`codex`), `ai_path`, `ai_canva`. Unknown keys are dropped. |
 | `my-data/linkedin.pdf` | user data | Uploaded through the My CV tab (PUT, max 25 MB, must start with `%PDF`). |
 | `my-data/search/config.json` | user data | Copied from `collector/config.default.json` on the first run. Search criteria, sources, profile (`profile.resume` is ignored: the CV is always `my-data/master-resume.md`). |
-| `my-data/search/secrets.json` | user data | `THEIRSTACK_API_KEY`, `TECHMAP_RAPIDAPI_KEY`. Environment variables override it. |
+| `my-data/search/secrets.json` | user data | `THEIRSTACK_API_KEY`, `TECHMAP_RAPIDAPI_KEY`, `PI_JOBS_URL` (e.g. `https://your-pi.your-tailnet.ts.net:10000`), `PI_JOBS_KEY`. Environment variables override it. |
 | `my-data/search/skills.local.json` | user data | The user's own skill list. It wins over the shared `skills.json`. |
 | `collector/title-suggestions.json` | code | Shared job-title families, offered as one-click suggestions under each title group in Criteria. Never personal: added titles go to `config.json`. |
 | `my-data/search/jobs.db` | user data | SQLite, see below. |
@@ -77,12 +78,13 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | GET | `/api/master` | `{preamble, sections:[{heading, body}]}` |
 | PUT | `/api/master/section` | `{original_heading?, heading, body, delete?}`: 409 if the section was renamed in the meantime. |
 | GET/PUT | `/api/linkedin`, `/api/linkedin/pdf` | The LinkedIn URL (saved in settings.json) / the raw PDF. |
-| GET/PUT | `/api/settings` | Backup, AI and API key settings. The keys are written to `secrets.json` and never returned. |
+| GET/PUT | `/api/settings` | Backup, AI and API key settings. The keys are written to `secrets.json` and never returned. Source switches: `theirstack_enabled`, `techmap_enabled`, `pi_enabled` (write `sources.<name>.enabled` in config.json; the UI saves them as soon as they're flipped). Pi: `pi_url`, `pi_key`, `remove_pi`. GET returns `on` for `theirstack` and `techmap`, and `pi: {url, has_key, on, ready}`. |
+| POST | `/api/pi/test` | Asks the Pi for `/health`: `{ok, message, health}`. |
 | POST | `/api/backup/now`, `/api/backup/open` | Back up now / open the backup folder in Explorer. |
 | GET | `/api/version[?refresh]` | The local commit (`version.json` or `git log`) against the GitHub `main` commit (cached for 1 h). |
 | POST | `/api/update` | Starts `scripts/update.ps1 -NoOpen` as a detached process. Refused in a git checkout or while an AI run is going. |
 | GET | `/api/search/jobs?status=all\|new\|kept\|skipped\|applied` | Jobs with `match`, `site`, `groups`, `tracked`, `applied`, `in_inbox`, `in_tracker`. |
-| GET | `/api/search/meta` | Counts, credits, Techmap quota, last fetch. |
+| GET | `/api/search/meta` | Counts, credits, `theirstack_on`, Techmap quota (with `on`), `pi` (as in settings), last fetch. |
 | GET/PUT | `/api/search/settings` | The parts of config.json the UI can edit, plus `title_suggestions` (GET only, from `collector/title-suggestions.json`). A PUT with an area looks up the towns at geo.api.gouv.fr. |
 | POST | `/api/search/fetch` | `{source?}`: runs the sources. |
 | POST | `/api/search/seen` | `{ids}` or `{all:true}` |
@@ -114,7 +116,23 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 - `load_config()` merges `config.json` + secrets + environment, builds `_matcher` (shared, cached)
   and the keyword groups (`criteria.keyword_groups` → `criteria.keywords`).
 - Sources (`SOURCES`): `theirstack` (paid per job returned; credits left saved in `kv`),
-  `techmap` (RapidAPI, paid per request, capped at `monthly_request_cap` = 90), `sample` (test ads).
+  `techmap` (RapidAPI, paid per request, capped at `monthly_request_cap` = 90), `pi` (free, see below),
+  `sample` (test ads).
+- Each source can be switched off in Settings without removing its key (`sources.<name>.enabled = false`;
+  `fetch()` skips it, its meter is hidden). TheirStack and Techmap are on unless switched off; the Pi is off
+  until switched on. With keys saved but every source off, the Search tab says so.
+- `pi`: the person's Raspberry Pi runs **jobhub** (separate repo/folder `job-scraper/`, FastAPI + SQLite, systemd
+  user units), which scrapes public job sites once a day (France Travail for now: the results HTML + the JSON the
+  ad page itself loads, >= 2 s between requests, stops and pauses on 429/403) for broad searches set in the Pi's
+  `config.toml`, and keeps ads 30 days. `source_pi` calls `GET <PI_JOBS_URL>/jobs?since=<source_since(db, "pi")>`
+  with header `X-API-Key: <PI_JOBS_KEY>` (one key per person; a search on the Pi can be limited to some users).
+  The answer is a list of job dicts in the usual shape; each keeps its site as `source` (e.g. `francetravail`, ids
+  `ft-...`), `remote` is guessed here. Then the normal pipeline (dedupe, filters, score). Missing URL/key, 401,
+  429 (the Pi's wrong-key block / rate limit) or no answer -> `SkipSource`. Off by default: `sources.pi.enabled`
+  is `false` until switched on in Settings. jobhub listens on the Pi's 127.0.0.1 and is published on the internet
+  by Tailscale Funnel (HTTPS, port 10000), so the PCs need nothing installed; the per-user key is the only
+  protection, plus a per-address block after repeated wrong keys and a request rate limit. `/health` reports
+  the last run, ad count and last error per site.
   A source raises `SkipSource` when it can't run (no key, cap reached). One failing source doesn't stop the others.
 - `fetch()` pipeline for each ad: skip if the id is already known → skip if the `dedupe_key`
   (company key + title) is known → read the salary from the text if missing → `passes_filters`

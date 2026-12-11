@@ -636,11 +636,41 @@ def search_meta(cfg):
         "jobs_per_search": cfg["sources"].get("theirstack", {}).get("max_jobs_per_run", 10),
         "last_fetch": last[0] if last else None,
         "has_theirstack_key": bool(cfg["_secrets"].get("THEIRSTACK_API_KEY")),
-        "has_key": bool(cfg["_secrets"].get("THEIRSTACK_API_KEY") or cfg["_secrets"].get("TECHMAP_RAPIDAPI_KEY")),
+        "theirstack_on": source_on(cfg, "theirstack"),
+        "has_key": bool(cfg["_secrets"].get("THEIRSTACK_API_KEY") or cfg["_secrets"].get("TECHMAP_RAPIDAPI_KEY")
+                        or pi_meta(cfg)["ready"]),
         "techmap": techmap_meta(cfg, db),
+        "pi": pi_meta(cfg),
     }
     db.close()
     return meta
+
+
+def source_on(cfg, name):
+    """TheirStack and Techmap are on unless switched off in Settings (sources.<name>.enabled = false)."""
+    return cfg["sources"].get(name, {}).get("enabled", True) is not False
+
+
+def pi_meta(cfg):
+    """The Raspberry Pi source: set up (address + key saved) and switched on?"""
+    url, key = jobsearch.pi_settings(cfg)
+    on = cfg["sources"].get("pi", {}).get("enabled") is True
+    return {"url": url, "has_key": bool(key), "on": on, "ready": bool(on and url and key)}
+
+
+def pi_test():
+    """Ask the Pi for /health, for the Settings card's Test button."""
+    try:
+        h = jobsearch.pi_get(search_cfg(), "/health")
+    except jobsearch.SkipSource as e:
+        return {"ok": False, "message": str(e)}
+    if not isinstance(h, dict):
+        return {"ok": False, "message": "The Pi answered, but not with jobhub's /health. Is that the right address?"}
+    last = (h.get("last_run") or "")[:16].replace("T", " ")
+    msg = f"Connected as {h.get('user')}. {h.get('ads', 0)} ads on the Pi" + (f", last run {last} UTC." if last else ", no run yet.")
+    if h.get("last_error"):
+        msg += f" Last error: {h['last_error']}"
+    return {"ok": not h.get("last_error"), "message": msg, "health": h}
 
 
 def techmap_meta(cfg, db):
@@ -650,7 +680,7 @@ def techmap_meta(cfg, db):
     used, cap = jobsearch.techmap_used(cfg, db)
     q = jobsearch.techmap_quota(db)
     return {"used": used, "cap": cap, "reset_at": (q or {}).get("reset_at"),
-            "on": cfg["sources"].get("techmap", {}).get("enabled", True) is not False}
+            "on": source_on(cfg, "techmap")}
 
 
 def search_jobs(cfg, status):
@@ -839,6 +869,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"path": backup_today(force=True), **settings_view()})
             except OSError as e:
                 return self._json({"error": f"Backup failed: {e.strerror or e}"}, 500)
+        if p == ["api", "pi", "test"] and jobsearch:
+            return self._json(pi_test())
         if p == ["api", "update"]:
             try:
                 return self._json(start_update())
@@ -1151,10 +1183,13 @@ def settings_view():
     base = backup_dir()
     dates = sorted((d.name for d in base.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name)), reverse=True) \
         if base.is_dir() else []
-    credits = techmap = None
+    credits = techmap = pi = None
+    on = {"theirstack": True, "techmap": True}
     if jobsearch:
         try:
             cfg = search_cfg()
+            pi = pi_meta(cfg)
+            on = {n: source_on(cfg, n) for n in on}
             db = jobsearch.connect(cfg)
             credits = jobsearch.kv_get(db, "theirstack_credits_left")
             techmap = techmap_meta(cfg, db)
@@ -1164,8 +1199,10 @@ def settings_view():
     return {
         "backup": {**st, "auto_dir": str(auto_backup_dir()), "dir_in_use": str(base), "dates": dates[:60],
                    "last": dates[0] if dates else None},
-        "theirstack": {"has_key": bool(read_secrets().get("THEIRSTACK_API_KEY")), "credits_left": credits},
-        "techmap": {"has_key": bool(read_secrets().get("TECHMAP_RAPIDAPI_KEY")), **(techmap or {})},
+        "theirstack": {"has_key": bool(read_secrets().get("THEIRSTACK_API_KEY")), "credits_left": credits,
+                       "on": on["theirstack"]},
+        "techmap": {"has_key": bool(read_secrets().get("TECHMAP_RAPIDAPI_KEY")), **(techmap or {}), "on": on["techmap"]},
+        "pi": pi or {"url": "", "has_key": False, "on": False, "ready": False},
         "ai": {"tool": st["ai_tool"], "path": st["ai_path"], "canva": st["ai_canva"],
                "found": {t: find_cli(t, st["ai_path"] if st["ai_tool"] == t else "") for t in AI_TOOLS}},
     }
@@ -1201,6 +1238,24 @@ def save_settings(data):
             else:
                 sec.pop(name, None)
             secrets_path().write_text(json.dumps(sec, indent=2) + "\n", encoding="utf-8")
+    if any(k in data for k in ("pi_url", "pi_key", "remove_pi")):
+        sec = read_secrets()
+        if data.get("remove_pi"):
+            sec.pop("PI_JOBS_URL", None)
+            sec.pop("PI_JOBS_KEY", None)
+        url = str(data.get("pi_url") or "").strip().rstrip("/")
+        if url:
+            if not re.fullmatch(r"(https?://)?[\w.\-\[\]:]+(:\d+)?", url):
+                raise ValueError("Give the Pi's address like https://your-pi.your-tailnet.ts.net:10000")
+            sec["PI_JOBS_URL"] = url if "://" in url else "http://" + url
+        key = str(data.get("pi_key") or "").strip()
+        if key:
+            sec["PI_JOBS_KEY"] = key
+        secrets_path().parent.mkdir(parents=True, exist_ok=True)
+        secrets_path().write_text(json.dumps(sec, indent=2) + "\n", encoding="utf-8")
+    for name in ("theirstack", "techmap", "pi"):
+        if f"{name}_enabled" in data and jobsearch:
+            jobsearch.set_source_enabled(name, bool(data[f"{name}_enabled"]))
     return settings_view()
 
 
