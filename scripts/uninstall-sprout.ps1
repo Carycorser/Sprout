@@ -2,7 +2,7 @@
 param([string]$StartupDir = [Environment]::GetFolderPath('Startup'))
 $lnkPath = Join-Path $StartupDir 'Sprout.lnk'
 if (Test-Path $lnkPath) { Remove-Item $lnkPath -Force }
-$server = Join-Path $PSScriptRoot 'server.py'
+$server = Join-Path (Split-Path -Parent $PSScriptRoot) 'server.py'
 # Only the Sprout running from this folder, whatever the folder is called.
 Get-CimInstance Win32_Process -Filter "Name like 'python%'" |
     Where-Object { $_.CommandLine -and $_.CommandLine -like "*$server*" } |

@@ -5,7 +5,7 @@ param(
     [switch]$NoBrowser
 )
 $ErrorActionPreference = 'Stop'
-$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$here = Split-Path -Parent $PSScriptRoot  # this script is in scripts\, Sprout is one folder up
 $server = Join-Path $here 'server.py'
 $url = 'http://127.0.0.1:8765'
 

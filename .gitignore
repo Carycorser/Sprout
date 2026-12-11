@@ -11,7 +11,7 @@
 !/ui/
 !/collector/
 !/*.bat
-!/*.ps1
+!/scripts/
 
 /collector/*
 !/collector/collector.py

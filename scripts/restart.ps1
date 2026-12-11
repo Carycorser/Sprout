@@ -3,7 +3,7 @@
 # -NoOpen: don't open the browser (used by the Update button, which reloads the page itself).
 param([switch]$NoOpen)
 $ErrorActionPreference = 'Stop'
-$here = $PSScriptRoot
+$here = Split-Path -Parent $PSScriptRoot  # this script is in scripts\, Sprout is one folder up
 $server = Join-Path $here 'server.py'
 $port = if ($env:SPROUT_PORT) { [int]$env:SPROUT_PORT } else { 8765 }  # SPROUT_PORT: only for testing a second copy
 $url = "http://127.0.0.1:$port"

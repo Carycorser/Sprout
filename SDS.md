@@ -22,8 +22,8 @@ A technical map of the code, so you don't have to scan it. For the AI's job-tail
  server.py ──────────────┬─────────────────────────┬─────────────────────────┐
    │ read/write files    │ import collector        │ subprocess              │ subprocess
    ▼                     ▼                         ▼                         ▼
- inbox.md            collector.py ─► jobs.db    claude -p / codex exec    update.ps1 ─► restart.ps1
- applications.csv      │  TheirStack API          (Begin with AI,           (GitHub zip)
+ inbox.md            collector.py ─► jobs.db    claude -p / codex exec    scripts/update.ps1
+ applications.csv      │  TheirStack API          (Begin with AI,           (GitHub zip, restart)
  master-resume.md      │  Techmap (RapidAPI)       cwd = repo root,
  canva-layout.md       │  geo.api.gouv.fr          follows AGENTS.md)
  settings.json         ▼
@@ -72,7 +72,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | GET/PUT | `/api/settings` | Backup, AI and API key settings. The keys are written to `secrets.json` and never returned. |
 | POST | `/api/backup/now`, `/api/backup/open` | Back up now / open the backup folder in Explorer. |
 | GET | `/api/version[?refresh]` | The local commit (`version.json` or `git log`) against the GitHub `main` commit (cached for 1 h). |
-| POST | `/api/update` | Starts `update.ps1 -NoOpen` as a detached process. Refused in a git checkout or while an AI run is going. |
+| POST | `/api/update` | Starts `scripts/update.ps1 -NoOpen` as a detached process. Refused in a git checkout or while an AI run is going. |
 | GET | `/api/search/jobs?status=all\|new\|kept\|skipped\|applied` | Jobs with `match`, `site`, `groups`, `tracked`, `applied`, `in_inbox`, `in_tracker`. |
 | GET | `/api/search/meta` | Counts, credits, Techmap quota, last fetch. |
 | GET/PUT | `/api/search/settings` | The parts of config.json the UI can edit. A PUT with an area looks up the towns at geo.api.gouv.fr. |
@@ -137,13 +137,13 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 ## Lifecycle scripts (Windows)
 | Script | What it does |
 |---|---|
-| `install-sprout.bat/.ps1` | Puts a `Sprout.lnk` in the Startup folder (runs `pythonw server.py`), starts Sprout and opens it in Chrome. |
+| `install-sprout.bat` | Puts a `Sprout.lnk` in the Startup folder (runs `pythonw server.py`), starts Sprout and opens it in Chrome. |
 | `start-sprout.bat` | Starts Sprout hidden by hand and opens it. |
-| `restart-sprout.bat` / `restart.ps1` | Kills the python process whose command line contains this `server.py`, waits for the port to be free, starts it again. |
-| `update-sprout.bat` / `update.ps1` | Downloads the GitHub zip of `Carycorser/Sprout` `main`, copies only the changed code files (the `$personal` list and `jobs\` are never copied), writes `version.json`, restarts. Refuses to run in a git checkout. |
-| `uninstall-sprout.bat/.ps1` | Removes the Startup shortcut and stops the server. |
+| `restart-sprout.bat` | Kills the python process whose command line contains this `server.py`, waits for the port to be free, starts it again. |
+| `update-sprout.bat` | Downloads the GitHub zip of `Carycorser/Sprout` `main`, copies only the changed code files (the `$personal` list and `jobs\` are never copied), writes `version.json`, restarts. Refuses to run in a git checkout. |
+| `uninstall-sprout.bat` | Removes the Startup shortcut and stops the server. |
 
-`.bat` and `.ps1` files must stay CRLF (`.gitattributes`).
+Each `.bat` at the root runs the `.ps1` of the same job in `scripts/` (`restart.ps1`, `update.ps1`, `install-sprout.ps1`, `uninstall-sprout.ps1`); the scripts work on their parent folder. `server.py` deletes any old copies left next to it from before the move (`remove_old_scripts`). `.bat` and `.ps1` files must stay CRLF (`.gitattributes`).
 
 ## Backups
 `backup_today()`: once a day on the first GET (and before an update), copies the user files in
@@ -156,5 +156,5 @@ It keeps the newest `backup_keep` days.
 - Text is UTF-8 with LF line endings; the CSV is read with `utf-8-sig`.
 - Matching folds text with `fold()`: lowercase and no accents.
 - Text the user sees, in comments and messages, is plain, friendly English.
-- The user's data never goes in the repo; new user files go in `BACKUP_FILES` and in `$personal` in `update.ps1`.
+- The user's data never goes in the repo; new user files go in `BACKUP_FILES` and in `$personal` in `scripts/update.ps1`.
 - No tests. Check a change by running the server (`python server.py`, or `SPROUT_PORT=8766` for a second copy) and using the UI.

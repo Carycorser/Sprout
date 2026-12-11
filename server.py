@@ -1187,13 +1187,29 @@ def start_update():
     UPDATE_STATUS.write_text(json.dumps({"state": "running", "started": now, "message": "Starting..."}), encoding="utf-8")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     try:
-        subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "update.ps1"), "-NoOpen"],
+        subprocess.Popen(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "scripts" / "update.ps1"), "-NoOpen"],
                          cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          creationflags=flags, close_fds=True)
     except OSError as e:
         UPDATE_STATUS.write_text(json.dumps({"state": "error", "started": now, "message": f"Couldn't start the update: {e}"}), encoding="utf-8")
         raise RuntimeError(f"Couldn't start the update: {e}")
     return {"ok": True, "boot": BOOT_ID}
+
+
+OLD_SCRIPTS = ["install-sprout.ps1", "restart.ps1", "uninstall-sprout.ps1", "update.ps1"]
+
+
+def remove_old_scripts():
+    """The .ps1 scripts moved into scripts/. update.ps1 never deletes files, so installs updated from
+    before the move still have the old copies next to server.py: remove them once the new ones are there.
+    Runs a little after start, as the old update.ps1 may still be finishing."""
+    for name in OLD_SCRIPTS:
+        old, new = ROOT / name, ROOT / "scripts" / name
+        if old.is_file() and new.is_file():
+            try:
+                old.unlink()
+            except OSError:
+                pass  # tried again at the next start
 
 
 if __name__ == "__main__":
@@ -1204,5 +1220,6 @@ if __name__ == "__main__":
         raise SystemExit(0)
     write_apps(read_apps())  # migrate the CSV to the current column set
     backup_today()
+    threading.Timer(30, remove_old_scripts).start()  # non-daemon is fine: it ends within 30 s
     print(f"Sprout running at http://127.0.0.1:{PORT}  (Ctrl+C to stop)")
     server.serve_forever()

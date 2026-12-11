@@ -6,7 +6,7 @@
 # Progress goes to .update-status.json (read by the Settings page); the installed version to version.json.
 param([switch]$NoOpen)
 $ErrorActionPreference = 'Stop'
-$here = $PSScriptRoot
+$here = Split-Path -Parent $PSScriptRoot  # this script is in scripts\, Sprout is one folder up
 $repo = 'Carycorser/Sprout'
 $statusFile = Join-Path $here '.update-status.json'
 $started = (Get-Date).ToString('s')
@@ -91,4 +91,4 @@ try {
 }
 
 # Restart so the new version is used.
-& (Join-Path $here 'restart.ps1') -NoOpen:$NoOpen
+& (Join-Path $PSScriptRoot 'restart.ps1') -NoOpen:$NoOpen
