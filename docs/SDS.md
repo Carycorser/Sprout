@@ -122,12 +122,12 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   `fetch()` skips it, its meter is hidden). TheirStack and Techmap are on unless switched off; the Pi is off
   until switched on. With keys saved but every source off, the Search tab says so.
 - `pi`: the person's Raspberry Pi runs **jobhub** (separate repo/folder `job-scraper/`, FastAPI + SQLite, systemd
-  user units), which scrapes public job sites once a day (France Travail for now: the results HTML + the JSON the
-  ad page itself loads, >= 2 s between requests, stops and pauses on 429/403) for broad searches set in the Pi's
+  user units), which scrapes public job sites once a day (France Travail: the results HTML + the JSON the ad page itself loads; Meteojob:
+  the JSON state in its results page; >= 2 s between requests, stops and pauses on 429/403) for broad searches set in the Pi's
   `config.toml`, and keeps ads 30 days. `source_pi` calls `GET <PI_JOBS_URL>/jobs?since=<source_since(db, "pi")>`
   with header `X-API-Key: <PI_JOBS_KEY>` (one key per person; a search on the Pi can be limited to some users).
-  The answer is a list of job dicts in the usual shape; each keeps its site as `source` (e.g. `francetravail`, ids
-  `ft-...`), `remote` is guessed here. Then the normal pipeline (dedupe, filters, score). Missing URL/key, 401,
+  The answer is a list of job dicts in the usual shape; each keeps its site as `source` (`francetravail` with ids `ft-...`,
+  `meteojob` with `mj-...`), `remote` is guessed here. Then the normal pipeline (dedupe, filters, score). Missing URL/key, 401,
   429 (the Pi's wrong-key block / rate limit) or no answer -> `SkipSource`. Off by default: `sources.pi.enabled`
   is `false` until switched on in Settings. jobhub listens on the Pi's 127.0.0.1 and is published on the internet
   by Tailscale Funnel (HTTPS, port 10000), so the PCs need nothing installed; the per-user key is the only
