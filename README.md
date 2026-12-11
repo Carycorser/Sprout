@@ -10,8 +10,8 @@ It has three parts:
    letter for each one, tells you how good a match you are, and tracks everything.
 3. **Sprout**, a little app on your computer. You save job postings there, see what's coming
    up next, click buttons when you apply, hear back or get an interview, and read or edit your
-   master resume. Every application you send helps a little tree grow. When it's fully grown,
-   a new seed is planted next to it, until you have a whole forest.
+   master resume. Every application you send helps a little flower grow. When it's in full bloom,
+   a new seed is planted next to it, until you have a whole garden.
 
 ---
 
@@ -170,9 +170,9 @@ reminds you to follow up in a week. A flower grows in this week's garden.
 | ✏️ pencil | Anything else | Edit every detail (contact person, salary, notes...) |
 
 The **Home** tab shows:
-- **Your forest**: every application you send (anything with an "applied" date) helps your
-  tree grow: seed, sprout, sapling, young tree, big tree. After 10 applications it's fully
-  grown, and a new seed is planted right next to it. Keep going and you'll grow a forest.
+- **Your garden**: every application you send (anything with an "applied" date) helps your
+  flower grow: seed, sprout, bud, bloom. After 10 applications it's in full bloom (with a
+  little face), and a new seed is planted nearby. Seven kinds take turns, 80 flowers in all.
 - what needs doing today (follow-ups, thank-you notes, interviews)
 - your weekly goal (change it with the − and + buttons), this week's flower garden, and a tip
   of the day.

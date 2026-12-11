@@ -34,7 +34,7 @@ For how the app itself works (API, data formats, scripts), read `docs/SDS.md` in
   changing them. Its My CV tab splits `my-data/master-resume.md` on `## ` headings, so keep every top-level
   section as a `## ` heading (use `### ` and deeper inside sections). Its Search tab reads the user's
   languages from the `## Languages` section, one per line as `- <Language>: <level>` (e.g.
-  `- English: fluent (C1)`), so keep that section and that shape. Its forest counts every
+  `- English: fluent (C1)`), so keep that section and that shape. Its garden counts every
   tracker row with a Date Applied, so always fill Date Applied when a job is marked Applied.
   Its job popup (opened from Begin in the Inbox or from any Tracker row) shows `resume.md` and
   `cover-letter.md` as one editable card per `## ` heading, with a Copy button and the limit from

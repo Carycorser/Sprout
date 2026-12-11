@@ -16,6 +16,7 @@ import os
 import re
 import sqlite3
 import sys
+import time
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -418,6 +419,8 @@ def source_theirstack(cfg):
 
 TECHMAP_HOST = "daily-international-job-postings.p.rapidapi.com"
 TECHMAP_CAP = 90  # requests a month: stays under the free plan's 100, because Techmap bills extra ones rather than refusing them
+TECHMAP_GAP = 1.1  # seconds between requests: the free plan allows about one a second and answers faster ones with 429
+TECHMAP_RETRIES = 2  # extra tries for a page refused with 429 (per-second limit), each after another TECHMAP_GAP
 
 
 def techmap_quota(db):
@@ -536,7 +539,9 @@ def source_techmap(cfg):
             prog = {"since": source_since(db, "techmap", window), "page": 1}
         params.update(dateCreatedMin=prog["since"], dateCreatedMax=date.today().isoformat())
         jobs, done = {}, False
-        for _ in range(per_run):
+        for n in range(per_run):
+            if n:
+                time.sleep(TECHMAP_GAP)
             used, cap = techmap_used(cfg, db)
             if used >= cap:
                 q = techmap_quota(db)
@@ -548,16 +553,31 @@ def source_techmap(cfg):
             url = f"https://{TECHMAP_HOST}/api/v2/jobs/search?" + urllib.parse.urlencode({**params, "page": prog["page"]})
             req = urllib.request.Request(url, headers={"X-RapidAPI-Key": key, "X-RapidAPI-Host": TECHMAP_HOST,
                                                        "Accept": "application/json"})
-            try:
-                with urllib.request.urlopen(req, timeout=60) as resp:
-                    data = json.loads(resp.read() or b"{}")
-                    h = resp.headers
-            except urllib.error.HTTPError as e:
-                detail = e.read()[:300].decode(errors="replace")
-                if e.code in (401, 403):
-                    raise RuntimeError("Techmap refused the key. Check TECHMAP_RAPIDAPI_KEY, and that you're "
-                                       "subscribed to the free Basic plan on RapidAPI.") from None
-                raise RuntimeError(f"Techmap HTTP {e.code}: {detail}") from None
+            data = None
+            for attempt in range(TECHMAP_RETRIES + 1):
+                try:
+                    with urllib.request.urlopen(req, timeout=60) as resp:
+                        data = json.loads(resp.read() or b"{}")
+                        h = resp.headers
+                    break
+                except urllib.error.HTTPError as e:
+                    detail = e.read()[:300].decode(errors="replace")
+                    if e.code == 429 and attempt < TECHMAP_RETRIES:  # too fast for the plan: wait and ask again
+                        print(f"[techmap] page {prog['page']} refused as too fast; retrying")
+                        time.sleep(TECHMAP_GAP)
+                        continue
+                    if e.code in (401, 403):
+                        raise RuntimeError("Techmap refused the key. Check TECHMAP_RAPIDAPI_KEY, and that you're "
+                                           "subscribed to the free Basic plan on RapidAPI.") from None
+                    if e.code == 429 and jobs:  # keep what we have; the next search carries on from this page
+                        print(f"[techmap] still refused as too fast; stopping at page {prog['page']}")
+                        break
+                    if e.code == 429:
+                        raise RuntimeError("Techmap says the requests came too fast (HTTP 429). "
+                                           "Wait a minute and search again.") from None
+                    raise RuntimeError(f"Techmap HTTP {e.code}: {detail}") from None
+            if data is None:  # gave up on this page after 429s
+                break
             if h.get("X-RateLimit-Requests-Remaining") is not None:
                 reset = int(h.get("X-RateLimit-Requests-Reset") or 0)
                 kv_set(db, "techmap_quota", json.dumps({
