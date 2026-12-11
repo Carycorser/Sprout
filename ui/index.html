@@ -775,6 +775,18 @@ dialog.desc-dlg[open] { display: flex; flex-direction: column; }
 .group-list { display: grid; gap: 10px; }
 .grp-card { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: grid; gap: 8px; background: var(--surface); }
 .grp-card.off { opacity: .6; }
+.grp-card { position: relative; }
+.grp-sugg { display: none; position: absolute; z-index: 30; left: 12px; top: calc(100% - 6px); width: min(360px, calc(100% - 24px));
+            max-height: 230px; overflow-y: auto; padding: 6px; border-radius: 12px; background: var(--surface);
+            border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 13px; }
+.grp-card:focus-within:not(.sugg-off) .grp-sugg:not(:empty) { display: grid; gap: 1px; }
+.grp-sugg .sugg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 6px; }
+.grp-sugg .sugg-lbl { color: var(--muted); font-weight: 700; }
+.grp-sugg .sugg { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: transparent;
+                  color: var(--text); border-radius: 8px; padding: 6px 8px; font: inherit; font-weight: 600; cursor: pointer; }
+.grp-sugg .sugg i { color: var(--accent); }
+.grp-sugg .sugg:hover, .grp-sugg .sugg:focus-visible { background: var(--accent-soft); outline: none; }
+.grp-sugg .sugg-other { border: 0; background: transparent; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
 .grp-head { display: flex; align-items: center; gap: 8px; }
 .grp-head input.grp-name { flex: 1; font-weight: 800; padding: 6px 10px; border-color: transparent; background: transparent; }
 .grp-head input.grp-name:hover, .grp-head input.grp-name:focus { border-color: var(--line); background: var(--bg); }
@@ -3211,13 +3223,14 @@ $("#runSearch").onclick = async () => {
 };
 
 /* bubble ("tag") inputs: type + Enter or comma to add, × to remove, Backspace on empty removes the last */
-function tagInput(el, placeholder) {
+function tagInput(el, placeholder, onChange) {
   let items = [], drawing = false;
   const draw = () => {
     drawing = true;
     el.innerHTML = items.map((t, i) => `<span class="tag">${esc(t)}<button type="button" data-rm="${i}" aria-label="Remove ${esc(t)}">×</button></span>`).join("")
       + `<input placeholder="${items.length ? "" : esc(placeholder)}" aria-label="${esc(placeholder)}">`;
     drawing = false;
+    if (onChange) onChange();
   };
   const add = v => { v.split(",").map(x => x.trim()).filter(Boolean).forEach(x => { if (!items.some(i => i.toLowerCase() === x.toLowerCase())) items.push(x); }); };
   el.addEventListener("click", e => {
@@ -3238,13 +3251,24 @@ function tagInput(el, placeholder) {
   el.addEventListener("focusout", e => {  // keep what was typed but not yet entered
     if (!drawing && e.target.tagName === "INPUT" && e.target.value.trim()) { add(e.target.value); draw(); }
   });
-  return { set(v) { items = [...(v || [])]; draw(); }, get() { const i = el.querySelector("input"); if (i && i.value.trim()) add(i.value); return [...items]; } };
+  return { set(v) { items = [...(v || [])]; draw(); }, add(v) { add(v); draw(); el.querySelector("input").focus(); },
+    items: () => [...items], get() { const i = el.querySelector("input"); if (i && i.value.trim()) add(i.value); return [...items]; } };
 }
 $("#critForm").addEventListener("keydown", e => {  // Enter in a box shouldn't close the panel unsaved
   if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault();
 });
 // Title groups: each is a card with a name, an on/off switch and its own tag input.
-let critGroups = [], critGroupNames = [];
+// Under the input, while the card has focus: title suggestions from collector/title-suggestions.json.
+let critGroups = [], critGroupNames = [], titleFamilies = [];
+function bestFamily(name, titles) {  // the family whose name or titles overlap most with the group's
+  const own = new Set(titles.map(foldText));
+  let best = null, top = 0;
+  for (const f of titleFamilies) {
+    const score = f.titles.filter(t => own.has(foldText(t))).length + (foldText(name).trim() === foldText(f.name) ? 5 : 0);
+    if (score > top) { top = score; best = f; }
+  }
+  return best;
+}
 function groupCard(g) {
   const card = document.createElement("div");
   card.className = "grp-card" + (g.on ? "" : " off");
@@ -3252,8 +3276,51 @@ function groupCard(g) {
       <input class="grp-name" value="${esc(g.name)}" aria-label="Group name" placeholder="Group name">
       <label class="mini-toggle" title="Search this group"><input type="checkbox" ${g.on ? "checked" : ""}><span class="track"><span class="knob"></span></span><span class="lbl">${g.on ? "On" : "Off"}</span></label>
       <button class="btn tiny icon ghost" type="button" data-delgroup aria-label="Delete group"><i class="ph ph-trash"></i></button></div>
-    <div class="tags"></div>`;
-  const tags = tagInput(card.querySelector(".tags"), "e.g. customer success");
+    <div class="tags"></div><div class="grp-sugg"></div>`;
+  const sugg = card.querySelector(".grp-sugg");
+  let family = "", choosing = false;  // family: picked by hand; choosing: showing the list of families
+  const drawSugg = () => {
+    if (!titleFamilies.length) return;
+    const typed = foldText((card.querySelector(".tags input") || {}).value || "").trim();
+    const f = !choosing && (titleFamilies.find(x => x.name === family) || bestFamily(card.querySelector(".grp-name").value, tags.items()));
+    if (!f) {
+      sugg.innerHTML = `<div class="sugg-head"><span class="sugg-lbl">Suggestions from</span></div>`
+        + titleFamilies.map(x => `<button type="button" class="sugg" data-fam="${esc(x.name)}"><i class="ph ph-list" aria-hidden="true"></i>${esc(x.name)}</button>`).join("");
+      return;
+    }
+    const used = new Set(critGroups.flatMap(x => x.titles()).map(foldText));
+    const left = f.titles.filter(t => !used.has(foldText(t)) && (!typed || foldText(t).includes(typed)));
+    sugg.innerHTML = typed && !left.length ? "" :  // nothing fits what's typed: no popup
+      `<div class="sugg-head"><span class="sugg-lbl">${esc(f.name)}</span><button type="button" class="sugg-other" data-other>other lists</button></div>`
+      + (left.length ? left.map(t => `<button type="button" class="sugg" data-add="${esc(t)}" aria-label="Add ${esc(t)}"><i class="ph ph-plus" aria-hidden="true"></i>${esc(t)}</button>`).join("")
+        : `<div class="sugg-head"><span class="sugg-lbl">All of these are added.</span></div>`);
+  };
+  const tags = tagInput(card.querySelector(".tags"), "e.g. customer success", () => drawSugg());
+  const open = () => { card.classList.remove("sugg-off"); drawSugg(); };
+  sugg.addEventListener("mousedown", e => e.preventDefault());  // keep the focus (and the popup) in the card
+  sugg.addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.add) return tags.add(b.dataset.add);
+    if (b.dataset.fam) {
+      family = b.dataset.fam; choosing = false;
+      const nm = card.querySelector(".grp-name");
+      if (!nm.value.trim()) nm.value = family;
+    } else if ("other" in b.dataset) choosing = true;
+    drawSugg();
+    card.querySelector(".tags input").focus();
+  });
+  card.querySelector(".tags").addEventListener("input", open);  // filter as she types
+  card.querySelector(".tags").addEventListener("mousedown", open);
+  card.addEventListener("keydown", e => {
+    const items = [...sugg.querySelectorAll(".sugg")], i = items.indexOf(document.activeElement);
+    const shown = sugg.offsetParent !== null && items.length;
+    if (e.key === "Escape" && shown) { e.preventDefault(); e.stopPropagation(); card.classList.add("sugg-off"); card.querySelector(".tags input").focus(); }
+    else if (e.key === "ArrowDown" && shown && (i >= 0 || e.target.closest(".tags"))) { e.preventDefault(); items[Math.min(i + 1, items.length - 1)].focus(); }
+    else if (e.key === "ArrowUp" && i >= 0) { e.preventDefault(); (i ? items[i - 1] : card.querySelector(".tags input")).focus(); }
+  });
+  card.addEventListener("focusin", e => { if (!card.contains(e.relatedTarget)) open(); });  // fresh when you come in
+  card.querySelector(".grp-name").addEventListener("change", drawSugg);
   tags.set(g.keywords);
   const sw = card.querySelector(".mini-toggle input");
   sw.onchange = () => { card.classList.toggle("off", !sw.checked); card.querySelector(".mini-toggle .lbl").textContent = sw.checked ? "On" : "Off"; };
@@ -3261,7 +3328,7 @@ function groupCard(g) {
     if (tags.get().length && !confirm(`Delete the group "${card.querySelector(".grp-name").value}" and its titles?`)) return;
     critGroups = critGroups.filter(x => x.card !== card); card.remove();
   };
-  const entry = { card, get: () => ({ name: card.querySelector(".grp-name").value.trim() || "Untitled", on: sw.checked, keywords: tags.get() }) };
+  const entry = { card, titles: () => tags.items(), get: () => ({ name: card.querySelector(".grp-name").value.trim() || "Untitled", on: sw.checked, keywords: tags.get() }) };
   critGroups.push(entry);
   $("#groupList").appendChild(card);
   return card;
@@ -3321,6 +3388,7 @@ function showAreaTowns(s) {
 $("#openCriteria").onclick = async () => {
   const s = await api("/api/search/settings");
   const f = $("#critForm");
+  titleFamilies = s.title_suggestions || [];
   setGroups(s.keyword_groups && s.keyword_groups.length ? s.keyword_groups : [{ name: "My titles", on: true, keywords: s.keywords || [] }]);
   tagExclude.set(s.exclude_title);
   tagExtra.set(s.extra_towns);

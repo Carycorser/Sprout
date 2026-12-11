@@ -49,6 +49,7 @@ A technical map of the code, so you don't have to scan it. For the AI's job-tail
 | `my-data/search/config.json` | user data | Copied from `collector/config.default.json` on the first run. Search criteria, sources, profile (`profile.resume` is ignored: the CV is always `my-data/master-resume.md`). |
 | `my-data/search/secrets.json` | user data | `THEIRSTACK_API_KEY`, `TECHMAP_RAPIDAPI_KEY`. Environment variables override it. |
 | `my-data/search/skills.local.json` | user data | The user's own skill list. It wins over the shared `skills.json`. |
+| `collector/title-suggestions.json` | code | Shared job-title families, offered as one-click suggestions under each title group in Criteria. Never personal: added titles go to `config.json`. |
 | `my-data/search/jobs.db` | user data | SQLite, see below. |
 | `version.json`, `.update-status.json` | runtime | At the root, written by `scripts/update.ps1`. |
 | `backups/` | runtime | Fallback backup folder at the root (only when OneDrive isn't available). Not inside `my-data/`, or each backup would copy the previous ones. |
@@ -82,7 +83,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | POST | `/api/update` | Starts `scripts/update.ps1 -NoOpen` as a detached process. Refused in a git checkout or while an AI run is going. |
 | GET | `/api/search/jobs?status=all\|new\|kept\|skipped\|applied` | Jobs with `match`, `site`, `groups`, `tracked`, `applied`, `in_inbox`, `in_tracker`. |
 | GET | `/api/search/meta` | Counts, credits, Techmap quota, last fetch. |
-| GET/PUT | `/api/search/settings` | The parts of config.json the UI can edit. A PUT with an area looks up the towns at geo.api.gouv.fr. |
+| GET/PUT | `/api/search/settings` | The parts of config.json the UI can edit, plus `title_suggestions` (GET only, from `collector/title-suggestions.json`). A PUT with an area looks up the towns at geo.api.gouv.fr. |
 | POST | `/api/search/fetch` | `{source?}`: runs the sources. |
 | POST | `/api/search/seen` | `{ids}` or `{all:true}` |
 | POST | `/api/search/jobs/<id>/status` | `{status}`: `kept` adds an inbox entry (with a "Found with Sprout Search" header); leaving `kept` removes it again. |

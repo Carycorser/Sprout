@@ -17,6 +17,7 @@
 !/collector/collector.py
 !/collector/match.py
 !/collector/skills.json
+!/collector/title-suggestions.json
 !/collector/config.default.json
 !/collector/secrets.example.json
 !/collector/sample_jobs.json
