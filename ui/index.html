@@ -67,6 +67,18 @@ a { color: var(--accent); text-underline-offset: 3px; }
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
   height: 72px;
 }
+/* shrinky sticky header: once scrolled it slims down; the height it gives up becomes margin, so the page never jumps */
+.top { position: sticky; top: 0; z-index: 30; background: var(--bg); margin: 0 -24px; padding-inline: 24px; }
+.top.scrolled { height: 52px; margin-bottom: calc(var(--head-full, 72px) - var(--head, 52px)); box-shadow: 0 1px 0 var(--line), 0 6px 18px rgb(120 60 90 / .06); }
+.top.scrolled .brand { font-size: 17px; }
+.top.scrolled .brand i { font-size: 22px; }
+.top.scrolled .tabs { padding: 3px; }
+.top.scrolled .tab { padding: 5px 15px; font-size: 14px; }
+.top.scrolled .tab-ind { top: 3px; bottom: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .top { transition: height .3s var(--ease-out), padding .3s var(--ease-out), box-shadow .3s; }
+  .top .brand, .top .brand i, .top .tabs, .top .tab { transition: font-size .3s var(--ease-out), padding .3s var(--ease-out), color .25s, background .2s; }
+}
 .top .brand { justify-self: start; }
 .top .tabs { justify-self: center; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; }
@@ -125,11 +137,89 @@ textarea { resize: vertical; min-height: 140px; }
 
 .view { display: none; }
 .view.on { display: block; }
+/* ---------- motion: one spring + one ease-out, everything off under reduced motion ---------- */
+:root { --spring: cubic-bezier(.34, 1.56, .64, 1); --ease-out: cubic-bezier(.16, 1, .3, 1); }
+.tabs { position: relative; }
+.tab { position: relative; z-index: 1; }
+.tab-ind { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); opacity: 0; pointer-events: none; }
+.tabs.has-ind .tab-ind { opacity: 1; }
+.tabs.has-ind .tab[aria-selected="true"] { background: transparent; box-shadow: none; }
+.fx-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 100; }
+.fx { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 101; color: var(--accent); line-height: 1; will-change: transform, opacity; }
+.fx-heart { font-size: 26px; filter: drop-shadow(0 4px 8px rgb(214 83 122 / .35)); }
+.fx-mini { font-size: 15px; }
+.fx-ring { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--accent); }
+.fx-chip { display: flex; align-items: center; gap: 6px; max-width: 260px; padding: 8px 14px; border-radius: 999px; background: var(--accent); color: var(--accent-ink);
+  font-weight: 800; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: var(--shadow); }
 @media (prefers-reduced-motion: no-preference) {
-  .view.on { animation: rise .35s cubic-bezier(.16, 1, .3, 1); }
-  .btn, .tab { transition: background .2s, border-color .2s, transform .1s; }
+  .view.on { animation: rise .35s var(--ease-out); }
+  .tab-ind { transition: transform .5s var(--spring), width .5s var(--spring), opacity .2s; }
+  .tab { transition: color .25s, background .2s; }
+  .btn { transition: background .2s, border-color .2s, color .2s, box-shadow .2s, filter .2s, transform .4s var(--spring); }
+  .btn:active { transform: scale(.94); transition-duration: .08s; }
+  .reveal { opacity: 0; }
+  .reveal.in { animation: card-in .6s var(--ease-out) both; animation-delay: var(--d, 0ms); }
+  .stagger > * { animation: rise .5s var(--ease-out) both; animation-delay: min(calc(var(--i, 0) * 45ms), 400ms); }
+  .bump { animation: bump .55s var(--spring); }
+  .big-toggle .knob, .mini-toggle .knob { transition: transform .4s var(--spring); }
+  #rows tr { transition: background .2s; }
+  @media (hover: hover) {
+    .job.jc { transition: transform .35s var(--ease-out), box-shadow .35s var(--ease-out), border-color .2s; }
+    .job.jc:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgb(120 60 90 / .06), 0 14px 34px rgb(120 60 90 / .12); }
+  }
+  /* dialogs: scale + fade in and out, backdrop blurs in */
+  dialog { opacity: 0; transform: translateY(14px) scale(.97);
+    transition: opacity .22s ease-out, transform .38s var(--ease-out), overlay .38s allow-discrete, display .38s allow-discrete; }
+  dialog[open] { opacity: 1; transform: none; }
+  @starting-style { dialog[open] { opacity: 0; transform: translateY(14px) scale(.97); } }
+  dialog::backdrop { background: rgb(30 15 25 / 0); backdrop-filter: blur(0);
+    transition: background .3s, backdrop-filter .3s, overlay .38s allow-discrete, display .38s allow-discrete; }
+  dialog[open]::backdrop { background: rgb(30 15 25 / .35); backdrop-filter: blur(3px); }
+  /* popups that morph out of what you clicked (View Transitions) skip the plain pop */
+  dialog.vt, dialog.vt[open] { opacity: 1; transform: none; transition: none; }
+  /* job popup unrolls down from its title line, and rolls back up into it */
+  .job-dlg.unfold { animation: unfold .55s cubic-bezier(.2, .8, .25, 1) both; }
+  .job-dlg.unfold .jd-bar, .job-dlg.unfold .jd-body { animation: settle .6s cubic-bezier(.2, .8, .25, 1) .08s both; }
+  .job-dlg.fold { animation: unfold .24s cubic-bezier(.5, 0, .75, 0) reverse both; }
+  .pill.stamp { animation: stamp .55s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .job-dlg.shake { animation: shake .4s ease-out; }
+  @starting-style { dialog[open]::backdrop { background: rgb(30 15 25 / 0); backdrop-filter: blur(0); } }
 }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+i.bump { display: inline-block; }
+@keyframes unfold { from { clip-path: inset(0 0 calc(100% - var(--fold, 110px)) 0 round 20px); } to { clip-path: inset(0 0 0 0 round 20px); } }
+@keyframes settle { from { opacity: 0; transform: translateY(-18px); } }
+@keyframes stamp { 0% { transform: scale(2.6) rotate(-14deg); opacity: 0; } 55% { transform: scale(.9) rotate(-2deg); opacity: 1; } 100% { transform: none; } }
+@keyframes shake { 20% { translate: -4px 2px; } 40% { translate: 4px -2px; } 60% { translate: -2px 1px; } 80% { translate: 2px 0; } }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; }
+::view-transition-group(*) { animation-duration: .48s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
+::view-transition-image-pair(dd-box) { overflow: hidden; border-radius: 20px; box-shadow: 0 20px 60px rgb(60 20 40 / .25); }
+::view-transition-old(dd-box), ::view-transition-new(dd-box) {
+  width: 100%; height: 100%; object-fit: none; object-position: top left; }
+::view-transition-old(dd-box) { animation-duration: .18s; }
+/* morphing text keeps its own shape (a full-width box would stretch the snapshot) */
+#jdName, #jdSub, #rows .role { width: fit-content; }
+::view-transition-old(jd-name), ::view-transition-new(jd-name), ::view-transition-old(jd-sub), ::view-transition-new(jd-sub) { height: 100%; object-fit: contain; object-position: left center; }
+.fx-plane { font-size: 30px; }
+.fx-flower { font-size: 22px; }
+/* Search now: progress pill while it runs, then the result */
+#runSearch { position: relative; overflow: hidden; width: 264px; justify-content: center; }  /* one size for every state */
+#runSearch.busy, #runSearch.none { background: var(--surface); color: var(--text); border-color: var(--accent-soft-2); }
+#runSearch.busy[disabled], #runSearch.done[disabled] { opacity: 1; cursor: progress; }
+#runSearch.none { color: var(--muted); border-color: var(--line); }
+#runSearch.none i { color: var(--good); }
+#runSearch .lbl { display: inline-block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#runSearch .spin { animation-duration: .9s; }
+#runSearch.busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 40%; border-radius: 3px; background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  #runSearch.busy::after { animation: sweep 1.3s ease-in-out infinite; }
+  #runSearch .lbl { animation: rise .35s var(--ease-out); }
+  #runSearch.none i { animation: leftoff-sway 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+}
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.fx-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-soft-2); }
+@keyframes card-in { from { opacity: 0; transform: translateY(26px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.4); } 100% { transform: scale(1); } }
 
 /* ---------- home ---------- */
 .home { display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; }
@@ -219,7 +309,7 @@ textarea { resize: vertical; min-height: 140px; }
 
 /* ---------- my cv ---------- */
 .cv { display: grid; grid-template-columns: 230px 1fr; gap: 18px; align-items: start; }
-.cv-nav { position: sticky; top: 16px; display: grid; gap: 2px; padding: 12px; }
+.cv-nav { position: sticky; top: calc(var(--head, 72px) + 16px); display: grid; gap: 2px; padding: 12px; }
 .cv-nav button { text-align: left; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 700; padding: 7px 12px; border-radius: 999px; cursor: pointer; }
 .cv-nav button:hover { background: var(--accent-soft); color: var(--text); }
 .cv-intro { margin-bottom: 14px; }
@@ -266,7 +356,8 @@ textarea { resize: vertical; min-height: 140px; }
 .inbox-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .inbox-bar h2 { font-size: 20px; font-weight: 800; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 10px; margin: 0; padding: 0; }
-.add-form { display: grid; gap: 14px; position: sticky; top: 16px; }
+.add-form { display: grid; gap: 14px; position: sticky; top: calc(var(--head, 72px) + 16px); }
+.cv-sec { scroll-margin-top: calc(var(--head, 72px) + 16px); }
 .post { display: grid; gap: 8px; margin-bottom: 12px; }
 .post-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .post-head h3 { font-size: 16px; font-weight: 800; }
@@ -292,14 +383,27 @@ td:first-child { white-space: normal; min-width: 180px; }
 tbody tr:hover td { background: var(--surface-2); }
 td .co { font-weight: 800; }
 td .role { color: var(--muted); font-size: 13px; }
-.actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.act-more i { font-size: 18px; }
+.act-menu { position: fixed; inset: auto; margin: 0; min-width: 180px; padding: 6px; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow), 0 12px 32px rgb(60 20 40 / .14); }
+.act-menu:popover-open { display: grid; gap: 2px; }
+.act-item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; font-size: 14px;
+  padding: 9px 12px; border-radius: 10px; cursor: pointer; text-align: left; }
+.act-item:hover, .act-item:focus-visible { background: var(--accent-soft); color: var(--accent); }
+.act-item i { font-size: 16px; }
+@media (prefers-reduced-motion: no-preference) {
+  .act-menu { transition: opacity .16s, transform .22s var(--ease-out), overlay .22s allow-discrete, display .22s allow-discrete; opacity: 0; transform: translateY(-6px) scale(.97); transform-origin: top right; }
+  .act-menu:popover-open { opacity: 1; transform: none; }
+  @starting-style { .act-menu:popover-open { opacity: 0; transform: translateY(-6px) scale(.97); } }
+}
 .empty { text-align: center; padding: 48px 20px; color: var(--muted); }
 .empty i { font-size: 44px; color: var(--accent); display: block; margin-bottom: 10px; }
 .empty b { color: var(--text); display: block; font-size: 17px; margin-bottom: 4px; }
 
 /* ---------- dialog & toast ---------- */
 dialog { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); color: var(--text); padding: 0; width: min(640px, 94vw); box-shadow: var(--shadow); }
-dialog::backdrop { background: rgb(30 15 25 / .35); }
+dialog[open]::backdrop { background: rgb(30 15 25 / .35); }
 dialog form { padding: 24px; display: grid; gap: 14px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .dlg-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; }
@@ -472,8 +576,18 @@ dialog.desc-dlg[open] { display: flex; flex-direction: column; }
 .lb-tabs { display: flex; align-items: flex-end; gap: 8px 18px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 /* Search: the tab row sticks while the job list scrolls (list-bar unwrapped so its parent is the whole page) */
 .search-page .list-bar { display: contents; }
-.search-page .lb-tabs { position: sticky; top: 0; z-index: 10; background: var(--bg); margin-bottom: 12px; }
+.search-page .lb-tabs { position: sticky; top: var(--head, 72px); z-index: 10; background: var(--bg); margin-bottom: 12px; }
 .search-page .find-combo { margin-bottom: 14px; }
+/* shrinky too: once stuck under the header it slims down; the 10px it gives up is added to its margin, so the list doesn't move */
+.search-page .lb-tabs.stuck { margin-bottom: 22px; box-shadow: 0 1px 0 var(--line), 0 8px 16px -8px rgb(120 60 90 / .12); }
+.lb-tabs.stuck .utab { height: 34px; font-size: 14px; }
+.lb-tabs.stuck .utab span { font-size: 13px; }
+.lb-tabs.stuck .lb-quiet { height: 30px; font-size: 13px; }
+.top.flat { box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .search-page .lb-tabs { transition: margin .3s var(--ease-out), box-shadow .3s; }
+  .lb-tabs .utab, .lb-tabs .utab span, .lb-tabs .lb-quiet { transition: height .3s var(--ease-out), font-size .3s var(--ease-out), color .2s; }
+}
 .utabs { display: flex; gap: 22px; flex: 1; flex-wrap: wrap; }
 .utab { height: 44px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; color: var(--muted); font: inherit; font-weight: 800; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .utab span { font-weight: 700; font-size: 14px; opacity: .8; }
@@ -619,7 +733,8 @@ tbody tr.clickable { cursor: pointer; }
 /* ---------- mobile ---------- */
 @media (max-width: 860px) {
   .wrap { padding: 0 14px 48px; }
-  .top { grid-template-columns: 1fr; justify-items: center; height: auto; padding: 14px 0; }
+  .top { grid-template-columns: 1fr; justify-items: center; height: auto; margin: 0 -14px; padding: 14px; }
+  .top.scrolled { height: auto; padding: 6px 14px; gap: 6px; }
   .top .brand { justify-self: center; }
   .home, .inbox, .cv { grid-template-columns: 1fr; }
   .cv-nav { position: static; display: flex; flex-wrap: wrap; }
@@ -1117,6 +1232,7 @@ async function api(path, opts = {}) {
   if (!res.ok) throw new Error(`${res.status} on ${path}`);
   return res.json();
 }
+let firstLoad = true;
 async function load() {
   try {
     [apps, posts, master] = await Promise.all([api("/api/applications"), api("/api/inbox"), api("/api/master")]);
@@ -1130,6 +1246,7 @@ async function load() {
     $("#err").textContent = "Sprout's helper isn't running. Double-click start-sprout.bat in your job-search folder, then come back.";
   }
   render();
+  if (firstLoad) { firstLoad = false; const t = localStorage.getItem("sproutTab") || "home"; if (STAGGER[t]) stagger($(STAGGER[t])); }
   if (jobId && !jobDirty) refreshJobDocs();  // Claude may have just written this job's files
 }
 let toastT;
@@ -1141,10 +1258,302 @@ function toast(kind, icon = "ph-heart") {
   clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200);
 }
 
+/* ---------- motion ---------- */
+// Small effects for the moments that matter: things leaving a list, Keep, Begin. All skipped under reduced motion.
+const motionOK = () => matchMedia("(prefers-reduced-motion: no-preference)").matches;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const center = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+function bump(el) {
+  if (!el || !motionOK()) return;
+  el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
+  el.addEventListener("animationend", () => el.classList.remove("bump"), { once: true });
+}
+// Cards rise in one after another (on tab or filter switch only, never on a background refresh).
+function stagger(box) {
+  if (!box || !motionOK()) return;
+  [...box.children].forEach((c, i) => c.style.setProperty("--i", i));
+  box.classList.remove("stagger"); void box.offsetWidth; box.classList.add("stagger");
+  clearTimeout(box._st); box._st = setTimeout(() => box.classList.remove("stagger"), 1200);
+}
+// Search and Inbox cards come in one by one as they scroll into view; each card only once,
+// so a background refresh doesn't replay it (a tab or filter switch does, through resetReveal).
+const revealed = new Set();
+const cardKey = el => el.dataset.job ? "j" + el.dataset.job : el.dataset.id ? "p" + el.dataset.id : "";
+function reveal(box) {
+  if (!box || !motionOK()) return;
+  box._io?.disconnect();
+  box._io = new IntersectionObserver(entries => {
+    entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top).forEach((e, i) => {
+      const el = e.target;
+      box._io.unobserve(el); revealed.add(cardKey(el));
+      el.style.setProperty("--d", i * 90 + "ms"); el.classList.add("in");
+      el.addEventListener("animationend", ev => { if (ev.target === el) el.classList.remove("reveal", "in"); });
+    });
+  }, { rootMargin: "0px 0px -30px 0px" });
+  for (const el of box.children) {
+    const k = cardKey(el);
+    if (!k || revealed.has(k)) continue;
+    el.classList.add("reveal"); box._io.observe(el);
+  }
+}
+function resetReveal(box) {
+  if (!box) return;
+  for (const el of box.children) revealed.delete(cardKey(el));
+  reveal(box);
+}
+// Fold an element's height away so the cards below slide up into its place.
+function collapse(el) {
+  const cs = getComputedStyle(el);
+  el.style.overflow = "hidden";
+  return el.animate([
+    { height: el.offsetHeight + "px", marginTop: cs.marginTop, marginBottom: cs.marginBottom, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom },
+    { height: "0px", marginTop: "0px", marginBottom: "0px", paddingTop: "0px", paddingBottom: "0px", borderWidth: "0px" }
+  ], { duration: 300, easing: "cubic-bezier(.16, 1, .3, 1)", fill: "forwards" }).finished.catch(() => {});
+}
+// Remove: the card dissolves into pixels in a wave that starts at the button, then folds away.
+async function dissolve(el, from) {
+  if (!el || !motionOK()) return;
+  const r = el.getBoundingClientRect(), o = from ? center(from) : { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  const dpr = devicePixelRatio || 1, cv = document.createElement("canvas");
+  cv.className = "fx-layer"; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  document.body.appendChild(cv);
+  const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+  const css = getComputedStyle(document.documentElement);
+  const cols = ["--accent-soft-2", "--accent-soft-2", "--accent-soft-2", "--accent", "--line"].map(v => css.getPropertyValue(v).trim());
+  const S = 8, cells = [];
+  for (let y = r.top; y < r.bottom; y += S) for (let x = r.left; x < r.right; x += S)
+    if (Math.random() < .3) cells.push({ x, y, d: Math.hypot(x - o.x, y - o.y), c: cols[(Math.random() * cols.length) | 0], t0: -1 });
+  const maxD = Math.max(1, ...cells.map(c => c.d)), WAVE = 700, LIFE = 750, EDGE = 28, start = performance.now();
+  await new Promise(covered => {
+    let done = false;
+    const frame = now => {
+      const t = now - start, R = (maxD + EDGE) * easeOut(Math.min(t / WAVE, 1));
+      const m = `radial-gradient(circle at ${o.x - r.left}px ${o.y - r.top}px, transparent ${R - EDGE}px, #000 ${R}px)`;
+      el.style.webkitMaskImage = el.style.maskImage = m;
+      if (!done && t >= WAVE) { done = true; covered(); }
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      let alive = t < WAVE;
+      for (const p of cells) {
+        if (p.t0 < 0) {
+          if (p.d > R - EDGE / 2) continue;
+          const a = Math.atan2(p.y - o.y, p.x - o.x), v = 25 + Math.random() * 55;
+          p.t0 = t; p.vx = Math.cos(a) * v + (Math.random() - .5) * 30; p.vy = Math.sin(a) * v - 20 - Math.random() * 50;
+        }
+        const k = (t - p.t0) / LIFE;
+        if (k >= 1) continue;
+        alive = true;
+        const e = easeOut(k), sz = S * (1 - k * .7);
+        ctx.globalAlpha = (1 - k) * .95; ctx.fillStyle = p.c;
+        ctx.fillRect(p.x + p.vx * e, p.y + p.vy * e - 30 * k * k, sz, sz);
+      }
+      if (alive) requestAnimationFrame(frame); else cv.remove();
+    };
+    requestAnimationFrame(frame);
+  });
+  await collapse(el);
+}
+// Skip / Undo: the card slides off to the side, then folds away.
+async function slideOut(el, dir = 1) {
+  if (!el || !motionOK()) return;
+  await el.animate([{ transform: "none", opacity: 1 }, { transform: `translateX(${dir * 140}px) rotate(${dir * 1.5}deg)`, opacity: 0 }],
+    { duration: 340, easing: "cubic-bezier(.5, 0, .75, 0)", fill: "forwards" }).finished.catch(() => {});
+  await collapse(el);
+}
+// Something flies along an arc from a point to a target (a tab), which bumps when it lands.
+function fly(from, to, html, cls = "fx fx-heart", ms = 800) {
+  if (!to || !motionOK()) return Promise.resolve();
+  const a = from.x != null ? from : center(from), b = center(to);
+  const f = document.createElement("div");
+  f.className = cls; f.innerHTML = html; document.body.appendChild(f);
+  const w = f.offsetWidth, h = f.offsetHeight;
+  const c = { x: a.x + (b.x - a.x) * .25, y: Math.max(10, Math.min(a.y, b.y) - 90) };
+  const kf = [];
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 20, u = 1 - t;
+    const x = u * u * a.x + 2 * u * t * c.x + t * t * b.x, y = u * u * a.y + 2 * u * t * c.y + t * t * b.y;
+    const s = 1 + .35 * Math.sin(Math.PI * Math.min(t * 1.6, 1)) - .55 * t * t;
+    kf.push({ transform: `translate(${x - w / 2}px, ${y - h / 2}px) scale(${s}) rotate(${Math.sin(t * Math.PI * 2) * 10}deg)`, opacity: t > .92 ? (1 - t) / .08 : 1 });
+  }
+  return f.animate(kf, { duration: ms, easing: "cubic-bezier(.45, 0, .2, 1)" }).finished.catch(() => {}).then(() => { f.remove(); bump(to.querySelector("i") || to); });
+}
+// Keep: a ring and a little spray of hearts from the button.
+function heartBurst(el) {
+  if (!el || !motionOK()) return;
+  const o = center(el);
+  const ring = document.createElement("div"); ring.className = "fx fx-ring"; document.body.appendChild(ring);
+  ring.animate([{ transform: `translate(${o.x - 8}px, ${o.y - 8}px) scale(.3)`, opacity: .9 }, { transform: `translate(${o.x - 8}px, ${o.y - 8}px) scale(5)`, opacity: 0 }],
+    { duration: 600, easing: "cubic-bezier(.16, 1, .3, 1)" }).finished.then(() => ring.remove());
+  for (let i = 0; i < 8; i++) {
+    const h = document.createElement("i"); h.className = "fx fx-mini ph-fill ph-heart"; document.body.appendChild(h);
+    const ang = -Math.PI / 2 + (i - 3.5) * .42 + (Math.random() - .5) * .3, d = 38 + Math.random() * 34, s = .5 + Math.random() * .6;
+    h.animate([
+      { transform: `translate(${o.x - 7}px, ${o.y - 7}px) scale(.2)`, opacity: 1 },
+      { transform: `translate(${o.x - 7 + Math.cos(ang) * d}px, ${o.y - 7 + Math.sin(ang) * d}px) scale(${s}) rotate(${(Math.random() - .5) * 70}deg)`, opacity: 0 }
+    ], { duration: 650 + Math.random() * 300, easing: "cubic-bezier(.16, 1, .3, 1)" }).finished.then(() => h.remove());
+  }
+}
+// The card shrinks toward where it went, then folds away.
+async function shrinkToward(el, to) {
+  if (!el || !motionOK()) return;
+  const a = el.getBoundingClientRect(), b = center(to);
+  const dx = (b.x - (a.left + a.width / 2)) * .3, dy = (b.y - (a.top + a.height / 2)) * .3;
+  await el.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) scale(.55)`, opacity: 0 }],
+    { duration: 420, easing: "cubic-bezier(.5, 0, .75, 0)", fill: "forwards" }).finished.catch(() => {});
+  await collapse(el);
+}
+const tabBtn = name => document.querySelector(`.tab[data-tab="${name}"]`);
+// Shared-element morph: each [from, to, name] pair is the same thing before and after `update`
+// (a row and its popup, a button and the panel it opens). `to` may be a function, read after the update.
+const canMorph = () => !!document.startViewTransition && motionOK();
+const onScreen = el => { if (!el?.isConnected) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
+function morph(pairs, update) {
+  if (!canMorph()) { update(); return Promise.resolve(); }
+  const live = pairs.filter(([f]) => onScreen(f));
+  live.forEach(([f, , n]) => f.style.viewTransitionName = n);
+  const vt = document.startViewTransition(() => {
+    live.forEach(([f]) => f.style.viewTransitionName = "");
+    update();
+    live.forEach(([, t, n]) => { const el = typeof t === "function" ? t() : t; if (el) el.style.viewTransitionName = n; });
+  });
+  return vt.finished.catch(() => {}).finally(() => document.querySelectorAll("[style*='view-transition-name']").forEach(e => e.style.viewTransitionName = ""));
+}
+if (document.startViewTransition) { $("#jobDlg").classList.add("vt"); $("#descDlg").classList.add("vt"); }
+
+// Applied! A paper plane loops and flies to Home (where the forest grows a tree).
+function confetti(o, n = 70) {
+  const dpr = devicePixelRatio || 1, cv = document.createElement("canvas");
+  cv.className = "fx-layer"; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  (document.querySelector("dialog[open]") || document.body).appendChild(cv);
+  const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+  const cols = ["#d6537a", "#f07c9e", "#f6cfdc", "#5fae78", "#7cc191", "#f2b84b"];
+  const ps = Array.from({ length: n }, () => {
+    const a = -Math.PI / 2 + (Math.random() - .5) * 2.2, v = 5 + Math.random() * 8;
+    return { x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - .5) * .4,
+      w: 5 + Math.random() * 6, h: 3 + Math.random() * 5, c: cols[(Math.random() * cols.length) | 0], leaf: Math.random() < .45 };
+  });
+  const start = performance.now();
+  const frame = now => {
+    const t = (now - start) / 1600;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const p of ps) {
+      p.vy += .28; p.vx *= .985; p.vy *= .985; p.x += p.vx + Math.sin((now + p.r * 99) / 160) * .6; p.y += p.vy; p.r += p.vr;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - t * t); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
+      if (p.leaf) { ctx.beginPath(); ctx.ellipse(0, 0, p.w, p.w / 2.4, 0, 0, Math.PI * 2); ctx.fill(); }
+      else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2)) + 1);
+      ctx.restore();
+    }
+    if (t < 1) requestAnimationFrame(frame); else cv.remove();
+  };
+  requestAnimationFrame(frame);
+}
+function planeTo(o, to) {
+  const host = document.querySelector("dialog[open]") || document.body, f = document.createElement("i");  // above an open popup
+  f.className = "fx fx-plane ph-fill ph-paper-plane-tilt"; host.appendChild(f);
+  const b = center(to), pts = [], R = 46, cx = o.x, cy = o.y - R - 10;
+  for (let i = 0; i <= 24; i++) { const a = Math.PI / 2 + i / 24 * Math.PI * 2; pts.push([cx + Math.cos(a) * R * (i < 24 ? 1 : 1), cy + Math.sin(a) * R]); }  // the loop
+  const [sx, sy] = pts[pts.length - 1], c = { x: sx + (b.x - sx) * .3, y: Math.min(sy, b.y) - 120 };
+  for (let i = 1; i <= 26; i++) { const t = i / 26, u = 1 - t; pts.push([u * u * sx + 2 * u * t * c.x + t * t * b.x, u * u * sy + 2 * u * t * c.y + t * t * b.y]); }
+  const kf = pts.map(([x, y], i) => {
+    const [nx, ny] = pts[Math.min(i + 1, pts.length - 1)], [px, py] = pts[Math.max(i - 1, 0)];
+    const ang = Math.atan2(ny - py, nx - px) * 180 / Math.PI + 45;  // the icon points up-right
+    const k = i / (pts.length - 1), s = k < .5 ? 1 + k * 1.2 : 1.6 - (k - .5) * 2;
+    return { transform: `translate(${x - 15}px, ${y - 15}px) rotate(${ang}deg) scale(${s})`, opacity: k > .95 ? 0 : 1 };
+  });
+  const anim = f.animate(kf, { duration: 1500, easing: "cubic-bezier(.35, 0, .25, 1)" });
+  // a dotted trail that fades behind it
+  pts.forEach(([x, y], i) => i % 2 || setTimeout(() => {
+    const d = document.createElement("div"); d.className = "fx fx-dot"; host.appendChild(d);
+    d.animate([{ transform: `translate(${x - 3}px, ${y - 3}px) scale(1)`, opacity: .9 }, { transform: `translate(${x - 3}px, ${y + 6}px) scale(.2)`, opacity: 0 }],
+      { duration: 700, easing: "ease-out" }).finished.then(() => d.remove());
+  }, 1500 * (i / pts.length) * .9));
+  return anim.finished.catch(() => {}).then(() => { f.remove(); bump(to.querySelector("i") || to); });
+}
+// Search found jobs: flowers and leaves burst off the button and drift down.
+function flowerBurst(el) {
+  if (!onScreen(el) || !motionOK()) return;
+  const o = center(el), kinds = ["ph-flower", "ph-flower-tulip", "ph-flower-lotus", "ph-leaf", "ph-plant"];
+  const cols = ["#d6537a", "#f07c9e", "#e98bab", "#5fae78", "#f2b84b"];
+  for (let i = 0; i < 16; i++) {
+    const f = document.createElement("i");
+    f.className = `fx fx-flower ph-fill ${kinds[i % kinds.length]}`; f.style.color = cols[(Math.random() * cols.length) | 0];
+    document.body.appendChild(f);
+    const a = -Math.PI / 2 + (Math.random() - .5) * 2.4, d = 60 + Math.random() * 70, s = .6 + Math.random() * .7, r = (Math.random() - .5) * 200;
+    const px = o.x + Math.cos(a) * d, py = o.y + Math.sin(a) * d;
+    f.animate([
+      { transform: `translate(${o.x - 11}px, ${o.y - 11}px) scale(.2) rotate(0deg)`, opacity: 0 },
+      { transform: `translate(${px - 11}px, ${py - 11}px) scale(${s}) rotate(${r / 2}deg)`, opacity: 1, offset: .35 },
+      { transform: `translate(${px - 11 + (Math.random() - .5) * 40}px, ${py + 50}px) scale(${s * .8}) rotate(${r}deg)`, opacity: 0 }
+    ], { duration: 1300 + Math.random() * 500, delay: Math.random() * 120, easing: "cubic-bezier(.2, .7, .3, 1)", fill: "both" }).finished.then(() => f.remove());
+  }
+}
+// The search button keeps one width; only its words and colours change.
+function setSearchBtn(btn, html, state = "") {
+  btn.className = "btn primary" + (state ? " " + state : "");
+  btn.innerHTML = html;
+}
+function celebrateApplied(btn) {
+  if (!btn || !motionOK()) return;
+  planeTo(center(btn), tabBtn("home"));
+  const dlg = btn.closest("dialog"); if (dlg) { dlg.classList.remove("shake"); void dlg.offsetWidth; dlg.classList.add("shake"); }
+}
+function stampStatus(id) {
+  if (!motionOK()) return;
+  [document.querySelector(`#rows [data-open="${CSS.escape(id)}"] .pill`), $("#jobDlg").open && jobId === id ? $("#jdMeta .pill") : null]
+    .forEach(p => p && p.classList.add("stamp"));
+}
+// A count badge bumps whenever its number changes.
+function setCount(el, n) {
+  const old = el.textContent;
+  el.hidden = !n; el.textContent = n;
+  if (n && old !== "" && old !== String(n)) bump(el);
+}
+
+/* ---------- sticky header ---------- */
+// --head = the header's real height (it grows on narrow screens), so things that stick below it line up.
+// --head-full = its unshrunk height; the shrunk header's bottom margin makes up the difference every frame.
+const headRO = () => {
+  const t = $(".top"), st = document.documentElement.style, h = t.getBoundingClientRect().height;
+  st.setProperty("--head", h + "px");
+  if (!t.classList.contains("scrolled")) st.setProperty("--head-full", h + "px");
+  if (typeof stickCheck === "function") stickCheck();
+};
+new ResizeObserver(headRO).observe($(".top"));
+addEventListener("resize", () => { const bar = document.querySelector(".lb-tabs.stuck"); if (bar) { bar.classList.remove("stuck"); $(".top").classList.remove("flat"); }
+  const t = $(".top"); if (t.classList.contains("scrolled")) { t.classList.remove("scrolled"); headRO(); t.classList.add("scrolled"); } });
+// on past 40px, off only back near the top, so it never flickers at the edge
+// Search's tab bar: stuck = sitting right under the header; then it slims down and takes over the shadow line.
+// Only when it fits on one row (wide windows): its make-up margin assumes one row.
+function stickCheck() {
+  const t = $(".top"), bar = document.querySelector(".search-page .lb-tabs");
+  if (!bar) return;
+  const isStuck = bar.classList.contains("stuck"), oneRow = isStuck || bar.offsetHeight < 56;
+  const on = oneRow && !!bar.offsetParent && scrollY > 40 && bar.getBoundingClientRect().top <= t.getBoundingClientRect().bottom + 1;
+  if (on !== isStuck) { bar.classList.toggle("stuck", on); t.classList.toggle("flat", on); }
+}
+addEventListener("scroll", () => {
+  const t = $(".top"); if (scrollY > 40) t.classList.add("scrolled"); else if (scrollY < 10) t.classList.remove("scrolled");
+  stickCheck();
+}, { passive: true });
+
 /* ---------- tabs ---------- */
+const tabInd = document.createElement("span");
+tabInd.className = "tab-ind"; $(".tabs").prepend(tabInd);
+function placeTabInd() {
+  const t = document.querySelector('.tab[aria-selected="true"]');
+  if (!t || !t.offsetWidth) return;
+  tabInd.style.width = t.offsetWidth + "px";
+  tabInd.style.transform = `translateX(${t.offsetLeft}px)`;
+  $(".tabs").classList.add("has-ind");
+}
+new ResizeObserver(placeTabInd).observe($(".tabs"));
+const STAGGER = { home: ".home", tracker: "#rows", cv: "#cvSections" }, REVEAL = { search: "#jobList", inbox: "#posts" };
 function showTab(name) {
   document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + name));
+  placeTabInd();
+  if (STAGGER[name]) stagger($(STAGGER[name]));
+  if (REVEAL[name]) resetReveal($(REVEAL[name]));
   localStorage.setItem("sproutTab", name);
   if (name === "settings" && typeof loadSettings === "function") loadSettings();
 }
@@ -1206,18 +1615,56 @@ function nextActions(a) {
     default: return ["reopen"];
   }
 }
+// Tracker row: Undo, Applied and Followed up stay in sight; every other next step sits in the ⋯ menu.
+const OUTSIDE = ["applied", "followed"];
 function actionButtons(a, compact) {
   let ks = nextActions(a);
-  if (compact) ks = ks.slice(0, 2);
-  return `<div class="actions">${ks.map(k => `<button class="btn tiny" data-act="${k}" data-id="${esc(a.ID)}"><i class="ph ${ACTIONS[k].icon}"></i> ${ACTIONS[k].label}</button>`).join("")}</div>`;
+  const btn = (k, cls = "btn tiny") => `<button class="${cls}" data-act="${k}" data-id="${esc(a.ID)}"><i class="ph ${ACTIONS[k].icon}"></i> ${ACTIONS[k].label}</button>`;
+  if (compact) return `<div class="actions">${ks.slice(0, 2).map(k => btn(k)).join("")}</div>`;
+  const undo = undos[a.ID] && Date.now() - undos[a.ID].t < UNDO_MS
+    ? `<button class="btn tiny ghost" data-undo="${esc(a.ID)}" title="Undo Applied"><i class="ph ph-arrow-counter-clockwise"></i> Undo</button>` : "";
+  const out = ks.filter(k => OUTSIDE.includes(k)), rest = ks.filter(k => !OUTSIDE.includes(k)), mid = "act-" + a.ID;
+  const menu = rest.length ? `<button class="btn tiny icon ghost act-more" popovertarget="${esc(mid)}" aria-label="More next steps" title="More next steps"><i class="ph-bold ph-dots-three"></i></button>
+    <div class="act-menu" id="${esc(mid)}" popover>${rest.map(k => btn(k, "act-item")).join("")}</div>` : "";
+  return `<div class="actions">${undo}${out.map(k => btn(k)).join("")}${menu}</div>`;
 }
-async function patchApp(id, patch, kind, icon) {
+// Place an open ⋯ menu under its button (right-aligned), flipping above it near the bottom of the window.
+document.addEventListener("toggle", e => {
+  const m = e.target;
+  if (!m.classList?.contains("act-menu") || e.newState !== "open") return;
+  const b = document.querySelector(`[popovertarget="${CSS.escape(m.id)}"]`).getBoundingClientRect(), h = m.offsetHeight;
+  m.style.left = Math.max(8, b.right - m.offsetWidth) + "px";
+  m.style.top = (b.bottom + 6 + h > innerHeight ? b.top - 6 - h : b.bottom + 6) + "px";
+}, true);
+// Undo for Applied: in the toast, and in the job's row and popup for 10 minutes (until another action on it).
+const undos = {};
+const UNDO_MS = 10 * 60 * 1000;
+async function undoApp(id) {
+  const u = undos[id]; if (!u) return;
+  delete undos[id];
+  const back = await api(`/api/applications/${id}`, { method: "PATCH", body: { ...u.prev, "Last Update": today() } });
+  apps = apps.map(a => a.ID === id ? back : a);
+  render();
+}
+async function patchApp(id, patch, kind, icon, undoable = false) {
+  const before = apps.find(a => a.ID === id) || {};
+  const prev = Object.fromEntries(Object.keys(patch).map(k => [k, before[k] ?? ""]));
   const row = await api(`/api/applications/${id}`, { method: "PATCH", body: patch });
   apps = apps.map(a => a.ID === id ? row : a);
   render();
-  if (kind) toast(kind, icon);
+  if (!kind) return;
+  toast(kind, icon);
+  if (!undoable) return;
+  // Undo puts back exactly the fields this action changed.
+  undos[id] = { prev, t: Date.now() }; render();
+  setTimeout(() => { if (undos[id] && Date.now() - undos[id].t >= UNDO_MS) { delete undos[id]; render(); } }, UNDO_MS + 100);
+  const t = $("#toast"), u = document.createElement("button");
+  u.className = "btn tiny ghost"; u.style.color = "inherit"; u.textContent = "Undo";
+  t.appendChild(u);
+  clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 6000);
+  u.onclick = () => { t.hidden = true; undoApp(id); };
 }
-async function runAction(k, id) {
+async function runAction(k, id, btn) {
   if (k === "interview") {
     const dlg = $("#ivDlg");
     const a = apps.find(x => x.ID === id);
@@ -1231,12 +1678,16 @@ async function runAction(k, id) {
     return;
   }
   const icons = { applied: "ph-flower-tulip", offer: "ph-confetti", rejected: "ph-heart", ghosted: "ph-ghost" };
-  patchApp(id, ACTIONS[k].patch(), k, icons[k] || "ph-heart");
+  if (k === "applied") celebrateApplied(btn);
+  if (k === "offer" && btn && motionOK()) confetti(center(btn), 140);
+  await patchApp(id, ACTIONS[k].patch(), k, icons[k] || "ph-heart", k === "applied");
+  if (k === "applied" || k === "offer") stampStatus(id);
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.act) runAction(b.dataset.act, b.dataset.id);
+  if (b.dataset.undo) { $("#toast").hidden = true; undoApp(b.dataset.undo); }
+  if (b.dataset.act) { b.closest("[popover]")?.hidePopover(); delete undos[b.dataset.id]; runAction(b.dataset.act, b.dataset.id, b); }
   if (b.dataset.go) showTab(b.dataset.go);
   if (b.dataset.openjob) openJob(b.dataset.openjob);
 });
@@ -1245,7 +1696,7 @@ document.addEventListener("click", e => {
 const FILTERS = ["Active", "To Apply", "Applied", "Heard Back", "Interviewing", "Offer", "Closed", "All"];
 function renderTracker() {
   $("#filters").innerHTML = FILTERS.map(f => `<button class="btn tiny" aria-pressed="${f === filter}" data-filter="${f}">${f}</button>`).join("");
-  document.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; renderTracker(); });
+  document.querySelectorAll("[data-filter]").forEach(b => b.onclick = () => { filter = b.dataset.filter; renderTracker(); stagger($("#rows")); });
   const q = $("#q").value.trim().toLowerCase();
   const rows = apps.filter(a => {
     const okF = filter === "All" || (filter === "Active" ? !CLOSED.includes(a.Status) : filter === "Closed" ? CLOSED.includes(a.Status) : a.Status === filter);
@@ -1316,10 +1767,10 @@ function appliedFromPost(p) {
 }
 
 function renderInbox() {
-  $("#inboxCount").hidden = !posts.length;
-  $("#inboxCount").textContent = posts.length;
+  setCount($("#inboxCount"), posts.length);
   $("#posts").innerHTML = posts.length ? posts.map(postCard).join("")
     : `<div class="card empty"><i class="ph ph-tray"></i><b>Your inbox is empty</b>Click <b>New job posting</b> and paste one in. Add as many as you like, then let Claude tailor them in one batch.</div>`;
+  reveal($("#posts"));
 }
 // Inbox card: the same layout as a Search card, with the inbox's own actions in the bottom bar.
 const postTitle = p => (p.title || p.text.split("\n").find(l => l.trim()) || "Untitled posting").slice(0, 90);
@@ -1368,10 +1819,11 @@ $("#posts").addEventListener("click", async e => {
   }
   if (e.target.closest("[data-applied]")) openEdit(null, appliedFromPost(p), id);
   const bg = e.target.closest("[data-begin]");
-  if (bg) beginPost(p, bg.dataset.begin === "ai");
+  if (bg) beginPost(p, bg.dataset.begin === "ai", card);
   if (e.target.closest("[data-delpost]")) {
     if (!confirm("Remove this posting from the inbox?")) return;
-    await api(`/api/inbox/${id}`, { method: "DELETE" });
+    try { await Promise.all([api(`/api/inbox/${id}`, { method: "DELETE" }), dissolve(card, e.target.closest("[data-delpost]"))]); }
+    catch (err) { alert("Couldn't remove: " + err.message); return render(); }
     posts = posts.filter(x => x.id !== id); render();
   }
   if (e.target.closest("[data-editpost]")) openPost(p);
@@ -1445,12 +1897,34 @@ function aiBanner(id) {
 // the notes, and the status buttons. Opened from Begin in the Inbox, a Tracker row or Home.
 let jobId = null, jobTab = "resume", jobDocs = null, jobDirty = 0;
 
+// The row's company and role glide up into the popup's title and subtitle; the rest of the popup fades in.
+const jobRow = id => document.querySelector(`#rows [data-open="${CSS.escape(id)}"]`);
+function rowPairs(tr) {
+  return [[tr?.querySelector(".co"), $("#jdName"), "jd-name"], [tr?.querySelector(".role"), $("#jdSub"), "jd-sub"]];
+}
 async function openJob(id, tab) {
   jobId = id; jobTab = tab || jobTab; jobDocs = null;
-  renderJobHead(); renderJobBody();
-  if (!$("#jobDlg").open) $("#jobDlg").showModal();
+  const d = $("#jobDlg");
+  const show = () => { renderJobHead(); renderJobBody(); if (!d.open) { d.showModal(); unroll(d, "unfold"); } };
+  if (d.open) show(); else morph(rowPairs(jobRow(id)), show);
   await loadJobDocs();
 }
+// --fold: how much of the popup stays visible when rolled up (down to the subtitle).
+function unroll(d, cls) {
+  if (!motionOK()) return Promise.resolve();
+  d.style.setProperty("--fold", Math.round($("#jdSub").getBoundingClientRect().bottom - d.getBoundingClientRect().top + 10) + "px");
+  d.classList.remove("unfold", "fold"); void d.offsetWidth; d.classList.add(cls);
+  if (cls === "unfold") setTimeout(() => d.classList.remove("unfold"), 800);  // clip-path would also clip the shadow
+  return wait(cls === "fold" ? 250 : 600);
+}
+async function closeJob() {
+  const d = $("#jobDlg"); if (!d.open || d.classList.contains("fold")) return;
+  const tr = jobId && jobRow(jobId);
+  await unroll(d, "fold");
+  await morph(rowPairs(tr).map(([f, t, n]) => [typeof t === "function" ? t() : t, f, n]), () => d.close());
+  d.classList.remove("fold");
+}
+$("#jobDlg").addEventListener("cancel", e => { e.preventDefault(); closeJob(); });  // Esc
 async function loadJobDocs() {
   if (!jobId) return;
   try { jobDocs = await api(`/api/applications/${jobId}/docs`); }
@@ -1479,7 +1953,7 @@ function renderJobHead() {
     a.Link ? `<a class="btn tiny ghost" href="${esc(a.Link)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i> Job ad</a>` : "",
     a.Location ? `<a class="btn tiny ghost" href="${esc(mapsUrl(a.Location, a.Company))}" target="_blank" rel="noopener"><i class="ph ph-map-pin"></i> Map</a>` : "",
   ].join("");
-  $("#jdActions").innerHTML = actionButtons(a);
+  $("#jdActions").innerHTML = "";  // next steps live in the tracker row; the Details tab can still change the status
   document.querySelectorAll("#jdTabs [data-jt]").forEach(b => b.setAttribute("aria-selected", b.dataset.jt === jobTab));
 }
 
@@ -1642,7 +2116,7 @@ $("#jdBody").addEventListener("click", async e => {
   const copy = e.target.closest("[data-copy]");
   if (copy) {
     await navigator.clipboard.writeText(copy.closest(".box").querySelector("textarea").value);
-    copy.innerHTML = '<i class="ph ph-check"></i> Copied';
+    copy.innerHTML = '<i class="ph ph-check"></i> Copied'; bump(copy);
     setTimeout(() => copy.innerHTML = '<i class="ph ph-copy"></i> Copy', 1400);
   }
 });
@@ -1650,21 +2124,25 @@ $("#jdTabs").onclick = e => {
   const b = e.target.closest("[data-jt]"); if (!b) return;
   jobTab = b.dataset.jt; renderJobHead(); renderJobBody();
 };
-$("#jdClose").onclick = () => $("#jobDlg").close();
+$("#jdClose").onclick = closeJob;
 $("#jobDlg").addEventListener("close", () => { jobId = null; });
 
 // Inbox "Begin": the posting becomes a tracker row (To Apply) with its own folder, then the popup opens.
-async function beginPost(p, withAi = false) {
+async function beginPost(p, withAi = false, card = null) {
   const { Status, "Date Applied": _d, "Follow-up Date": _f, ...row } = appliedFromPost(p);
   try {
-    const r = await api(`/api/inbox/${p.id}/begin`, { method: "POST", body: { row } });
+    // The card shrinks toward the Tracker tab while a chip with its title flies there.
+    const to = tabBtn("tracker"), title = card?.querySelector(".job-title")?.textContent.trim() || postTitle(p);
+    const anim = card && motionOK() ? Promise.all([shrinkToward(card, to),
+      fly(center(card.querySelector("[data-begin]") || card), to, `<i class="ph ph-list-checks"></i> ${esc(title)}`, "fx fx-chip", 750)]) : null;
+    const [r] = await Promise.all([api(`/api/inbox/${p.id}/begin`, { method: "POST", body: { row } }), anim]);
     apps = apps.some(a => a.ID === r.ID) ? apps.map(a => a.ID === r.ID ? r : a) : [...apps, r];
     posts = posts.filter(x => x.id !== p.id);
     delete inboxJobs[p.id];
     render(); showTab("tracker");
     if (withAi) await startAi(r.ID);
     openJob(r.ID, "resume");
-  } catch (e) { alert("Couldn't start this job: " + e.message); }
+  } catch (e) { alert("Couldn't start this job: " + e.message); render(); }
 }
 
 /* ---------- forest ---------- */
@@ -1831,7 +2309,7 @@ drop.addEventListener("dragleave", () => drop.classList.remove("over"));
 drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); uploadLinkedin(e.dataTransfer.files[0]); });
 $("#liCopy").onclick = async () => {
   await navigator.clipboard.writeText("update my CV from LinkedIn");
-  $("#liCopy").innerHTML = '<i class="ph ph-check"></i> Copied';
+  $("#liCopy").innerHTML = '<i class="ph ph-check"></i> Copied'; bump($("#liCopy"));
   setTimeout(() => $("#liCopy").innerHTML = '<i class="ph ph-copy"></i> Copy', 1600);
 };
 
@@ -1880,6 +2358,7 @@ $("#view-cv").addEventListener("click", async e => {
   if (b.dataset.cvdel) {
     const s = master.sections[+b.dataset.cvdel];
     if (!confirm(`Delete the whole "${s.heading}" section from your CV? This can't be undone.`)) return;
+    await dissolve(b.closest("article"), b);
     if (await saveCv({ original_heading: s.heading, delete: true })) toast("saved", "ph-check-circle");
   }
 });
@@ -1974,7 +2453,7 @@ function renderSearch() {
   }
   $("#runSearch").disabled = !canSearch(m);
   updateUnread(c.unread || 0);
-  $("#searchFilters").innerHTML = [["new", "New"], ["kept", "Kept"], ["skipped", "Skipped"], ["applied", "Applied"], ["all", "All"]].map(([id, label]) =>
+  $("#searchFilters").innerHTML = [["new", "New"], ["skipped", "Skipped"], ["applied", "Applied"], ["all", "All"]].map(([id, label]) =>
     `<button class="utab" aria-pressed="${id === searchStatus}" data-sfilter="${id}">${label}<span>${c[id] || 0}</span></button>`).join("");
   groupOptions();
   const shownJobs = findJobs(searchJobs);
@@ -1983,6 +2462,7 @@ function renderSearch() {
     : searchJobs.length ? jobListHtml(shownJobs) : `<div class="card empty"><i class="ph ph-binoculars"></i>
     <b>${{ all: "No jobs yet", new: "Nothing new to look at", kept: "No kept jobs yet", skipped: "No skipped jobs", applied: "No applied jobs yet" }[searchStatus]}</b>
     ${searchStatus === "new" || searchStatus === "all" ? "Press Search now to look for new jobs." : searchStatus === "applied" ? "Jobs show here once they're in your Tracker as Applied (or further)." : ""}</div>`;
+  reveal($("#jobList"));
 }
 
 /* Shared by Search cards and Inbox cards: fit badge, detail tags, and the Missing / Check / You have lines. */
@@ -2101,8 +2581,11 @@ const DESC_BTN = `<button class="jc-desc" data-desc><i class="ph ph-article"></i
 function jobCard(j) {
   const btns = {
     new: `<button class="btn" data-sset="skipped"><i class="ph ph-x"></i> Skip</button><button class="btn primary" data-sset="kept" title="Keep: sends this job to your Inbox"><i class="ph ph-heart"></i> Keep</button>`,
-    kept: `<span class="muted small" style="align-self:center">${j.in_inbox ? "In your inbox" : j.in_tracker ? "In your Tracker" : "Kept"}</span>${j.in_tracker && !j.in_inbox ? "" : `<button class="btn" data-sset="new"><i class="ph ph-arrow-u-up-left"></i> Undo keep</button>`}`,
-    skipped: `<button class="btn" data-sset="kept" title="Keep: sends this job to your Inbox"><i class="ph ph-heart"></i> Keep</button>`,
+    // kept jobs only show under All now (the Inbox is where they live): say where each one is
+    kept: j.in_inbox ? `<span class="muted small" style="align-self:center">In your inbox</span><button class="btn" data-sset="new"><i class="ph ph-arrow-u-up-left"></i> Undo keep</button>`
+      : j.in_tracker ? `<span class="muted small" style="align-self:center">In your Tracker</span>`
+      : `<span class="muted small" style="align-self:center">Removed from your inbox</span><button class="btn" data-sset="kept" title="Sends this job to your Inbox again"><i class="ph ph-heart"></i> Keep again</button>`,
+    skipped: `<button class="btn" data-sset="new" title="Undo skip: back to New"><i class="ph ph-arrow-u-up-left"></i> Undo skip</button><button class="btn" data-sset="kept" title="Keep: sends this job to your Inbox"><i class="ph ph-heart"></i> Keep</button>`,
   }[j.status] || "";
   const { facts: facts2, pills, skills, side: side0 } = jcParts(j);
   const side = side0 + (shown("description") && j.description ? DESC_BTN : "");
@@ -2137,29 +2620,53 @@ function openDesc(card, title, company, text) {
   $("#ddCo").textContent = company;
   $("#ddBody").textContent = text || "No description.";
   $("#ddBar").innerHTML = card.querySelector(".jc-bar")?.innerHTML || "";
+  zoomDesc(true);
   $("#ddBody").scrollTop = 0;
-  $("#descDlg").showModal();
 }
+// The description popup morphs out of the card's "Read description" button and back into it.
+function zoomDesc(open) {
+  const d = $("#descDlg"), btn = descCard?.isConnected ? descCard.querySelector("[data-desc]") : null;
+  if (open) morph([[btn, d, "dd-box"]], () => d.showModal());
+  else if (d.open) morph([[d, btn, "dd-box"]], () => d.close());
+}
+$("#descDlg").addEventListener("cancel", e => { e.preventDefault(); zoomDesc(false); });  // Esc
 function openJobDesc(id) {
   const j = searchJobs.find(x => x.id === id);
   if (!j) return;
   markSeen(id);
   openDesc(document.querySelector(`#jobList [data-job="${CSS.escape(id)}"]`), j.title, j.company || "Company not stated", j.description);
 }
-$("#ddClose").onclick = () => $("#descDlg").close();
+$("#ddClose").onclick = () => zoomDesc(false);
 $("#descDlg").addEventListener("click", e => {
-  if (e.target === e.currentTarget) { e.currentTarget.close(); return; }  // click on the backdrop
+  if (e.target === e.currentTarget) { zoomDesc(false); return; }  // click on the backdrop
   if (e.target.closest("a.btn")) { if (descCard?.dataset.job) markSeen(descCard.dataset.job); return; }
   const b = e.target.closest("#ddBar button");
   if (!b || !descCard) return;
   const i = [...$("#ddBar").querySelectorAll("button")].indexOf(b);
-  $("#descDlg").close();
+  zoomDesc(false);
   descCard.querySelectorAll(".jc-bar button")[i]?.click();
 });
 
-async function setJobStatus(id, status) {
+// Search card buttons: each move shows where the job went before the list reloads.
+// Keep: hearts burst from the button and one flies to the Inbox tab. Skip / Undo: the card slides off. Remove: it dissolves into pixels.
+function jobAction(b) {
+  const card = b.closest("[data-job]"), st = b.dataset.sset;
+  const leaves = st === "removed" || (searchStatus !== "all" && st !== searchStatus);
+  let anim = null;
+  if (motionOK()) {
+    if (st === "kept") {
+      heartBurst(b);
+      const icon = b.querySelector("i"); if (icon) { icon.className = "ph-fill ph-heart"; bump(icon); }
+      const to = tabBtn("inbox");
+      anim = Promise.all([fly(b, to, '<i class="ph-fill ph-heart"></i>'), leaves ? wait(180).then(() => shrinkToward(card, to)) : null]);
+    } else if (st === "removed") anim = dissolve(card, b);
+    else if (leaves) anim = slideOut(card, st === "skipped" ? 1 : -1);
+  }
+  return setJobStatus(card.dataset.job, st, anim);
+}
+async function setJobStatus(id, status, anim = null) {
   const from = (searchJobs.find(x => x.id === id) || {}).status || "new";
-  await api(`/api/search/jobs/${encodeURIComponent(id)}/status`, { method: "POST", body: { status } });
+  await Promise.all([api(`/api/search/jobs/${encodeURIComponent(id)}/status`, { method: "POST", body: { status } }), anim]);
   undoJob = { id, status: from };
   const t = $("#toast");
   t.innerHTML = `<i class="ph-fill ${status === "kept" ? "ph-heart" : "ph-check"}"></i> ${status === "kept" ? "Added to your inbox." : status === "skipped" ? "Skipped." : status === "removed" ? "Removed." : "Moved back."}
@@ -2173,7 +2680,7 @@ async function setJobStatus(id, status) {
     await api(`/api/search/jobs/${encodeURIComponent(u.id)}/status`, { method: "POST", body: { status: u.status } });
     load(); loadSearch();
   };
-  load(); loadSearch();
+  load(); loadSearch().then(() => bump(document.querySelector(`[data-sfilter="${status}"] span`)));
 }
 
 /* ---------- sort ---------- */
@@ -2424,7 +2931,7 @@ function jobListHtml(list) {
 
 /* ---------- read / unread ---------- */
 function updateUnread(n) {
-  $("#searchCount").hidden = !n; $("#searchCount").textContent = n;
+  setCount($("#searchCount"), n);
   $("#searchCount").title = n ? `${n} unread` : "";
   $("#markAllRead").hidden = !n;
   if (searchMeta) searchMeta.counts.unread = n;
@@ -2452,11 +2959,11 @@ $("#jobList").addEventListener("click", e => {
   const more = e.target.closest("[data-more]");
   if (more) { more.previousElementSibling.hidden = false; more.remove(); return; }
   const b = e.target.closest("[data-sset]");
-  if (b) setJobStatus(b.closest("[data-job]").dataset.job, b.dataset.sset).catch(err => alert("Couldn't update: " + err.message));
+  if (b) jobAction(b).catch(err => { alert("Couldn't update: " + err.message); loadSearch(); });
 });
 $("#searchFilters").addEventListener("click", e => {
   const b = e.target.closest("[data-sfilter]");
-  if (b) { searchStatus = b.dataset.sfilter; loadSearch(); }
+  if (b) { searchStatus = b.dataset.sfilter; loadSearch().then(() => resetReveal($("#jobList"))); }
 });
 
 // "N filtered out" popover: toggle on click, close on Esc or a click elsewhere.
@@ -2475,25 +2982,46 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" && pop && !pop.hidden) { pop.hidden = true; $("#filterBtn").setAttribute("aria-expanded", "false"); $("#filterBtn").focus(); }
 });
 
+const SEARCH_BTN = `<i class="ph ph-magnifying-glass"></i> Search now`;
+let searchRun = 0;
 $("#runSearch").onclick = async () => {
   const btn = $("#runSearch");
-  btn.disabled = true; btn.innerHTML = `<i class="ph ph-spinner"></i> Searching…`;
+  if (btn.classList.contains("busy")) return;
+  const run = ++searchRun, m = searchMeta || {};
+  // The button names each step while it runs (the server answers once, so the steps are paced, not measured).
+  const steps = [m.has_theirstack_key && "Asking TheirStack…", m.techmap?.on && "Asking Techmap…", "Matching with your CV…"].filter(Boolean);
+  btn.disabled = true;
+  setSearchBtn(btn, `<i class="ph ph-spinner spin"></i> <span class="lbl">${steps[0]}</span>`, "busy");
+  let i = 0;
+  const tick = setInterval(() => { if (i < steps.length - 1) { i++; btn.querySelector(".lbl").outerHTML = `<span class="lbl">${steps[i]}</span>`; } }, 1600);
   try {
     const res = await fetch("/api/search/fetch", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || res.status);
+    clearInterval(tick);
     const errs = data.results.filter(r => r.error);
     const added = data.results.reduce((n, r) => n + (r.added || 0), 0);
-    const t = $("#toast");
-    t.innerHTML = errs.length ? `<i class="ph-fill ph-warning"></i> ${esc(errs[0].source)}: ${esc(errs[0].error).slice(0, 140)}`
-      : `<i class="ph-fill ph-sparkle"></i> ${added ? `${added} new job${added > 1 ? "s" : ""} found.` : "No new jobs this time."}`;
-    t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 5000);
+    const sites = data.results.length;
+    if (errs.length) {
+      const t = $("#toast");
+      t.innerHTML = `<i class="ph-fill ph-warning"></i> ${esc(errs[0].source)}: ${esc(errs[0].error).slice(0, 140)}`;
+      t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 6000);
+    }
+    if (added) {
+      setSearchBtn(btn, `<i class="ph-bold ph-check"></i> <span class="lbl">${added} new job${added > 1 ? "s" : ""}</span>`, "done");
+      bump(btn); flowerBurst(btn);
+    } else {
+      setSearchBtn(btn, `<i class="ph-fill ph-plant"></i> <span class="lbl">Nothing new · ${sites} site${sites === 1 ? "" : "s"} checked</span>`, "none done");
+    }
     searchStatus = "new";
+    loadSearch().then(() => { if (added) { bump(document.querySelector('[data-sfilter="new"] span')); resetReveal($("#jobList")); } });
+    renderHomeJobs();
+    setTimeout(() => { if (run === searchRun) { setSearchBtn(btn, SEARCH_BTN); btn.disabled = !canSearch(searchMeta || {}); } }, added ? 2800 : 3400);
   } catch (e) {
+    clearInterval(tick);
+    setSearchBtn(btn, SEARCH_BTN); btn.disabled = false;
     alert("Search failed: " + e.message);
-  } finally {
-    btn.innerHTML = `<i class="ph ph-magnifying-glass"></i> Search now`;
-    loadSearch(); renderHomeJobs();
+    loadSearch();
   }
 };
 

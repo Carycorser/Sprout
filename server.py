@@ -441,6 +441,8 @@ def _in_filter(j, f):
         return False
     if f == "applied":
         return bool(j["applied"])
+    if j["applied"] and f != "all":  # once applied it lives under Applied, not still under Kept / New / Skipped
+        return False
     return j["listed"] and (f == "all" or j["status"] == f)
 
 
@@ -509,7 +511,8 @@ def search_set_status(cfg, job_id, status):
     db = jobsearch.connect(cfg)
     row = jobsearch.set_status(cfg, db, job_id, status)
     db.execute("UPDATE jobs SET seen=1 WHERE id=?", (job_id,))
-    if status == "kept" and not row.get("inbox_id"):
+    in_inbox = bool(row.get("inbox_id")) and any(i["id"] == row["inbox_id"] for i in read_inbox())
+    if status == "kept" and not in_inbox:  # new keep, or kept again after its inbox entry was removed
         m = cfg["_matcher"].match(row["title"], row["description"])
         site = jobsearch.site_name(row["url"]) or row["source"]
         fit = "" if m["fit"] is None else f" · fit {m['fit']}%"
