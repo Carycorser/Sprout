@@ -688,7 +688,7 @@ def search_jobs(cfg, status):
         status = "new"
     jobs = [j for j in _all_jobs(cfg) if _in_filter(j, status)]
     for j in jobs:
-        j["site"] = jobsearch.site_name(j["url"])
+        j["site"] = jobsearch.source_label(j)
         j["match"] = cfg["_matcher"].match(j["title"], j["description"])
         j["groups"] = jobsearch.groups_for_title(cfg, j["title"])
     jobs.sort(key=lambda j: (not j["applied"], not j["tracked"], j["match"]["fit"] is not None, j["match"]["fit"] or 0, j["posted"] or ""), reverse=True)
@@ -703,7 +703,7 @@ def search_set_status(cfg, job_id, status):
     in_inbox = bool(row.get("inbox_id")) and any(i["id"] == row["inbox_id"] for i in read_inbox())
     if status == "kept" and not in_inbox:  # new keep, or kept again after its inbox entry was removed
         m = cfg["_matcher"].match(row["title"], row["description"])
-        site = jobsearch.site_name(row["url"]) or row["source"]
+        site = jobsearch.source_label(row) or row["source"]
         fit = "" if m["fit"] is None else f" · fit {m['fit']}%"
         lines = [f"Found with Sprout Search: {site} · {row['location']} · id {row['id']}{fit}"]
         for label, key in (("Have", "met"), ("Missing", "missing"), ("Check", "check")):

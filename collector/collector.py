@@ -146,6 +146,8 @@ def connect(cfg):
         db.execute("ALTER TABLE jobs ADD COLUMN inbox_id TEXT")
     if "auto_skipped" not in cols:  # 1 when tidy_old() moved an old unread job to skipped
         db.execute("ALTER TABLE jobs ADD COLUMN auto_skipped INTEGER NOT NULL DEFAULT 0")
+    if "board" not in cols:  # the board or hiring tool a Pi ad really comes from (e.g. APEC via France Travail)
+        db.execute("ALTER TABLE jobs ADD COLUMN board TEXT")
     if "seen" not in cols:  # 1 once the job has been opened, kept or skipped in Sprout
         db.execute("ALTER TABLE jobs ADD COLUMN seen INTEGER NOT NULL DEFAULT 0")
         db.execute("UPDATE jobs SET seen=1 WHERE status != 'new'")
@@ -643,9 +645,10 @@ def pi_get(cfg, path, params=None):
 
 
 def source_pi(cfg):
-    """Your Raspberry Pi's job collector (jobhub): ads it scraped from public job sites (France Travail for now),
-    found by the searches in its own config. Asks only for the days since the last search here; each ad keeps its
-    site as `source`. Free and unlimited, so it's caught up after every successful call."""
+    """Your Raspberry Pi's job collector (jobhub): ads from France Travail (with its partner boards), Meteojob and
+    company career pages, found by the searches in its own config. Asks only for the days since the last search
+    here; each ad keeps its Pi source as `source` and its real board as `board`. Free and unlimited, so it's
+    caught up after every successful call."""
     window = int(cfg["sources"].get("theirstack", {}).get("published_within_days", 7))
     db = connect(cfg)
     try:
@@ -658,8 +661,9 @@ def source_pi(cfg):
             if not isinstance(j, dict) or not j.get("id") or not j.get("title"):
                 continue
             job = {k: j.get(k) for k in ("id", "title", "company", "location", "remote", "contract", "salary_min",
-                                          "salary_max", "source", "url", "posted", "description")}
+                                          "salary_max", "source", "url", "posted", "description", "board")}
             job["source"] = job["source"] or "pi"
+            job["board"] = str(job["board"] or "")[:60]
             for k in ("company", "location", "contract", "url", "posted", "description"):
                 job[k] = job[k] or ""
             job["remote"] = job["remote"] or guess_remote(job["description"])
@@ -799,7 +803,7 @@ def fetch(cfg, only=None, enforce_limit=False):
                 filtered += 1
                 print(f"[{name}] dropped {job['id']}: location '{job.get('location')}' is outside the search area")
             row = {f: job.get(f) for f in ("id", "title", "company", "location", "remote", "contract",
-                                           "salary_min", "salary_max", "source", "url", "posted", "description")}
+                                           "salary_min", "salary_max", "source", "url", "posted", "description", "board")}
             row.update(status="removed" if outside else "new", score=score(job, crit), dedupe_key=key, status_changed=today,
                        fetched=datetime.now().isoformat(timespec="seconds"))  # date and time, for "where you left off"
             cols = ",".join(row)
@@ -963,6 +967,7 @@ KNOWN_SITES = {
     "adzuna": "Adzuna", "talent": "Talent.com", "jobijoba": "Jobijoba", "regionsjob": "RegionsJob",
     "workday": "Workday", "myworkdayjobs": "Workday", "smartrecruiters": "SmartRecruiters", "lever": "Lever",
     "greenhouse": "Greenhouse", "teamtailor": "Teamtailor", "taleo": "Taleo", "successfactors": "SuccessFactors",
+    "directemploi": "Direct Emploi", "pmejob": "PMEJob", "talentplug": "TalentPlug", "xtramile": "Xtramile",
 }
 
 
@@ -976,6 +981,22 @@ def site_name(url):
         if p in KNOWN_SITES:
             return KNOWN_SITES[p]
     return ".".join(parts[-2:]) if len(parts) >= 2 else host
+
+
+def source_label(row):
+    """Where an ad really comes from, for people: 'APEC via France Travail', 'Career site (Lever)', 'LinkedIn'.
+    Pi ads carry their board; other ads are named from their link."""
+    row = dict(row)
+    board, src = (row.get("board") or "").strip(), row.get("source")
+    if not board and src == "francetravail":  # ads fetched before the Pi sent `board`: it's in the text
+        m = re.search(r"Annonce partenaire : (.+?) \(via France Travail\)", row.get("description") or "")
+        board = m.group(1).strip() if m else ""
+        board = KNOWN_SITES.get(re.sub(r"[^a-z]", "", board.lower()), board)
+    if src == "careers":
+        return f"Career site ({board})" if board else "Career site"
+    if board and src == "francetravail" and board != "France Travail":
+        return f"{board} via France Travail"
+    return board or site_name(row.get("url"))
 
 
 # --------------------------------------------------------------------------- shortlist files
@@ -999,7 +1020,7 @@ def write_shortlist(cfg, row):
     fields = {
         "id": row["id"], "title": row["title"], "company": row["company"], "location": row["location"],
         "remote": row["remote"], "contract": row["contract"], "salary": salary_text(row),
-        "source": row["source"], "site": site_name(row["url"]), "url": row["url"], "posted": row["posted"],
+        "source": row["source"], "site": source_label(row), "url": row["url"], "posted": row["posted"],
         "score": row["score"], "status": row["status"],
     }
     m = cfg["_matcher"].match(row["title"], row["description"])
