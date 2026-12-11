@@ -1053,6 +1053,11 @@ tbody tr.clickable { cursor: pointer; }
         <h2><i class="ph-fill ph-key"></i> Job search (TheirStack)</h2>
         <p class="muted small">Sprout's Search tab finds jobs through TheirStack. A free account gives 350 credits a month; each job found uses 1.</p>
         <div class="set-status" id="tsStatus"></div>
+        <label class="big-toggle">
+          <input type="checkbox" name="theirstack_enabled" role="switch">
+          <span class="track" aria-hidden="true"><span class="knob"></span></span>
+          <span><b>Use TheirStack when searching</b><span class="help">Off: Search skips it and no credits are used. The key stays saved.</span></span>
+        </label>
         <label class="field">API key
           <input id="tsKey" type="password" autocomplete="off">
           <span class="help">Find it at theirstack.com > Settings > API key. It's kept only on this computer.</span>
@@ -1068,6 +1073,11 @@ tbody tr.clickable { cursor: pointer; }
         <h2><i class="ph-fill ph-key"></i> Job search (Techmap)</h2>
         <p class="muted small">A second source: LinkedIn, HelloWork, France Travail and company career sites. The free plan gives 100 requests a month (10 jobs each). Extra requests are charged, so Sprout stops at 90.</p>
         <div class="set-status" id="tmStatus"></div>
+        <label class="big-toggle">
+          <input type="checkbox" name="techmap_enabled" role="switch">
+          <span class="track" aria-hidden="true"><span class="knob"></span></span>
+          <span><b>Use Techmap when searching</b><span class="help">Off: Search skips it and no requests are used. The key stays saved.</span></span>
+        </label>
         <label class="field">RapidAPI key
           <input id="tmKey" type="password" autocomplete="off">
           <span class="help">Subscribe to the free Basic plan of "Daily International Job Postings" on RapidAPI, then copy the X-RapidAPI-Key. It's kept only on this computer.</span>
@@ -1076,6 +1086,30 @@ tbody tr.clickable { cursor: pointer; }
           <a class="btn ghost" href="https://rapidapi.com/techmap-io-techmap-io-default/api/daily-international-job-postings/pricing" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i> Open RapidAPI</a>
           <button class="btn ghost" type="button" id="tmRemove" hidden><i class="ph ph-trash"></i> Remove key</button>
           <button class="btn primary" type="submit"><i class="ph ph-check"></i> Save key</button>
+        </div>
+      </form>
+
+      <form class="card set-card" id="piForm">
+        <h2><i class="ph-fill ph-cpu"></i> Job search (my Raspberry Pi)</h2>
+        <p class="muted small">A free source: your Raspberry Pi reads France Travail once a day and keeps the ads for 30 days. Sprout fetches them with your own key when you search. Your Criteria still filter and score them.</p>
+        <div class="set-status" id="piStatus"></div>
+        <label class="big-toggle">
+          <input type="checkbox" name="pi_enabled" role="switch">
+          <span class="track" aria-hidden="true"><span class="knob"></span></span>
+          <span><b>Use the Pi when searching</b><span class="help">Off by default. Turn it on once the address and key are saved and Test works. The key stays saved when it's off.</span></span>
+        </label>
+        <label class="field">Pi address
+          <input name="pi_url" placeholder="https://your-pi.your-tailnet.ts.net:10000" autocomplete="off" spellcheck="false">
+          <span class="help">The Pi's public address (Tailscale Funnel), with :10000 at the end. Nothing to install on this computer.</span>
+        </label>
+        <label class="field">Your key
+          <input name="pi_key" type="password" autocomplete="off">
+          <span class="help">Your own key from the Pi's config.toml ([users]). It's kept only on this computer.</span>
+        </label>
+        <div class="set-actions">
+          <button class="btn ghost" type="button" id="piRemove" hidden><i class="ph ph-trash"></i> Remove</button>
+          <button class="btn" type="button" id="piTest"><i class="ph ph-plugs-connected"></i> Test</button>
+          <button class="btn primary" type="submit"><i class="ph ph-check"></i> Save</button>
         </div>
       </form>
 
@@ -2660,11 +2694,15 @@ async function loadSearch() {
   renderSearch();
 }
 
+// Keys saved, but every source switched off in Settings.
+function allSourcesOff(m) {
+  return !(m.has_theirstack_key && m.theirstack_on !== false) && !(m.techmap && m.techmap.on) && !(m.pi && m.pi.ready);
+}
 // Search works while any source with a key has allowance left.
 function canSearch(m) {
-  const ts = m.has_theirstack_key && !(m.credits_left != null && +m.credits_left <= 0);
+  const ts = m.has_theirstack_key && m.theirstack_on !== false && !(m.credits_left != null && +m.credits_left <= 0);
   const tm = m.techmap && m.techmap.on && m.techmap.used < m.techmap.cap;
-  return !!(ts || tm);
+  return !!(ts || tm || (m.pi && m.pi.ready));
 }
 const CREDITS_PER_MONTH = 350;  // TheirStack monthly allowance: the credit meter's full bar
 function renderSearch() {
@@ -2681,12 +2719,13 @@ function renderSearch() {
     + (nFiltered ? `<span class="filter-wrap"><button class="filter-btn" id="filterBtn" aria-expanded="false" aria-controls="filterPop"><i class="ph ph-info"></i>${nFiltered} filtered out</button>
         <div class="filter-pop" id="filterPop" hidden>${filtered.map(([label, n]) => `<div><span>${label}</span><b>${n}</b></div>`).join("")}
         <button class="filter-crit" id="filterCrit">Change in Criteria</button></div></span>` : "")
-    + (!m.has_key ? `<span class="m-check"><i class="ph ph-key"></i> Add a TheirStack or Techmap key in Settings</span>` : "");
+    + (!m.has_key ? `<span class="m-check"><i class="ph ph-key"></i> Add a TheirStack or Techmap key, or set up your Pi, in Settings</span>`
+      : allSourcesOff(m) ? `<span class="m-check"><i class="ph ph-pause-circle"></i> Every source is switched off in Settings</span>` : "");
   // Credits: a meter out of the monthly TheirStack allowance.
   const credits = m.credits_left == null ? null : +m.credits_left, per = +m.jobs_per_search || 10;
   const meter = $("#creditMeter");
   meter.title = "TheirStack credits. Each job found uses 1; they renew each month.";
-  meter.hidden = credits == null;
+  meter.hidden = credits == null || m.theirstack_on === false;
   if (credits != null) {
     const top = Math.max(CREDITS_PER_MONTH, credits);
     const left = Math.floor(credits / per), low = credits < Math.max(30, per * 3);
@@ -2701,7 +2740,7 @@ function renderSearch() {
     : `<i class="ph-fill ph-warning"></i> Only ${credits} TheirStack credits left: about ${Math.max(1, Math.floor(credits / per))} more search${Math.floor(credits / per) === 1 ? "" : "es"} this month. They renew each month (theirstack.com > Billing).`;
   // Techmap: requests used this month, out of Sprout's cap.
   const tm = m.techmap, tmMeter = $("#tmMeter");
-  tmMeter.hidden = !tm;
+  tmMeter.hidden = !tm || !tm.on;
   if (tm) {
     const tmLeft = Math.max(0, tm.cap - tm.used), tmPct = Math.max(tmLeft > 0 ? 3 : 0, Math.round(100 * tmLeft / tm.cap));
     const reset = tm.reset_at ? ` Starts again ${fmt(tm.reset_at.slice(0, 10))}.` : "";
@@ -2962,21 +3001,35 @@ async function loadSettings() {
   try { settingsData = await api("/api/settings"); } catch { return; }
   const ts = settingsData.theirstack, bk = settingsData.backup;
   const st = $("#tsStatus");
-  st.className = "set-status " + (ts.has_key && !(ts.credits_left != null && +ts.credits_left <= 0) ? "good" : "warn");
-  st.innerHTML = ts.has_key
+  $("#tsForm").theirstack_enabled.checked = ts.on !== false;
+  st.className = "set-status " + (ts.has_key && ts.on === false ? "" : ts.has_key && !(ts.credits_left != null && +ts.credits_left <= 0) ? "good" : "warn");
+  st.innerHTML = ts.has_key && ts.on === false ? `<i class="ph ph-pause-circle"></i> Switched off. The key is saved; Search skips TheirStack.`
+    : ts.has_key
     ? `<i class="ph-fill ph-check-circle"></i> A key is saved on this computer.${ts.credits_left != null ? ` ${esc(ts.credits_left)} credits left (as of the last search).` : ""}`
     : `<i class="ph-fill ph-warning"></i> No key yet.`;
   $("#tsKey").value = "";
   $("#tsKey").placeholder = ts.has_key ? "Saved (paste a new one to replace it)" : "Paste your key here";
   $("#tsRemove").hidden = !ts.has_key;
   const tm = settingsData.techmap || {}, tst = $("#tmStatus");
-  tst.className = "set-status " + (tm.has_key && !(tm.cap && tm.used >= tm.cap) ? "good" : tm.has_key ? "warn" : "");
-  tst.innerHTML = tm.has_key
+  $("#tmForm").techmap_enabled.checked = tm.on !== false;
+  tst.className = "set-status " + (tm.has_key && tm.on === false ? "" : tm.has_key && !(tm.cap && tm.used >= tm.cap) ? "good" : tm.has_key ? "warn" : "");
+  tst.innerHTML = tm.has_key && tm.on === false ? `<i class="ph ph-pause-circle"></i> Switched off. The key is saved; Search skips Techmap.`
+    : tm.has_key
     ? `<i class="ph-fill ph-check-circle"></i> A key is saved on this computer.${tm.cap ? ` ${tm.used} of ${tm.cap} requests used this month.` : ""}`
     : `<i class="ph ph-info"></i> Optional. Without a key, Search uses TheirStack only.`;
   $("#tmKey").value = "";
   $("#tmKey").placeholder = tm.has_key ? "Saved (paste a new one to replace it)" : "Paste your key here";
   $("#tmRemove").hidden = !tm.has_key;
+  const pi = settingsData.pi || {}, pf = $("#piForm"), pst = $("#piStatus");
+  pf.pi_enabled.checked = !!pi.on;
+  pf.pi_url.value = pi.url || "";
+  pf.pi_key.value = "";
+  pf.pi_key.placeholder = pi.has_key ? "Saved (paste a new one to replace it)" : "Paste your key here";
+  pst.className = "set-status " + (pi.ready ? "good" : pi.on ? "warn" : "");
+  pst.innerHTML = pi.ready ? `<i class="ph-fill ph-check-circle"></i> On. Click Test to check the Pi answers.`
+    : pi.on ? `<i class="ph-fill ph-warning"></i> On, but the address or key is missing.`
+    : `<i class="ph ph-info"></i> Optional, and off.${pi.url && pi.has_key ? " Address and key are saved." : ""}`;
+  $("#piRemove").hidden = !(pi.url || pi.has_key);
 
   const ai = settingsData.ai, af = $("#aiForm");
   af.ai_tool.value = ai.tool; af.ai_path.value = ai.path || ""; af.ai_canva.checked = !!ai.canva;
@@ -3119,6 +3172,33 @@ $("#tmForm").onsubmit = e => {
 $("#tmRemove").onclick = () => {
   if (confirm("Remove the Techmap key from this computer? Search will use TheirStack only.")) putSettings({ remove_techmap_key: true }, "Key removed.");
 };
+// Source switches save as soon as they're flipped (the key fields still need their own Save).
+for (const [form, name, label] of [["#tsForm", "theirstack_enabled", "TheirStack"], ["#tmForm", "techmap_enabled", "Techmap"], ["#piForm", "pi_enabled", "The Pi"]]) {
+  $(form)[name].addEventListener("change", e => putSettings({ [name]: e.target.checked }, `${label} ${e.target.checked ? "on" : "off"}.`));
+}
+$("#piForm").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target, body = { pi_enabled: f.pi_enabled.checked, pi_url: f.pi_url.value.trim() };
+  if (f.pi_key.value.trim()) body.pi_key = f.pi_key.value.trim();
+  putSettings(body, "Pi settings saved.");
+};
+$("#piTest").onclick = async () => {
+  const f = $("#piForm"), st = $("#piStatus");
+  // Save what's typed first, so Test checks what you see.
+  const body = { pi_url: f.pi_url.value.trim() };
+  if (f.pi_key.value.trim()) body.pi_key = f.pi_key.value.trim();
+  st.className = "set-status"; st.innerHTML = `<i class="ph ph-hourglass"></i> Asking the Pi…`;
+  try {
+    if (body.pi_url || body.pi_key) await api("/api/settings", { method: "PUT", body });
+    const r = await api("/api/pi/test", { method: "POST", body: {} });
+    st.className = "set-status " + (r.ok ? "good" : "warn");
+    st.innerHTML = `<i class="ph-fill ${r.ok ? "ph-check-circle" : "ph-warning"}"></i> ${esc(r.message)}`;
+    f.pi_key.value = "";
+  } catch (err) { st.className = "set-status warn"; st.innerHTML = `<i class="ph-fill ph-warning"></i> ${esc(err.message)}`; }
+};
+$("#piRemove").onclick = () => {
+  if (confirm("Remove the Pi's address and key from this computer, and stop using it?")) putSettings({ remove_pi: true, pi_enabled: false }, "Pi removed.");
+};
 $("#bkForm").addEventListener("input", e => { if (e.target.name === "backup_dir") $("#bkForm").where.value = "custom"; });
 $("#bkForm").onsubmit = e => {
   e.preventDefault();
@@ -3247,7 +3327,7 @@ $("#runSearch").onclick = async () => {
   if (btn.classList.contains("busy")) return;
   const run = ++searchRun, m = searchMeta || {};
   // The button names each step while it runs (the server answers once, so the steps are paced, not measured).
-  const steps = [m.has_theirstack_key && "Asking TheirStack…", m.techmap?.on && "Asking Techmap…", "Matching with your CV…"].filter(Boolean);
+  const steps = [m.has_theirstack_key && m.theirstack_on !== false && "Asking TheirStack…", m.techmap?.on && "Asking Techmap…", m.pi?.ready && "Asking your Pi…", "Matching with your CV…"].filter(Boolean);
   btn.disabled = true;
   setSearchBtn(btn, `<i class="ph ph-spinner spin"></i> <span class="lbl">${steps[0]}</span>`, "busy");
   let i = 0;

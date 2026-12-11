@@ -49,11 +49,12 @@ def load_config():
     if SECRETS_PATH.exists():
         secrets = json.loads(SECRETS_PATH.read_text(encoding="utf-8"))
     # Environment variables win over secrets.json.
-    for key in ("THEIRSTACK_API_KEY", "TECHMAP_RAPIDAPI_KEY"):
+    for key in ("THEIRSTACK_API_KEY", "TECHMAP_RAPIDAPI_KEY", "PI_JOBS_URL", "PI_JOBS_KEY"):
         if os.environ.get(key):
             secrets[key] = os.environ[key]
     cfg["_secrets"] = secrets
     cfg.setdefault("sources", {}).setdefault("techmap", {"enabled": True})  # configs from before Techmap
+    cfg["sources"].setdefault("pi", {"enabled": False})  # configs from before the Pi source: off until switched on
     cfg["_db"] = Path(cfg.get("db_path") or DEFAULT_DB)
     sl = cfg.get("shortlist_dir")
     cfg["_shortlist"] = (HERE / sl).resolve() if sl else None  # empty = no shortlist files (Sprout inbox is used)
@@ -606,6 +607,71 @@ def source_techmap(cfg):
     return list(jobs.values())
 
 
+PI_TIMEOUT = 20  # seconds; the Pi answers from its own database, so a slow answer means it's unreachable
+
+
+def pi_settings(cfg):
+    """The Pi's address and this person's key, from secrets.json (or PI_JOBS_URL / PI_JOBS_KEY)."""
+    s = cfg["_secrets"]
+    url = (s.get("PI_JOBS_URL") or "").strip().rstrip("/")
+    if url and "://" not in url:
+        url = "http://" + url
+    return url, (s.get("PI_JOBS_KEY") or "").strip()
+
+
+def pi_get(cfg, path, params=None):
+    """GET from the Pi's job collector (jobhub). Raises SkipSource when it's not set up or can't be reached."""
+    url, key = pi_settings(cfg)
+    if not url or not key:
+        raise SkipSource("no PI_JOBS_URL / PI_JOBS_KEY")
+    full = url + path + ("?" + urllib.parse.urlencode(params) if params else "")
+    req = urllib.request.Request(full, headers={"X-API-Key": key, "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=PI_TIMEOUT) as resp:
+            return json.loads(resp.read() or b"null")
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            raise SkipSource("the Pi refused the key (check PI_JOBS_KEY)") from None
+        if e.code == 429:
+            raise SkipSource("the Pi is refusing requests for a while (too many wrong keys or requests); try later") from None
+        raise SkipSource(f"the Pi answered HTTP {e.code}") from None
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        reason = getattr(e, "reason", e)
+        raise SkipSource(f"the Pi at {url} didn't answer ({reason}). Is the Pi on, and is the address right?") from None
+    except ValueError:
+        raise SkipSource(f"the Pi at {url} didn't send JSON: is that the right address?") from None
+
+
+def source_pi(cfg):
+    """Your Raspberry Pi's job collector (jobhub): ads it scraped from public job sites (France Travail for now),
+    found by the searches in its own config. Asks only for the days since the last search here; each ad keeps its
+    site as `source`. Free and unlimited, so it's caught up after every successful call."""
+    window = int(cfg["sources"].get("theirstack", {}).get("published_within_days", 7))
+    db = connect(cfg)
+    try:
+        since = source_since(db, "pi", window)
+        data = pi_get(cfg, "/jobs", {"since": since})
+        if not isinstance(data, list):
+            raise SkipSource("the Pi's answer isn't a list of jobs: update jobhub on the Pi?")
+        jobs = []
+        for j in data:
+            if not isinstance(j, dict) or not j.get("id") or not j.get("title"):
+                continue
+            job = {k: j.get(k) for k in ("id", "title", "company", "location", "remote", "contract", "salary_min",
+                                          "salary_max", "source", "url", "posted", "description")}
+            job["source"] = job["source"] or "pi"
+            for k in ("company", "location", "contract", "url", "posted", "description"):
+                job[k] = job[k] or ""
+            job["remote"] = job["remote"] or guess_remote(job["description"])
+            jobs.append(job)
+        kv_set(db, "pi_caught_up", date.today().isoformat())
+        db.commit()
+        print(f"[pi] {len(jobs)} ads since {since}")
+        return jobs
+    finally:
+        db.close()
+
+
 def source_sample(cfg):
     """Built-in test ads, re-dated to today so they pass the date filter."""
     jobs = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
@@ -618,7 +684,7 @@ class SkipSource(Exception):
     pass
 
 
-SOURCES = {"theirstack": source_theirstack, "techmap": source_techmap, "sample": source_sample}
+SOURCES = {"theirstack": source_theirstack, "techmap": source_techmap, "pi": source_pi, "sample": source_sample}
 
 
 # --------------------------------------------------------------------------- filtering and scoring
@@ -820,6 +886,15 @@ def get_settings(cfg):
         "has_theirstack_key": bool(cfg["_secrets"].get("THEIRSTACK_API_KEY")),
         "title_suggestions": title_suggestions(),
     }
+
+
+def set_source_enabled(name, on):
+    """Switch one source on or off in config.json (e.g. the Pi, from Settings)."""
+    if not CONFIG_PATH.exists():
+        load_config()  # writes the default config.json first
+    raw = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    raw.setdefault("sources", {}).setdefault(name, {})["enabled"] = bool(on)
+    CONFIG_PATH.write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def save_settings(data):

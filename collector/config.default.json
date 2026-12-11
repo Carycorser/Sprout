@@ -204,6 +204,9 @@
       "max_requests_per_run": 3,
       "monthly_request_cap": 90
     },
+    "pi": {
+      "enabled": false
+    },
     "sample": {
       "enabled": false
     }
