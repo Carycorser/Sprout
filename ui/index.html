@@ -8,6 +8,18 @@
 <link rel="icon" type="image/png" href="/icons/icon-32.png">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <meta name="theme-color" content="#d6537a">
+<script>
+// Theme: "system" (follow Windows), "light" or "dark". Set before paint so there's no flash.
+(() => {
+  const mq = matchMedia("(prefers-color-scheme: dark)");
+  const pick = () => { let t = "system"; try { t = localStorage.getItem("sproutTheme") || "system"; } catch {} return t; };
+  window.applyTheme = (t = pick()) => {
+    document.documentElement.dataset.theme = t === "system" ? (mq.matches ? "dark" : "light") : t;
+  };
+  mq.addEventListener("change", () => applyTheme());
+  applyTheme();
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
@@ -33,8 +45,7 @@
   --r-input: 12px;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme="dark"] {
     --bg: #17131a;
     --surface: #201b24;
     --surface-2: #2a232f;
@@ -47,7 +58,6 @@
     --accent-soft-2: #55304a;
     --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .25);
     color-scheme: dark;
-  }
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -283,8 +293,7 @@ i.bump { display: inline-block; }
   --blossom: #f5b1c4; --blossom-dark: #ee93ae; --blossom-light: #fcd3de;
   --fruit: #f19a5b; --soil: #b98a62; --scene-shadow: rgb(110 70 40 / .16); --stars: 0;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+:root[data-theme="dark"] {
     --sky-1: #2b2140; --sky-2: #4a3150; --sun: #f6e3bd; --cloud: #5a4565;
     --hill-back: #3c5844; --hill-front: #4a6c4c; --hill-edge: #3e5e41;
     --trunk: #8a5e42; --trunk-dark: #6f4a33;
@@ -292,7 +301,6 @@ i.bump { display: inline-block; }
     --pine: #3f8155; --pine-light: #5d9e6a;
     --blossom: #e79ab2; --blossom-dark: #d87f9b; --blossom-light: #f2bccd;
     --scene-shadow: rgb(0 0 0 / .25); --stars: .85;
-  }
 }
 .forest { padding: 0; overflow: hidden; margin-bottom: 18px; }
 .forest-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px 22px 4px; flex-wrap: wrap; }
@@ -300,12 +308,42 @@ i.bump { display: inline-block; }
 .forest-stats { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .forest svg { display: block; width: 100%; height: auto; }
 .forest .scene-wrap { margin: 10px 12px 12px; border-radius: 14px; overflow: hidden; }
+:root { --bfly: 1; }
+:root[data-theme="dark"] { --bfly: 0; }
+.forest .bfly { opacity: var(--bfly); }
+.forest .ffly { opacity: var(--stars); }
+.forest .petal { opacity: 0; }
+.forest .shoot { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .sway { animation: sway 4.5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
   .pop { animation: grow-pop .9s cubic-bezier(.34, 1.56, .64, 1); transform-box: fill-box; transform-origin: 50% 100%; }
+  /* calm ambient life: everything slow, small and out of step */
+  .breeze { animation: breeze var(--d, 7s) ease-in-out var(--dl, 0s) infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  .drift { animation: drift var(--d, 60s) ease-in-out var(--dl, 0s) infinite alternate; }
+  .glow { animation: glow 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .twinkle { animation: twinkle var(--d, 3s) ease-in-out var(--dl, 0s) infinite; }
+  .nod { animation: nod var(--d, 3.5s) ease-in-out var(--dl, 0s) infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  .flutter-path { animation: flutter-path var(--d, 26s) ease-in-out var(--dl, 0s) infinite; }
+  .flutter-bob { animation: flutter-bob 2.4s ease-in-out infinite; }
+  .wing { animation: wing .32s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 100% 50%; }
+  .wing.r { transform-origin: 0 50%; }
+  .ffly circle { animation: firefly var(--d, 9s) ease-in-out var(--dl, 0s) infinite; }
+  .forest .petal { animation: petal var(--d, 11s) linear var(--dl, 0s) infinite; transform-box: fill-box; transform-origin: center; }
+  .forest .shoot { animation: shoot var(--d, 23s) ease-out var(--dl, 0s) infinite; }
 }
 @keyframes sway { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
 @keyframes grow-pop { from { transform: scale(.55); } to { transform: scale(1); } }
+@keyframes breeze { 0%, 100% { transform: rotate(-.7deg); } 50% { transform: rotate(.9deg); } }
+@keyframes drift { from { transform: translateX(-30px); } to { transform: translateX(40px); } }
+@keyframes glow { 0%, 100% { transform: scale(1); opacity: .3; } 50% { transform: scale(1.12); opacity: .42; } }
+@keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@keyframes nod { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes flutter-path { 0% { transform: translate(0, 0); } 25% { transform: translate(140px, -30px); } 50% { transform: translate(260px, 10px); } 75% { transform: translate(120px, 25px); } 100% { transform: translate(0, 0); } }
+@keyframes flutter-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes wing { from { transform: scaleX(1); } to { transform: scaleX(.3); } }
+@keyframes firefly { 0%, 100% { opacity: .1; transform: translate(0, 0); } 30% { opacity: 1; } 50% { opacity: .9; transform: translate(14px, -10px); } 80% { opacity: .2; transform: translate(-6px, -4px); } }
+@keyframes shoot { 0% { opacity: 0; transform: translate(0, 0); } 1% { opacity: 1; } 4%, 100% { opacity: 0; transform: translate(-260px, 90px); } }
+@keyframes petal { 0% { opacity: 0; transform: translate(0, 0) rotate(0); } 10% { opacity: .9; } 80% { opacity: .8; } 100% { opacity: 0; transform: translate(-70px, 90px) rotate(260deg); } }
 
 /* ---------- my cv ---------- */
 .cv { display: grid; grid-template-columns: 230px 1fr; gap: 18px; align-items: start; }
@@ -392,6 +430,8 @@ td .role { color: var(--muted); font-size: 13px; }
   padding: 9px 12px; border-radius: 10px; cursor: pointer; text-align: left; }
 .act-item:hover, .act-item:focus-visible { background: var(--accent-soft); color: var(--accent); }
 .act-item i { font-size: 16px; }
+.act-item.act-undo { color: var(--muted); }
+.act-item.act-undo:not(:first-child) { border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; margin-top: 2px; padding-top: 10px; }
 @media (prefers-reduced-motion: no-preference) {
   .act-menu { transition: opacity .16s, transform .22s var(--ease-out), overlay .22s allow-discrete, display .22s allow-discrete; opacity: 0; transform: translateY(-6px) scale(.97); transform-origin: top right; }
   .act-menu:popover-open { opacity: 1; transform: none; }
@@ -419,9 +459,7 @@ dialog form { padding: 24px; display: grid; gap: 14px; }
 
 /* ---------- search ---------- */
 :root { --good: #2f8f6b; --good-soft: #e3f3ec; --warn: #a77b0c; --warn-soft: #fbf1d6; --bad: #c2453f; --bad-soft: #fbe5e3; }
-@media (prefers-color-scheme: dark) {
-  :root { --good: #6fcfa6; --good-soft: #1f3a30; --warn: #e6c25a; --warn-soft: #3a3120; --bad: #f08a84; --bad-soft: #3e2424; }
-}
+:root[data-theme="dark"] { --good: #6fcfa6; --good-soft: #1f3a30; --warn: #e6c25a; --warn-soft: #3a3120; --bad: #f08a84; --bad-soft: #3e2424; }
 .search-page { max-width: 1480px; margin: 0 auto; }
 .search-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--accent-soft); border-color: var(--accent-soft-2); margin-bottom: 14px; }
 .search-bar .info { display: grid; gap: 8px; }
@@ -625,6 +663,7 @@ dialog.desc-dlg[open] { display: flex; flex-direction: column; }
 .radio-row { display: flex; align-items: baseline; gap: 8px; font-weight: 600; cursor: pointer; }
 .radio-row input { width: auto; accent-color: var(--accent); }
 .radio-row .help { display: block; word-break: break-all; }
+.theme-row { display: flex; gap: 22px; flex-wrap: wrap; }
 .bk-list summary { cursor: pointer; font-weight: 700; font-size: 14px; }
 .bk-list div { margin-top: 8px; line-height: 1.8; }
 .sort-pick { width: auto; padding: 6px 10px; font-size: 13px; border-radius: 999px; }
@@ -864,6 +903,17 @@ tbody tr.clickable { cursor: pointer; }
   <section class="view" id="view-settings">
     <div class="settings">
       <h1>Settings</h1>
+
+      <div class="card set-card">
+        <h2><i class="ph-fill ph-palette"></i> Appearance</h2>
+        <div class="field">Theme
+          <div class="theme-row">
+            <label class="radio-row"><input type="radio" name="theme" value="system"> <span>Same as Windows</span></label>
+            <label class="radio-row"><input type="radio" name="theme" value="light"> <span>Light</span></label>
+            <label class="radio-row"><input type="radio" name="theme" value="dark"> <span>Dark</span></label>
+          </div>
+        </div>
+      </div>
 
       <form class="card set-card" id="tsForm">
         <h2><i class="ph-fill ph-key"></i> Job search (TheirStack)</h2>
@@ -1205,6 +1255,8 @@ const TOAST = {
   rejected: ["Their loss. The right one is still out there.", "Not this one. Onwards and upwards!"],
   ghosted: ["Letting it go. More room for better ones."],
   reopen: ["Back in play!"],
+  declined: ["Your call, and a good one to have. Onwards."],
+  withdrew: ["Good call. Your time matters too."],
   saved: ["Saved."],
   movedApplied: ["Applied! Moved to your Tracker. Well done.", "Sent! It's in your Tracker now."],
   added: ["Added to your inbox. Ready when you are."],
@@ -1604,14 +1656,16 @@ const ACTIONS = {
   rejected: { label: "Rejected", icon: "ph-x", patch: () => ({ Status: "Rejected", "Last Update": today(), "Follow-up Date": "" }) },
   ghosted:  { label: "No reply", icon: "ph-ghost", patch: () => ({ Status: "Ghosted", "Last Update": today(), "Follow-up Date": "" }) },
   reopen:   { label: "Reopen", icon: "ph-arrow-counter-clockwise", patch: () => ({ Status: "Applied", "Last Update": today(), "Follow-up Date": addDays(today(), 7) }) },
+  declined: { label: "Declined offer", icon: "ph-hand-waving", patch: () => ({ Status: "Withdrawn", "Last Update": today(), "Follow-up Date": "" }) },
+  withdrew: { label: "I withdrew", icon: "ph-sign-out", patch: () => ({ Status: "Withdrawn", "Last Update": today(), "Follow-up Date": "" }) },
 };
 function nextActions(a) {
   switch (a.Status) {
     case "To Apply": return ["applied"];
-    case "Applied": return ["followed", "heard", "interview", "rejected", "ghosted"];
-    case "Heard Back": return ["interview", "followed", "rejected"];
-    case "Interviewing": return ["thanks", "interview", "offer", "rejected"];
-    case "Offer": return [];
+    case "Applied": return ["followed", "heard", "interview", "rejected", "ghosted", "withdrew"];
+    case "Heard Back": return ["interview", "followed", "rejected", "withdrew"];
+    case "Interviewing": return ["thanks", "interview", "offer", "rejected", "withdrew"];
+    case "Offer": return ["declined", "rejected"];
     default: return ["reopen"];
   }
 }
@@ -1621,11 +1675,13 @@ function actionButtons(a, compact) {
   let ks = nextActions(a);
   const btn = (k, cls = "btn tiny") => `<button class="${cls}" data-act="${k}" data-id="${esc(a.ID)}"><i class="ph ${ACTIONS[k].icon}"></i> ${ACTIONS[k].label}</button>`;
   if (compact) return `<div class="actions">${ks.slice(0, 2).map(k => btn(k)).join("")}</div>`;
-  const undo = undos[a.ID] && Date.now() - undos[a.ID].t < UNDO_MS
-    ? `<button class="btn tiny ghost" data-undo="${esc(a.ID)}" title="Undo Applied"><i class="ph ph-arrow-counter-clockwise"></i> Undo</button>` : "";
+  const u = undos[a.ID], uLabel = u ? `Undo ${ACTIONS[u.k]?.label || "last step"}` : "";
+  const undo = u && Date.now() - u.t < UNDO_MS
+    ? `<button class="btn tiny ghost" data-undo="${esc(a.ID)}" title="${esc(uLabel)}"><i class="ph ph-arrow-counter-clockwise"></i> Undo</button>` : "";
+  const undoItem = u ? `<button class="act-item act-undo" data-undo="${esc(a.ID)}"><i class="ph ph-arrow-counter-clockwise"></i> ${esc(uLabel)}</button>` : "";
   const out = ks.filter(k => OUTSIDE.includes(k)), rest = ks.filter(k => !OUTSIDE.includes(k)), mid = "act-" + a.ID;
-  const menu = rest.length ? `<button class="btn tiny icon ghost act-more" popovertarget="${esc(mid)}" aria-label="More next steps" title="More next steps"><i class="ph-bold ph-dots-three"></i></button>
-    <div class="act-menu" id="${esc(mid)}" popover>${rest.map(k => btn(k, "act-item")).join("")}</div>` : "";
+  const menu = rest.length || undoItem ? `<button class="btn tiny icon ghost act-more" popovertarget="${esc(mid)}" aria-label="More next steps" title="More next steps"><i class="ph-bold ph-dots-three"></i></button>
+    <div class="act-menu" id="${esc(mid)}" popover>${rest.map(k => btn(k, "act-item")).join("")}${undoItem}</div>` : "";
   return `<div class="actions">${undo}${out.map(k => btn(k)).join("")}${menu}</div>`;
 }
 // Place an open ⋯ menu under its button (right-aligned), flipping above it near the bottom of the window.
@@ -1636,17 +1692,19 @@ document.addEventListener("toggle", e => {
   m.style.left = Math.max(8, b.right - m.offsetWidth) + "px";
   m.style.top = (b.bottom + 6 + h > innerHeight ? b.top - 6 - h : b.bottom + 6) + "px";
 }, true);
-// Undo for Applied: in the toast, and in the job's row and popup for 10 minutes (until another action on it).
-const undos = {};
+// Undo for every next step: in the toast, as a button in the row and popup for 10 minutes,
+// and in the ⋯ menu until the next step on that job. Kept in this browser so it survives a refresh.
+const undos = (() => { try { return JSON.parse(localStorage.getItem("sproutUndos")) || {}; } catch { return {}; } })();
+const saveUndos = () => { try { localStorage.setItem("sproutUndos", JSON.stringify(undos)); } catch {} };
 const UNDO_MS = 10 * 60 * 1000;
 async function undoApp(id) {
   const u = undos[id]; if (!u) return;
-  delete undos[id];
+  delete undos[id]; saveUndos();
   const back = await api(`/api/applications/${id}`, { method: "PATCH", body: { ...u.prev, "Last Update": today() } });
   apps = apps.map(a => a.ID === id ? back : a);
   render();
 }
-async function patchApp(id, patch, kind, icon, undoable = false) {
+async function patchApp(id, patch, kind, icon, undoKey = "") {
   const before = apps.find(a => a.ID === id) || {};
   const prev = Object.fromEntries(Object.keys(patch).map(k => [k, before[k] ?? ""]));
   const row = await api(`/api/applications/${id}`, { method: "PATCH", body: patch });
@@ -1654,9 +1712,9 @@ async function patchApp(id, patch, kind, icon, undoable = false) {
   render();
   if (!kind) return;
   toast(kind, icon);
-  if (!undoable) return;
+  if (!undoKey) return;
   // Undo puts back exactly the fields this action changed.
-  undos[id] = { prev, t: Date.now() }; render();
+  undos[id] = { prev, t: Date.now(), k: undoKey }; saveUndos(); render();
   setTimeout(() => { if (undos[id] && Date.now() - undos[id].t >= UNDO_MS) { delete undos[id]; render(); } }, UNDO_MS + 100);
   const t = $("#toast"), u = document.createElement("button");
   u.className = "btn tiny ghost"; u.style.color = "inherit"; u.textContent = "Undo";
@@ -1673,21 +1731,20 @@ async function runAction(k, id, btn) {
     dlg.onclose = () => {
       if (dlg.returnValue !== "ok") return;
       const d = dlg.querySelector("[name=d]").value;
-      patchApp(id, { Status: "Interviewing", "Interview Date": d, "Last Update": today(), "Follow-up Date": addDays(d, 1) }, "interview", "ph-star");
+      patchApp(id, { Status: "Interviewing", "Interview Date": d, "Last Update": today(), "Follow-up Date": addDays(d, 1) }, "interview", "ph-star", "interview");
     };
     return;
   }
-  const icons = { applied: "ph-flower-tulip", offer: "ph-confetti", rejected: "ph-heart", ghosted: "ph-ghost" };
+  const icons = { applied: "ph-flower-tulip", offer: "ph-confetti", rejected: "ph-heart", ghosted: "ph-ghost", declined: "ph-hand-waving", withdrew: "ph-sign-out" };
   if (k === "applied") celebrateApplied(btn);
   if (k === "offer" && btn && motionOK()) confetti(center(btn), 140);
-  await patchApp(id, ACTIONS[k].patch(), k, icons[k] || "ph-heart", k === "applied");
+  await patchApp(id, ACTIONS[k].patch(), k, icons[k] || "ph-heart", k);
   if (k === "applied" || k === "offer") stampStatus(id);
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.undo) { $("#toast").hidden = true; undoApp(b.dataset.undo); }
-  if (b.dataset.act) { b.closest("[popover]")?.hidePopover(); delete undos[b.dataset.id]; runAction(b.dataset.act, b.dataset.id, b); }
+  if (b.dataset.undo) { b.closest("[popover]")?.hidePopover(); $("#toast").hidden = true; undoApp(b.dataset.undo); }  if (b.dataset.act) { b.closest("[popover]")?.hidePopover(); delete undos[b.dataset.id]; saveUndos(); runAction(b.dataset.act, b.dataset.id, b); }
   if (b.dataset.go) showTab(b.dataset.go);
   if (b.dataset.openjob) openJob(b.dataset.openjob);
 });
@@ -2151,7 +2208,7 @@ const PER_TREE = 10;
 const KINDS = ["round", "pine", "cherry", "fruit", "round", "cherry", "pine"];
 const ROWS = [{ y: 250, s: 1.2, cap: 7 }, { y: 214, s: .88, cap: 9 }, { y: 194, s: .68, cap: 12 }, { y: 180, s: .54, cap: 15 }];
 const STAGE_NAMES = ["Seed", "Sprout", "Sprout", "Seedling", "Sapling", "Sapling", "Young tree", "Young tree", "Tree", "Big tree"];
-let prevApplied = null;
+let prevApplied = null, lastForest = "";
 const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const F = v => `style="fill:${v}"`;
 const leafE = (cx, cy, rx, ry, rot, v) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${cx} ${cy})" ${F(v)}/>`;
@@ -2192,6 +2249,14 @@ function plant(kind, stage) {
 const cloud = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" ${F("var(--cloud)")} opacity=".9"><circle cx="0" cy="0" r="16"/><circle cx="20" cy="-9" r="21"/><circle cx="42" cy="0" r="16"/><rect x="0" y="-2" width="42" height="18" rx="9"/></g>`;
 const tuft = (x, y) => `<path d="M${x} ${y} q 2 -9 5 0 q 2 -7 5 0 q 2 -9 5 0" style="stroke:var(--leaf-dark);fill:none" stroke-width="2" stroke-linecap="round"/>`;
 const flowerDot = (x, y) => `<circle cx="${x}" cy="${y}" r="3.2" ${F("var(--blossom-dark)")}/><circle cx="${x}" cy="${y}" r="1.3" ${F("var(--sun)")}/>`;
+// ambient motion helpers: seeded durations and negative delays keep everything gently out of step
+const tm = (i, base, spread) => `style="--d:${(base + rnd(i) * spread).toFixed(1)}s;--dl:-${(rnd(i + 3) * base).toFixed(1)}s"`;
+const shootingStar = (x, y, i) => `<g transform="translate(${x} ${y})"><g class="shoot" ${tm(i, 20, 18)}>
+  <path d="M0 0 L54 -19" style="stroke:url(#shootGrad);fill:none" stroke-width="2" stroke-linecap="round"/><circle r="2" ${F("var(--sun)")}/></g></g>`;
+const nodding = (i, inner) => `<g class="nod" ${tm(i, 3, 2)}>${inner}</g>`;
+const butterfly = (x, y, i, col) => `<g transform="translate(${x} ${y})" class="bfly"><g class="flutter-path" ${tm(i, 24, 10)}><g class="flutter-bob"><g transform="scale(1.5)">
+  <ellipse class="wing" cx="-4" cy="0" rx="4.5" ry="3.6" ${F(col)}/><ellipse class="wing r" cx="4" cy="0" rx="4.5" ry="3.6" ${F(col)}/>
+  <ellipse cx="0" cy="0" rx="1.1" ry="3" ${F("var(--trunk-dark)")}/></g></g></g></g>`;
 
 function renderForest() {
   const n = apps.filter(a => a["Date Applied"]).length;
@@ -2214,24 +2279,34 @@ function renderForest() {
   // the growing plant is always drawn last so bigger trees never hide it
   const drawRow = ri => spots.filter(p => ri === "growing" ? p.i === full : p.ri === ri && p.i !== full).sort((a, b) => a.y - b.y).map(p => {
     const growing = p.i === full;
-    const cls = growing ? `sway${grew ? " pop" : ""}` : "";
-    return `<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${p.s.toFixed(3)})"><g class="${cls}">${plant(KINDS[p.i % KINDS.length], growing ? stage : 10)}</g></g>`;
+    const cls = growing ? `sway${grew ? " pop" : ""}` : "breeze";
+    const style = growing ? "" : tm(p.i + 20, 6, 4);
+    return `<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${p.s.toFixed(3)})"><g class="${cls}" ${style}>${plant(KINDS[p.i % KINDS.length], growing ? stage : 10)}</g></g>`;
   }).join("");
+  // a few petals drift off the front-most cherry trees
+  const petals = spots.filter(p => p.i !== full && KINDS[p.i % KINDS.length] === "cherry" && p.ri <= 1).slice(0, 3).map((p, k) =>
+    `<ellipse class="petal" cx="${(p.x + (rnd(p.i + 7) - .3) * 30 * p.s).toFixed(1)}" cy="${(p.y - 95 * p.s).toFixed(1)}" rx="3" ry="1.8" ${F("var(--blossom-light)")} ${tm(p.i + 40 + k, 10, 6)}/>`).join("");
 
-  $("#forestScene").innerHTML = `<svg viewBox="0 0 1000 280" role="img" aria-label="Your forest: ${full} grown trees and one growing">
-    <defs><linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky-1)"/><stop offset="1" style="stop-color:var(--sky-2)"/></linearGradient></defs>
+  const html = `<svg viewBox="0 0 1000 280" role="img" aria-label="Your forest: ${full} grown trees and one growing">
+    <defs><linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--sky-1)"/><stop offset="1" style="stop-color:var(--sky-2)"/></linearGradient>
+      <linearGradient id="shootGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="54" y2="-19"><stop offset="0" style="stop-color:var(--sun)"/><stop offset="1" style="stop-color:var(--sun);stop-opacity:0"/></linearGradient></defs>
     <rect width="1000" height="280" style="fill:url(#skyGrad)"/>
-    <circle cx="880" cy="64" r="46" ${F("var(--sun)")} opacity=".3"/><circle cx="880" cy="64" r="30" ${F("var(--sun)")}/>
-    <g style="opacity:var(--stars);fill:var(--sun)">${[[60, 30], [240, 22], [330, 70], [420, 28], [640, 64], [700, 20], [960, 120], [520, 100], [90, 110]].map(([x, y], k) => `<circle cx="${x}" cy="${y}" r="${k % 3 ? 1.6 : 2.4}"/>`).join("")}</g>
-    ${cloud(150, 62, 1)}${cloud(560, 44, .8)}${cloud(740, 92, .6)}
+    <circle class="glow" cx="880" cy="64" r="46" ${F("var(--sun)")} opacity=".3"/><circle cx="880" cy="64" r="30" ${F("var(--sun)")}/>
+    <g style="opacity:var(--stars);fill:var(--sun)">${[[60, 30], [240, 22], [330, 70], [420, 28], [640, 64], [700, 20], [960, 120], [520, 100], [90, 110]].map(([x, y], k) => `<circle class="twinkle" ${tm(k + 60, 2.5, 2.5)} cx="${x}" cy="${y}" r="${k % 3 ? 1.6 : 2.4}"/>`).join("")}</g>
+    <g style="opacity:var(--stars)">${shootingStar(720, 26, 110)}${shootingStar(430, 18, 113)}</g>
+    <g class="drift" style="--d:70s;--dl:-20s">${cloud(150, 62, 1)}</g><g class="drift" style="--d:55s;--dl:-40s">${cloud(560, 44, .8)}</g><g class="drift" style="--d:85s;--dl:-10s">${cloud(740, 92, .6)}</g>
     <path d="M0 196 Q 180 150 380 182 T 760 172 T 1000 168 L1000 280 L0 280 Z" ${F("var(--hill-back)")}/>
     ${drawRow(3)}${drawRow(2)}${drawRow(1)}
     <path d="M0 232 Q 250 210 500 228 T 1000 220 L1000 280 L0 280 Z" ${F("var(--hill-front)")}/>
     <path d="M0 232 Q 250 210 500 228 T 1000 220" style="stroke:var(--hill-edge);fill:none" stroke-width="3" opacity=".6"/>
-    ${drawRow(0)}${drawRow("growing")}
-    ${tuft(60, 262)}${tuft(330, 270)}${tuft(610, 266)}${tuft(930, 260)}
-    ${flowerDot(110, 258)}${flowerDot(124, 266)}${flowerDot(470, 268)}${flowerDot(705, 256)}${flowerDot(860, 270)}
+    ${drawRow(0)}${drawRow("growing")}${petals}
+    ${[[60, 262], [330, 270], [610, 266], [930, 260]].map(([x, y], k) => `<g class="breeze" ${tm(k + 70, 4, 3)}>${tuft(x, y)}</g>`).join("")}
+    ${[[110, 258], [124, 266], [470, 268], [705, 256], [860, 270]].map(([x, y], k) => nodding(k + 80, `<path d="M${x} ${y + 9} V${y}" style="stroke:var(--leaf-dark)" stroke-width="1.5"/>${flowerDot(x, y)}`)).join("")}
+    ${butterfly(220, 150, 90, "var(--blossom)")}${butterfly(600, 170, 91, "var(--sun)")}
+    <g class="ffly" ${F("var(--sun)")}>${[[150, 200], [300, 230], [520, 190], [690, 225], [850, 200]].map(([x, y], k) => `<circle cx="${x}" cy="${y}" r="2.2" ${tm(k + 100, 7, 5)}/>`).join("")}</g>
   </svg>`;
+  // only redraw when the scene changed, so the ambient animations don't jump on every refresh
+  if (html !== lastForest) { $("#forestScene").innerHTML = html; lastForest = html; }
 
   $("#forestMsg").textContent = "It grows a little with every application you send.";
   $("#forestStats").innerHTML = "";
@@ -3237,6 +3312,12 @@ $("#homeJobs").addEventListener("click", e => {
 $("#homeSearch").onclick = () => $("#runSearch").click();
 
 function render() { renderForest(); renderHome(); renderTracker(); renderInbox(); renderCV(); renderHomeJobs(); if (jobId) { renderJobHead(); if (!jobDirty && !$("#jdBody").contains(document.activeElement)) renderJobBody(); } }
+// Appearance: theme lives in this browser only (no server setting needed)
+document.querySelectorAll('input[name="theme"]').forEach(r => {
+  let cur = "system"; try { cur = localStorage.getItem("sproutTheme") || "system"; } catch {}
+  r.checked = r.value === cur;
+  r.onchange = () => { try { localStorage.setItem("sproutTheme", r.value); } catch {} applyTheme(r.value); };
+});
 loadSearch();
 window.addEventListener("focus", load);  // pick up changes Claude made to the files
 loadLinkedin();

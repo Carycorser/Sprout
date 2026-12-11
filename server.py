@@ -107,7 +107,9 @@ def read_apps():
         return []
     with CSV_PATH.open(encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
-    return [{c: (r.get(c) or "") for c in COLUMNS} | {k: v for k, v in r.items() if k and k not in COLUMNS} for r in rows]
+    rows = [{c: (r.get(c) or "") for c in COLUMNS} | {k: v for k, v in r.items() if k and k not in COLUMNS} for r in rows]
+    sync_history(rows, "file")  # picks up status changes made outside Sprout (e.g. by the AI)
+    return rows
 
 
 def write_apps(rows):
@@ -122,6 +124,85 @@ def write_apps(rows):
     for r in rows:
         w.writerow({k: r.get(k, "") for k in COLUMNS + extra})
     CSV_PATH.write_text(buf.getvalue(), encoding="utf-8", newline="\n")
+    sync_history(rows, "app")
+
+
+# ---------- history.csv (stage history, for Insights) ----------
+# One line per status change. The tracker only holds each job's current status; this keeps the path
+# it took. Sprout is the only writer: on every tracker write ("app") and read ("file": a change made
+# outside Sprout, e.g. by the AI) it compares each row's Status with its last logged one.
+# Going back to the previous status on the same day counts as an undo and removes the last line.
+HISTORY = DATA / "history.csv"
+HIST_COLS = ["When", "ID", "Company", "Role", "Status", "Via"]
+_hist_lock = threading.Lock()
+
+
+def read_history():
+    if not HISTORY.exists():
+        return []
+    with HISTORY.open(encoding="utf-8-sig", newline="") as f:
+        return [{c: (r.get(c) or "") for c in HIST_COLS} for r in csv.DictReader(f)]
+
+
+def _write_history(events):
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=HIST_COLS, lineterminator="\n")
+    w.writeheader()
+    w.writerows(events)
+    HISTORY.write_text(buf.getvalue(), encoding="utf-8", newline="\n")
+
+
+def _is_date(s):
+    return bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", s or ""))
+
+
+def _backfill(rows):
+    """First run: rebuild a best-guess history from the dates already in the tracker."""
+    events = []
+    for r in rows:
+        ev = lambda when, st: events.append({"When": when, "ID": r["ID"], "Company": r["Company"], "Role": r["Role"], "Status": st, "Via": "backfill"})
+        added, applied, iv, last = (r.get(k, "") for k in ("Date Added", "Date Applied", "Interview Date", "Last Update"))
+        st = r.get("Status") or "To Apply"
+        if _is_date(added) and (not applied or added < applied):
+            ev(added, "To Apply")
+        if _is_date(applied):
+            ev(applied, "Applied")
+        if _is_date(iv) and st in ("Offer", "Rejected", "Withdrawn"):
+            ev(min(iv, last) if _is_date(last) else iv, "Interviewing")
+        prev = [e for e in events if e["ID"] == r["ID"]]
+        if not prev or prev[-1]["Status"] != st:
+            when = last if _is_date(last) else (prev[-1]["When"] if prev else (added if _is_date(added) else date.today().isoformat()))
+            ev(when, st)
+    return events
+
+
+def sync_history(rows, via):
+    try:
+        with _hist_lock:
+            if not HISTORY.exists():
+                _write_history(_backfill(rows))
+                return
+            events = read_history()
+            by_id = {}
+            for e in events:
+                by_id.setdefault(e["ID"], []).append(e)
+            now = datetime.now().isoformat(timespec="minutes")
+            changed = False
+            for r in rows:
+                st, mine = r.get("Status", ""), by_id.get(r.get("ID", ""), [])
+                if not st or not r.get("ID") or (mine and mine[-1]["Status"] == st):
+                    continue
+                if len(mine) >= 2 and mine[-2]["Status"] == st and mine[-1]["When"][:10] == now[:10] and mine[-1]["Via"] != "backfill":
+                    events.remove(mine[-1])  # an undo
+                else:
+                    last = r.get("Last Update", "")
+                    when = now if via == "app" or not _is_date(last) or last == now[:10] else last
+                    events.append({"When": when, "ID": r["ID"], "Company": r.get("Company", ""), "Role": r.get("Role", ""), "Status": st, "Via": via})
+                changed = True
+            if changed:
+                _write_history(events)
+    except Exception as e:  # history must never break the tracker
+        print(f"History not updated: {e}")
 
 
 def next_id(rows):

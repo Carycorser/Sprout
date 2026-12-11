@@ -17,6 +17,8 @@ For how the app itself works (API, data formats, scripts), read `docs/SDS.md` in
   `Max 350 characters.` or `4 bullets, ~90 characters per line.` Use the words characters,
   words, bullets, lines or "characters per line" with a number, so Sprout can count them.
 - `my-data/applications.csv`: the tracker. One row per job.
+- `my-data/history.csv`: every status change, logged by Sprout for its Insights tab. Sprout writes it
+  itself (it notices your tracker edits too), so never edit it.
 - `my-data/linkedin.pdf`: the user's LinkedIn profile, saved with LinkedIn's "Save to PDF" and dropped into
   Sprout's My CV tab. Their profile link is `linkedin_url` in `my-data/settings.json`. LinkedIn pages
   can't be fetched (login wall), so never try the link: read the PDF.
@@ -62,7 +64,7 @@ For how the app itself works (API, data formats, scripts), read `docs/SDS.md` in
 When the user says "set me up" (or the master resume clearly belongs to someone else):
 1. Confirm in one line that you'll clear the previous person's data, then:
    - delete everything inside `my-data/jobs/`
-   - reset `my-data/applications.csv` to its header row only
+   - reset `my-data/applications.csv` to its header row only, and delete `my-data/history.csv`
    - reset `my-data/inbox.md` to its header text only
    - reset `my-data/learnings.md` to only the "Content & wording" rule and an empty change log
    - reset `my-data/master-resume.md` and `my-data/canva-layout.md` to empty templates (keep the headings)

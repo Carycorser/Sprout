@@ -38,6 +38,7 @@ A technical map of the code, so you don't have to scan it. For the AI's job-tail
 | File | Owner | Format / notes |
 |---|---|---|
 | `my-data/applications.csv` | user data | 17 columns (see `COLUMNS` in server.py); extra columns are kept. UTF-8, LF. Rewritten on every start to migrate the columns. |
+| `my-data/history.csv` | user data, Sprout only | Stage history for Insights: `When, ID, Company, Role, Status, Via`. One line per status change. `sync_history` runs on every `write_apps` (Via `app`, When = now) and `read_apps` (Via `file`: a change made outside Sprout, When = its Last Update or now). Going back to the previous status the same day is an undo and removes the last line. Missing file: rebuilt from the tracker's dates (Via `backfill`, approximate). Company/Role are copied so history outlives a deleted row. |
 | `my-data/inbox.md` | user data | Header, then entries split on `^---$`. Entry: `<!-- id:<hex8> added:<date> -->`, optional `## title`, `Link:`, `Company link:`, blank line, text. |
 | `my-data/master-resume.md` | user data | Split on `## ` (level 2) headings. `split_master`/`join_master` round-trip the text exactly. |
 | `my-data/canva-layout.md` | user data | `## Resume` / `## Cover letter` sections, one `### Box` each, with the limit text under it. Parsed by `read_layout` + `parse_limit`. |
@@ -88,7 +89,8 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 ## Concurrency and consistency
 - **No locks on the files.** Every write re-reads the file, changes it in memory and rewrites the
   whole file. This is how changes made by the AI (or by hand) survive. Last writer wins, so if you
-  add code, re-read right before you write.
+  add code, re-read right before you write. Exception: `history.csv` has a thread lock
+  (`_hist_lock`), since every tracker read can append to it.
 - The UI calls `load()` on window `focus` to pick up outside edits. It polls `/api/ai` every 3 s
   while a run is busy.
 - Only one AI run at a time: a queue with one worker thread (`_ai_loop`). The runs' state is kept
