@@ -12,8 +12,11 @@ import re
 import secrets
 import shutil
 import sqlite3
+import subprocess
 import sys
-from datetime import date
+import threading
+import time
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from pathlib import Path
@@ -340,7 +343,7 @@ def begin_from_inbox(inbox_id, data):
 
 
 # ---------- job search (collector/) ----------
-# The Search tab: fetch ads from TheirStack, match them against master-resume.md, keep or skip.
+# The Search tab: fetch ads from TheirStack and Techmap, match them against master-resume.md, keep or skip.
 # Keeping a job adds it to inbox.md, so "process the inbox" tailors it like any other posting.
 
 sys.path.insert(0, str(ROOT / "collector"))
@@ -469,10 +472,22 @@ def search_meta(cfg):
         "credits_left": jobsearch.kv_get(db, "theirstack_credits_left"),
         "jobs_per_search": cfg["sources"].get("theirstack", {}).get("max_jobs_per_run", 10),
         "last_fetch": last[0] if last else None,
-        "has_key": bool(cfg["_secrets"].get("THEIRSTACK_API_KEY")),
+        "has_theirstack_key": bool(cfg["_secrets"].get("THEIRSTACK_API_KEY")),
+        "has_key": bool(cfg["_secrets"].get("THEIRSTACK_API_KEY") or cfg["_secrets"].get("TECHMAP_RAPIDAPI_KEY")),
+        "techmap": techmap_meta(cfg, db),
     }
     db.close()
     return meta
+
+
+def techmap_meta(cfg, db):
+    """Techmap's monthly request meter: None when there's no key."""
+    if not cfg["_secrets"].get("TECHMAP_RAPIDAPI_KEY"):
+        return None
+    used, cap = jobsearch.techmap_used(cfg, db)
+    q = jobsearch.techmap_quota(db)
+    return {"used": used, "cap": cap, "reset_at": (q or {}).get("reset_at"),
+            "on": cfg["sources"].get("techmap", {}).get("enabled", True) is not False}
 
 
 def search_jobs(cfg, status):
@@ -580,6 +595,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json(settings_view())
         elif p == ["api", "linkedin"]:
             self._json(linkedin_view())
+        elif p == ["api", "ai"]:
+            st = read_settings()
+            self._json({"runs": AI_RUNS, "tool": st["ai_tool"], "name": AI_TOOLS[st["ai_tool"]],
+                        "found": bool(find_cli(st["ai_tool"], st["ai_path"]))})
         elif p == ["api", "linkedin", "pdf"]:
             if not LINKEDIN_PDF.exists():
                 return self._json({"error": "No LinkedIn PDF yet."}, 404)
@@ -664,7 +683,7 @@ class Handler(BaseHTTPRequestHandler):
             cfg = search_cfg()
             if p == ["api", "search", "fetch"]:
                 try:
-                    results = jobsearch.fetch(cfg, data.get("source"))  # no daily cap: TheirStack credits are the only limit
+                    results = jobsearch.fetch(cfg, data.get("source"))  # no daily cap: TheirStack credits and Techmap's monthly cap are the limits
                 except jobsearch.LimitReached as e:
                     return self._json({"error": str(e)}, 429)
                 return self._json({"results": results, "meta": search_meta(cfg)})
@@ -682,6 +701,12 @@ class Handler(BaseHTTPRequestHandler):
         if len(p) == 4 and p[:2] == ["api", "inbox"] and p[3] == "begin":
             row = begin_from_inbox(p[2], data)
             return self._json(row if row else {"error": "That posting is no longer in the inbox."}, 201 if row else 404)
+        if len(p) == 4 and p[:2] == ["api", "applications"] and p[3] == "ai":
+            if not any(r["ID"] == p[2] for r in read_apps()):
+                return self._json({"error": "not found"}, 404)
+            return self._json(ai_start(p[2]), 202)
+        if p == ["api", "ai", "test"]:
+            return self._json(ai_test(data.get("tool") if data.get("tool") in AI_TOOLS else "claude", str(data.get("path") or "").strip().strip('"')))
         if len(p) == 4 and p[:2] == ["api", "applications"] and p[3] == "folder":
             rows = read_apps()
             row = next((r for r in rows if r["ID"] == p[2]), None)
@@ -743,9 +768,165 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"error": "not found"}, 404)
 
 
+# ---------- AI tailoring ("Begin with AI") ----------
+# Runs Claude Code (claude -p) or Codex (codex exec) in the background on one tracker row: it fills the
+# job folder's resume.md / cover-letter.md / notes.md and that row, following AGENTS.md. One run at a
+# time (a queue), so two runs never edit applications.csv together. State is kept in memory; each run's
+# output goes to <job folder>/.ai-log.txt.
+
+AI_TOOLS = {"claude": "Claude Code", "codex": "Codex"}
+AI_TIMEOUT = 15 * 60
+AI_RUNS = {}            # tracker row ID -> {"state": queued|running|done|error, ...}
+_ai_queue, _ai_lock, _ai_worker = [], threading.Lock(), None
+
+
+def find_cli(tool, override=""):
+    """Full path of the AI's command-line tool, or None. Sprout starts silently at login, so besides
+    PATH it also looks where the installers put it."""
+    if override:
+        return override if Path(override).is_file() else None
+    found = shutil.which(tool)
+    if found:
+        return found
+    home = Path.home()
+    places = [home / ".local" / "bin" / f"{tool}.exe", home / ".local" / "bin" / tool, home / f".{tool}" / "bin" / f"{tool}.exe"]
+    if os.environ.get("APPDATA"):
+        places.insert(0, Path(os.environ["APPDATA"]) / "npm" / f"{tool}.cmd")
+    if os.environ.get("LOCALAPPDATA"):
+        places.append(Path(os.environ["LOCALAPPDATA"]) / "Programs" / tool / f"{tool}.exe")
+    return next((str(c) for c in places if c.is_file()), None)
+
+
+def ai_prompt(row, canva):
+    folder = row["Folder"]
+    canva_line = ("Also build Canva copies as in AGENTS.md step 5. Nobody can approve a preview: make the copies "
+                  "(never edit the template) and put their links in notes.md and the row's Notes."
+                  if canva else "Do not touch Canva.")
+    return f"""You were started in the background by Sprout's "Begin with AI" button. Nobody can answer you:
+never ask questions, decide sensibly, and write anything uncertain into notes.md.
+
+Tailor the application for tracker row ID {row['ID']} in applications.csv: {row.get('Company') or '?'} - {row.get('Role') or '?'}.
+Its folder is {folder}; the posting is in {folder}/posting.md.
+
+Follow AGENTS.md ("Rules" and "Steps for each job"), learnings.md if it exists, and canva-layout.md:
+- Write the tailored text into {folder}/resume.md and {folder}/cover-letter.md: one "## <Box name>" per
+  Canva box (keep the headings already there), only the text for that box under each.
+- Fill {folder}/notes.md: fit score, matched keywords, gaps, 2-3 interview talking points.
+- Update row {row['ID']} in applications.csv (Fit (1-5), Location, Salary, Contact, Notes if useful).
+  Don't add a row and don't change its Status or dates. Re-read the file right before editing it.
+- Don't edit inbox.md or master-resume.md, or files outside the folder except applications.csv and learnings.md.
+- {canva_line}
+
+End with a 3-line summary: fit score, top gaps, anything the user should check."""
+
+
+def ai_command(tool, exe, canva):
+    if tool == "claude":
+        tools = "Read,Edit,Write,Glob,Grep,WebFetch" + (",mcp__claude_ai_Canva" if canva else "")
+        return [exe, "-p", "--permission-mode", "acceptEdits", "--allowedTools", tools,
+                "--no-session-persistence", "--output-format", "text"]
+    return [exe, "exec", "--full-auto", "--skip-git-repo-check", "-"]  # prompt from stdin
+
+
+def _boxes_filled(folder):
+    layout = read_layout()
+    doc = read_doc(folder / DOC_FILES["resume"], layout["resume"])
+    return any(b["body"].strip() for b in doc["boxes"])
+
+
+def _ai_env():
+    """Sprout's environment minus Claude Code's own session markers: if Sprout was started from inside a
+    Claude Code terminal, the child would otherwise refuse to run ("nested session")."""
+    session = {"CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "CLAUDE_CODE_SESSION_ID"}
+    return {k: v for k, v in os.environ.items() if k not in session}
+
+
+def _ai_run(row_id):
+    st = read_settings()
+    tool = st["ai_tool"]
+    run = AI_RUNS[row_id]
+    run.update(state="running", started=datetime.now().isoformat(timespec="seconds"))
+    row = next((r for r in read_apps() if r["ID"] == row_id), None)
+    if not row:
+        return run.update(state="error", message="This job is no longer in the Tracker.")
+    exe = find_cli(tool, st["ai_path"])
+    if not exe:
+        return run.update(state="error", message=f"{AI_TOOLS[tool]} isn't installed on this computer (or Sprout can't find it). "
+                                                  "See Settings > AI assistant.")
+    folder = job_folder(row)
+    if not folder or not folder.is_dir():
+        rows = read_apps()
+        row = next(r for r in rows if r["ID"] == row_id)
+        row["Folder"] = create_job_folder(row)
+        write_apps(rows)
+        folder = job_folder(row)
+    canva = st["ai_canva"] and tool == "claude"
+    log = folder / ".ai-log.txt"
+    try:
+        p = subprocess.run(ai_command(tool, exe, canva), input=ai_prompt(row, canva), capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", cwd=ROOT, timeout=AI_TIMEOUT, env=_ai_env(),
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        out = (p.stdout or "") + ("\n--- errors ---\n" + p.stderr if p.stderr.strip() else "")
+        code = p.returncode
+    except subprocess.TimeoutExpired as e:
+        out, code = f"Stopped after {AI_TIMEOUT // 60} minutes.\n{e.stdout or ''}", -1
+    except OSError as e:
+        out, code = f"Couldn't start {exe}: {e}", -1
+    log.write_text(f"{datetime.now():%Y-%m-%d %H:%M} {AI_TOOLS[tool]} (exit {code})\n\n{out}", encoding="utf-8")
+    tail = "\n".join(l for l in out.strip().splitlines()[-6:])
+    run["finished"] = datetime.now().isoformat(timespec="seconds")
+    if code == 0 and _boxes_filled(folder):
+        run.update(state="done", message=tail)
+    elif code == 0:
+        run.update(state="error", message="The AI finished but left the CV boxes empty.\n" + tail)
+    else:
+        run.update(state="error", message=tail or f"{AI_TOOLS[tool]} stopped with exit code {code}.")
+
+
+def _ai_loop():
+    global _ai_worker
+    while True:
+        with _ai_lock:
+            if not _ai_queue:
+                _ai_worker = None
+                return
+            row_id = _ai_queue.pop(0)
+        try:
+            _ai_run(row_id)
+        except Exception as e:  # never leave a run stuck on "running"
+            AI_RUNS[row_id].update(state="error", message=f"Sprout error: {e}")
+
+
+def ai_start(row_id):
+    global _ai_worker
+    with _ai_lock:
+        if AI_RUNS.get(row_id, {}).get("state") in ("queued", "running"):
+            return AI_RUNS[row_id]
+        tool = read_settings()["ai_tool"]
+        AI_RUNS[row_id] = {"state": "queued", "tool": AI_TOOLS[tool], "queued": datetime.now().isoformat(timespec="seconds")}
+        _ai_queue.append(row_id)
+        if _ai_worker is None:
+            _ai_worker = threading.Thread(target=_ai_loop, daemon=True)
+            _ai_worker.start()
+        return AI_RUNS[row_id]
+
+
+def ai_test(tool, path):
+    exe = find_cli(tool, path)
+    if not exe:
+        return {"ok": False, "message": f"{AI_TOOLS[tool]} not found."}
+    try:
+        p = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return {"ok": p.returncode == 0, "message": (p.stdout or p.stderr).strip()[:200], "path": exe}
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "message": str(e), "path": exe}
+
+
 # ---------- settings (Settings tab) ----------
 SETTINGS_PATH = ROOT / "settings.json"  # personal: backup choices for this computer
-SETTINGS_DEFAULTS = {"backup_enabled": True, "backup_dir": "", "backup_keep": 30, "linkedin_url": ""}
+SETTINGS_DEFAULTS = {"backup_enabled": True, "backup_dir": "", "backup_keep": 30, "linkedin_url": "",
+                     "ai_tool": "claude", "ai_path": "", "ai_canva": False}
 LINKEDIN_PDF = ROOT / "linkedin.pdf"  # her profile, saved with LinkedIn's More > Save to PDF
 
 
@@ -795,11 +976,13 @@ def settings_view():
     base = backup_dir()
     dates = sorted((d.name for d in base.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name)), reverse=True) \
         if base.is_dir() else []
-    credits = None
+    credits = techmap = None
     if jobsearch:
         try:
-            db = jobsearch.connect(search_cfg())
+            cfg = search_cfg()
+            db = jobsearch.connect(cfg)
             credits = jobsearch.kv_get(db, "theirstack_credits_left")
+            techmap = techmap_meta(cfg, db)
             db.close()
         except Exception:
             pass
@@ -807,6 +990,9 @@ def settings_view():
         "backup": {**st, "auto_dir": str(auto_backup_dir()), "dir_in_use": str(base), "dates": dates[:60],
                    "last": dates[0] if dates else None},
         "theirstack": {"has_key": bool(read_secrets().get("THEIRSTACK_API_KEY")), "credits_left": credits},
+        "techmap": {"has_key": bool(read_secrets().get("TECHMAP_RAPIDAPI_KEY")), **(techmap or {})},
+        "ai": {"tool": st["ai_tool"], "path": st["ai_path"], "canva": st["ai_canva"],
+               "found": {t: find_cli(t, st["ai_path"] if st["ai_tool"] == t else "") for t in AI_TOOLS}},
     }
 
 
@@ -824,15 +1010,22 @@ def save_settings(data):
                 raise ValueError("Give the full folder path, e.g. D:\\Sprout backups")
             path.mkdir(parents=True, exist_ok=True)  # OSError -> reported to the user
         st["backup_dir"] = d
+    if data.get("ai_tool") in AI_TOOLS:
+        st["ai_tool"] = data["ai_tool"]
+    if "ai_path" in data:
+        st["ai_path"] = str(data["ai_path"] or "").strip().strip('"')
+    if "ai_canva" in data:
+        st["ai_canva"] = bool(data["ai_canva"])
     write_settings(st)
-    key = str(data.get("theirstack_api_key") or "").strip()
-    if key or data.get("remove_theirstack_key"):
-        sec = read_secrets()
-        if key:
-            sec["THEIRSTACK_API_KEY"] = key
-        else:
-            sec.pop("THEIRSTACK_API_KEY", None)
-        secrets_path().write_text(json.dumps(sec, indent=2) + "\n", encoding="utf-8")
+    for field, name in (("theirstack", "THEIRSTACK_API_KEY"), ("techmap", "TECHMAP_RAPIDAPI_KEY")):
+        key = str(data.get(f"{field}_api_key") or "").strip()
+        if key or data.get(f"remove_{field}_key"):
+            sec = read_secrets()
+            if key:
+                sec[name] = key
+            else:
+                sec.pop(name, None)
+            secrets_path().write_text(json.dumps(sec, indent=2) + "\n", encoding="utf-8")
     return settings_view()
 
 

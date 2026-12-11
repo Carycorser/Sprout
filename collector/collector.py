@@ -45,10 +45,11 @@ def load_config():
     if SECRETS_PATH.exists():
         secrets = json.loads(SECRETS_PATH.read_text(encoding="utf-8"))
     # Environment variables win over secrets.json.
-    for key in ("FT_CLIENT_ID", "FT_CLIENT_SECRET", "ADZUNA_APP_ID", "ADZUNA_APP_KEY", "THEIRSTACK_API_KEY"):
+    for key in ("THEIRSTACK_API_KEY", "TECHMAP_RAPIDAPI_KEY"):
         if os.environ.get(key):
             secrets[key] = os.environ[key]
     cfg["_secrets"] = secrets
+    cfg.setdefault("sources", {}).setdefault("techmap", {"enabled": True})  # configs from before Techmap
     cfg["_db"] = Path(cfg.get("db_path") or DEFAULT_DB)
     sl = cfg.get("shortlist_dir")
     cfg["_shortlist"] = (HERE / sl).resolve() if sl else None  # empty = no shortlist files (Sprout inbox is used)
@@ -144,7 +145,26 @@ def connect(cfg):
         db.execute("ALTER TABLE jobs ADD COLUMN seen INTEGER NOT NULL DEFAULT 0")
         db.execute("UPDATE jobs SET seen=1 WHERE status != 'new'")
         db.commit()
+    if kv_get(db, "dedupe_version") != DEDUPE_VERSION:
+        rekey_jobs(db)
     return db
+
+
+def rekey_jobs(db):
+    """Give saved jobs the current dedupe_key. A new, unread job that now matches one fetched earlier
+    was shown twice: it's moved to removed (hidden, and not fetched again)."""
+    first = {}
+    for r in db.execute("SELECT id, company, title, status, seen FROM jobs ORDER BY fetched, id").fetchall():
+        key = dedupe_key(dict(r))
+        db.execute("UPDATE jobs SET dedupe_key=? WHERE id=?", (key, r["id"]))
+        if not key:
+            continue
+        if key in first and r["status"] == "new" and not r["seen"]:
+            db.execute("UPDATE jobs SET status='removed', status_changed=? WHERE id=?", (date.today().isoformat(), r["id"]))
+            print(f"[dedupe] {r['id']} is the same job as {first[key]}: hidden")
+        first.setdefault(key, r["id"])
+    kv_set(db, "dedupe_version", DEDUPE_VERSION)
+    db.commit()
 
 
 def tidy_old(cfg, db):
@@ -174,9 +194,21 @@ def fetches_today(db):
     return db.execute("SELECT COUNT(*) FROM fetches WHERE substr(at,1,10)=?", (date.today().isoformat(),)).fetchone()[0]
 
 
+COMPANY_NOISE = {"groupe", "group", "france", "sas", "sasu", "sarl", "sa", "eurl", "sca", "inc", "ltd", "llc",
+                 "gmbh", "holding", "the", "le", "la", "les", "et", "de", "du", "des"}
+DEDUPE_VERSION = "2"  # bump when dedupe_key changes, so saved jobs get the new key
+
+
+def company_key(name):
+    """'GROUPE RESTALLIANCE' and 'Restalliance', 'Manpower France' and 'Manpower' -> the same key."""
+    words = re.findall(r"[a-z0-9]+", fold(name))
+    kept = [w for w in words if w not in COMPANY_NOISE]
+    return "".join(kept or words)
+
+
 def dedupe_key(job):
     """Same company + same title = same job, whichever source it came from."""
-    company = re.sub(r"[^a-z0-9]", "", fold(job.get("company")))
+    company = company_key(job.get("company"))
     title = re.sub(r"\(?\s*[hf]\s*/\s*[hf]\s*\)?", " ", fold(job.get("title")))  # drop "H/F"
     title = re.sub(r"[^a-z0-9]", "", title)
     return f"{company}|{title}" if company else ""
@@ -200,27 +232,6 @@ def guess_remote(text):
     if re.search(r"teletravail|hybride|hybrid|remote", t):
         return "hybrid"
     return "unknown"
-
-
-def parse_ft_salary(label):
-    """'Annuel de 40000.0 Euros à 50000.0 Euros sur 12.0 mois' -> (40000, 50000)."""
-    if not label:
-        return None, None
-    t = fold(label).replace(",", ".")
-    nums = [float(n) for n in re.findall(r"\d+(?:\.\d+)?", t)]
-    months = 12.0
-    m = re.search(r"sur (\d+(?:\.\d+)?) mois", t)
-    if m:
-        months = float(m.group(1))
-        nums = nums[: -1] if nums and nums[-1] == months else nums
-    if not nums or "horaire" in t:
-        return None, None
-    if t.startswith("mensuel"):
-        nums = [n * months for n in nums]
-    elif nums and max(nums) < 1000:  # "40 k€" style
-        nums = [n * 1000 for n in nums]
-    lo, hi = int(min(nums[:2])), int(max(nums[:2]))
-    return lo, hi
 
 
 def thousands(n):
@@ -264,94 +275,6 @@ def parse_salary_text(text):
 # --------------------------------------------------------------------------- sources
 # Each source returns a list of dicts with the jobs-table fields (no status/score/fetched).
 
-def source_france_travail(cfg):
-    s = cfg["_secrets"]
-    if not (s.get("FT_CLIENT_ID") and s.get("FT_CLIENT_SECRET")):
-        raise SkipSource("no FT_CLIENT_ID / FT_CLIENT_SECRET")
-    opts = cfg["sources"]["france-travail"]
-    token = http_json(
-        # New token host (the old entreprise.francetravail.fr endpoint had an incident in Dec 2026).
-        "https://authentification-partenaire.francetravail.io/connexion/oauth2/access_token?realm=%2Fpartenaire",
-        data={
-            "grant_type": "client_credentials",
-            "client_id": s["FT_CLIENT_ID"],
-            "client_secret": s["FT_CLIENT_SECRET"],
-            "scope": "api_offresdemploiv2 o2dsoffre",
-        },
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
-    )["access_token"]
-    auth = {"Authorization": f"Bearer {token}"}
-    jobs = {}
-    for kw in cfg["criteria"]["keywords"]:
-        params = {"motsCles": kw, "range": "0-149", "publieeDepuis": str(opts.get("published_within_days", 7))}
-        for k in ("departement", "commune", "distance", "typeContrat"):
-            if opts.get(k):
-                params[k] = opts[k]
-        url = "https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search?" + urllib.parse.urlencode(params)
-        try:
-            data = http_json(url, headers=auth)
-        except urllib.error.HTTPError as e:
-            if e.code == 204:  # no results
-                continue
-            raise
-        for r in data.get("resultats", []):
-            desc = r.get("description", "")
-            lo, hi = parse_ft_salary((r.get("salaire") or {}).get("libelle"))
-            jid = "ft-" + r["id"]
-            jobs[jid] = {
-                "id": jid,
-                "title": r.get("intitule", ""),
-                "company": (r.get("entreprise") or {}).get("nom", ""),
-                "location": (r.get("lieuTravail") or {}).get("libelle", ""),
-                "remote": guess_remote(desc),
-                "contract": r.get("typeContrat", ""),
-                "salary_min": lo, "salary_max": hi,
-                "source": "france-travail",
-                "url": (r.get("origineOffre") or {}).get("urlOrigine")
-                or f"https://candidat.francetravail.fr/offres/recherche/detail/{r['id']}",
-                "posted": (r.get("dateCreation") or "")[:10],
-                "description": desc,
-            }
-    return list(jobs.values())
-
-
-def source_adzuna(cfg):
-    s = cfg["_secrets"]
-    if not (s.get("ADZUNA_APP_ID") and s.get("ADZUNA_APP_KEY")):
-        raise SkipSource("no ADZUNA_APP_ID / ADZUNA_APP_KEY")
-    opts = cfg["sources"]["adzuna"]
-    jobs = {}
-    for kw in cfg["criteria"]["keywords"]:
-        params = {
-            "app_id": s["ADZUNA_APP_ID"], "app_key": s["ADZUNA_APP_KEY"],
-            "what": kw, "results_per_page": 50,
-            "max_days_old": opts.get("published_within_days", 7),
-        }
-        if opts.get("where"):
-            params["where"] = opts["where"]
-            params["distance"] = opts.get("distance_km", 30)
-        url = f"https://api.adzuna.com/v1/api/jobs/{opts.get('country', 'fr')}/search/1?" + urllib.parse.urlencode(params)
-        for r in http_json(url).get("results", []):
-            jid = f"az-{r['id']}"
-            desc = r.get("description", "")
-            contract = {"permanent": "CDI", "contract": "CDD"}.get(r.get("contract_type") or "", "")
-            jobs[jid] = {
-                "id": jid,
-                "title": r.get("title", ""),
-                "company": (r.get("company") or {}).get("display_name", ""),
-                "location": (r.get("location") or {}).get("display_name", ""),
-                "remote": guess_remote(desc),
-                "contract": contract,
-                "salary_min": int(r["salary_min"]) if r.get("salary_min") else None,
-                "salary_max": int(r["salary_max"]) if r.get("salary_max") else None,
-                "source": "adzuna",
-                "url": r.get("redirect_url", ""),
-                "posted": (r.get("created") or "")[:10],
-                "description": desc,  # Adzuna gives a snippet only; open the link for the full ad
-            }
-    return list(jobs.values())
-
-
 ACCENTS = {"a": "[aàâä]", "e": "[eéèêë]", "i": "[iîï]", "o": "[oôö]", "u": "[uùûü]", "c": "[cç]"}
 
 
@@ -366,29 +289,39 @@ def accent_pattern(name):
 MAX_CATCH_UP_DAYS = 14  # never reach further back than this, however long since the last search
 
 
-def theirstack_since(db, window_days):
-    """First day to ask for: the day of the last search that got everything on offer (returned fewer jobs
-    than its cap), so days without a search aren't lost. The first search ever looks back the whole
-    'posted in the last N days' window."""
-    since = kv_get(db, "theirstack_caught_up")
+def source_since(db, name, window_days):
+    """First day to ask a source for: the day of its last search that got everything on offer, so days
+    without a search aren't lost. The first search ever looks back the whole 'posted in the last N days' window."""
+    since = kv_get(db, f"{name}_caught_up")
     if not since:  # first search with this version: start from the last successful search, if any
-        last = db.execute("SELECT at FROM runs WHERE source='theirstack' AND error IS NULL ORDER BY at DESC LIMIT 1").fetchone()
+        last = db.execute("SELECT at FROM runs WHERE source=? AND error IS NULL ORDER BY at DESC LIMIT 1", (name,)).fetchone()
         since = last[0][:10] if last else (date.today() - timedelta(days=window_days)).isoformat()
     floor = (date.today() - timedelta(days=max(MAX_CATCH_UP_DAYS, window_days))).isoformat()
     return max(since, floor)
 
 
-def theirstack_restart_if_changed(db, body):
+def restart_if_changed(db, name, what, window_days):
     """New search criteria (titles, skip words, area, window...) are a new search: look back the whole
-    window again. Ads already fetched are still excluded, so only unseen ads cost credits."""
-    what = {k: v for k, v in body.items() if k not in ("page", "limit", "job_id_not", "discovered_at_gte", "discovered_at_max_age_days")}
+    window again. Returns True when the criteria changed."""
     stamp = hashlib.sha1(json.dumps(what, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-    old = kv_get(db, "theirstack_criteria")
-    if old != stamp:
-        if old is not None or kv_get(db, "theirstack_caught_up"):
-            kv_set(db, "theirstack_caught_up", (date.today() - timedelta(days=body["posted_at_max_age_days"])).isoformat())
-        kv_set(db, "theirstack_criteria", stamp)
-        db.commit()
+    old = kv_get(db, f"{name}_criteria")
+    if old == stamp:
+        return False
+    if old is not None or kv_get(db, f"{name}_caught_up"):
+        kv_set(db, f"{name}_caught_up", (date.today() - timedelta(days=window_days)).isoformat())
+    kv_set(db, f"{name}_criteria", stamp)
+    db.commit()
+    return True
+
+
+def theirstack_since(db, window_days):
+    return source_since(db, "theirstack", window_days)
+
+
+def theirstack_restart_if_changed(db, body):
+    """Ads already fetched are still excluded after a restart, so only unseen ads cost credits."""
+    what = {k: v for k, v in body.items() if k not in ("page", "limit", "job_id_not", "discovered_at_gte", "discovered_at_max_age_days")}
+    restart_if_changed(db, "theirstack", what, body["posted_at_max_age_days"])
 
 
 def theirstack_body(cfg, db):
@@ -480,6 +413,176 @@ def source_theirstack(cfg):
     return jobs
 
 
+TECHMAP_HOST = "daily-international-job-postings.p.rapidapi.com"
+TECHMAP_CAP = 90  # requests a month: stays under the free plan's 100, because Techmap bills extra ones rather than refusing them
+
+
+def techmap_quota(db):
+    """{'limit', 'remaining', 'reset_at'} as of the last Techmap request, or None. Past the reset time the
+    month has started again, so the stored numbers no longer count."""
+    raw = kv_get(db, "techmap_quota")
+    if not raw:
+        return None
+    q = json.loads(raw)
+    if q.get("reset_at") and datetime.now().isoformat(timespec="seconds") >= q["reset_at"]:
+        return None
+    return q
+
+
+def techmap_used(cfg, db):
+    """(requests used this month, cap). Used = the plan's allowance minus what Techmap says is left."""
+    cap = int(cfg["sources"].get("techmap", {}).get("monthly_request_cap") or TECHMAP_CAP)
+    q = techmap_quota(db)
+    if not q or q.get("limit") is None or q.get("remaining") is None:
+        return 0, cap
+    return max(0, int(q["limit"]) - int(q["remaining"])), cap
+
+
+def techmap_title_query(keywords):
+    """Titles as one OR query: comma = OR, quotes = whole phrase. '+' and a leading '-' mean AND / NOT to
+    Techmap, so they're dropped from the words themselves."""
+    parts = []
+    for k in keywords:
+        k = re.sub(r'[,"+]', " ", k).strip().lstrip("-").strip()
+        k = re.sub(r"\s+", " ", k)
+        if k:
+            parts.append(f'"{k}"' if re.search(r"[^\w]", k) else k)
+    return ",".join(parts)
+
+
+def techmap_geo(cfg, db):
+    """(lat, lng, radius_km) of the search area (the town set in Criteria), or None. The town's centre comes
+    from the free government geography API and is remembered."""
+    area = cfg["sources"].get("theirstack", {}).get("area") or {}
+    city = (area.get("city") or "").strip()
+    if not city:
+        return None
+    cached = kv_get(db, "geo:" + fold(city))
+    if cached:
+        lat, lng = json.loads(cached)
+    else:
+        q = urllib.parse.urlencode({"nom": city, "fields": "nom,centre", "boost": "population", "limit": 1})
+        found = http_json(f"{GEO_API}?{q}")
+        if not found or not found[0].get("centre"):
+            return None
+        lng, lat = found[0]["centre"]["coordinates"]
+        kv_set(db, "geo:" + fold(city), json.dumps([lat, lng]))
+        db.commit()
+    return lat, lng, max(1, min(200, int(area.get("radius_km") or 30)))
+
+
+TECHMAP_CONTRACTS = (("permanent", "CDI"), ("freelance", "freelance"), ("internship", "stage"),
+                     ("apprentice", "alternance"), ("temporary", "CDD"), ("contract", "CDD"))
+
+
+def techmap_job(r):
+    ld = r.get("jsonLD") or {}
+    types = " ".join(r.get("contractType") or []) + " " + (ld.get("employmentType") or "")
+    contract = next((c for word, c in TECHMAP_CONTRACTS if word in types.lower()), "")
+    places = [p.lower() for p in r.get("workPlace") or []]
+    desc = ld.get("description") or ""
+    remote = "remote" if "remote" in places else "hybrid" if "hybrid" in places else guess_remote(desc)
+    lo = hi = None
+    pay = ld.get("baseSalary") or {}
+    val = pay.get("value") if isinstance(pay, dict) else None
+    if isinstance(val, dict) and (pay.get("currency") or ld.get("salaryCurrency") or "").upper() == "EUR":
+        per = {"YEAR": 1, "MONTH": 12}.get((val.get("unitText") or "").upper())  # hourly/daily rates are left out
+        nums = [float(val[k]) for k in ("minValue", "maxValue", "value") if str(val.get(k) or "").replace(".", "", 1).isdigit()]
+        if per and nums:
+            lo, hi = int(min(nums) * per), int(max(nums) * per)
+    loc = ld.get("jobLocation")
+    location = r.get("city") or (loc.get("name") if isinstance(loc, dict) else "") or ""  # city is clean; the name can be a street address
+    return {
+        "id": "tm-" + str(ld.get("identifier") or hashlib.sha1((ld.get("url") or json.dumps(r, sort_keys=True)).encode()).hexdigest()[:24]),
+        "title": r.get("title") or ld.get("title") or "",
+        "company": r.get("company") or (ld.get("hiringOrganization") or {}).get("name") or "",
+        "location": location,
+        "remote": remote,
+        "contract": contract,
+        "salary_min": lo, "salary_max": hi,
+        "source": "techmap",
+        "url": ld.get("url") or "",
+        "posted": (r.get("dateCreated") or ld.get("datePosted") or "")[:10],
+        "description": desc,
+    }
+
+
+def source_techmap(cfg):
+    """Techmap (RapidAPI): LinkedIn, HelloWork, France Travail and company career-site ads. Billed per request
+    of 10 ads, and requests past the monthly allowance are charged, not refused: so every run is capped
+    (max_requests_per_run) and the month too (monthly_request_cap, under the free 100).
+    Pages are read oldest first, so ads that arrive meanwhile only add pages at the end, and a search
+    that hits its cap carries on from the next page the next time."""
+    key = (cfg["_secrets"].get("TECHMAP_RAPIDAPI_KEY") or "").strip()
+    if not key:
+        raise SkipSource("no TECHMAP_RAPIDAPI_KEY")
+    opts, crit = cfg["sources"].get("techmap", {}), cfg["criteria"]
+    window = int(cfg["sources"].get("theirstack", {}).get("published_within_days", 7))
+    per_run = max(1, int(opts.get("max_requests_per_run", 3)))
+    db = connect(cfg)
+    try:
+        params = {"title": techmap_title_query(crit["keywords"]), "isDuplicate": "false", "sort": "oldest"}
+        geo = techmap_geo(cfg, db)
+        if geo:
+            params.update(geoPointLat=f"{geo[0]:.4f}", geoPointLng=f"{geo[1]:.4f}", geoDistance=f"{geo[2]}km")
+        else:  # no area set: the whole (first) country
+            params["countryCode"] = (cfg["sources"].get("theirstack", {}).get("countries") or ["FR"])[0].lower()
+        restart = restart_if_changed(db, "techmap", params, window)
+        prog = json.loads(kv_get(db, "techmap_progress") or "null")
+        if restart or not prog:
+            prog = {"since": source_since(db, "techmap", window), "page": 1}
+        params.update(dateCreatedMin=prog["since"], dateCreatedMax=date.today().isoformat())
+        jobs, done = {}, False
+        for _ in range(per_run):
+            used, cap = techmap_used(cfg, db)
+            if used >= cap:
+                q = techmap_quota(db)
+                when = f" It starts again on {q['reset_at'][:10]}." if q and q.get("reset_at") else ""
+                if not jobs:
+                    raise SkipSource(f"monthly limit reached ({used} of {cap} requests).{when}")
+                print(f"[techmap] monthly limit reached ({used} of {cap}); stopping here")
+                break
+            url = f"https://{TECHMAP_HOST}/api/v2/jobs/search?" + urllib.parse.urlencode({**params, "page": prog["page"]})
+            req = urllib.request.Request(url, headers={"X-RapidAPI-Key": key, "X-RapidAPI-Host": TECHMAP_HOST,
+                                                       "Accept": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    data = json.loads(resp.read() or b"{}")
+                    h = resp.headers
+            except urllib.error.HTTPError as e:
+                detail = e.read()[:300].decode(errors="replace")
+                if e.code in (401, 403):
+                    raise RuntimeError("Techmap refused the key. Check TECHMAP_RAPIDAPI_KEY, and that you're "
+                                       "subscribed to the free Basic plan on RapidAPI.") from None
+                raise RuntimeError(f"Techmap HTTP {e.code}: {detail}") from None
+            if h.get("X-RateLimit-Requests-Remaining") is not None:
+                reset = int(h.get("X-RateLimit-Requests-Reset") or 0)
+                kv_set(db, "techmap_quota", json.dumps({
+                    "limit": int(h.get("X-RateLimit-Requests-Limit") or 0),
+                    "remaining": int(h["X-RateLimit-Requests-Remaining"]),
+                    "reset_at": (datetime.now() + timedelta(seconds=reset)).isoformat(timespec="seconds") if reset else None}))
+            results = data.get("result") or []
+            for r in results:
+                j = techmap_job(r)
+                jobs[j["id"]] = j
+            total = int(data.get("totalCount") or 0)
+            if not results or prog["page"] * int(data.get("pageSize") or 10) >= total:
+                done = True
+                break
+            prog["page"] += 1
+        if done:  # read everything on offer: the next search starts from today
+            kv_set(db, "techmap_caught_up", date.today().isoformat())
+            db.execute("DELETE FROM kv WHERE key='techmap_progress'")
+        else:
+            kv_set(db, "techmap_progress", json.dumps(prog))
+        db.commit()
+        used, cap = techmap_used(cfg, db)
+        print(f"[techmap] {len(jobs)} ads read, {used} of {cap} requests used this month" + ("" if done else ", more next search"))
+    finally:
+        db.close()
+    return list(jobs.values())
+
+
 def source_sample(cfg):
     """Built-in test ads, re-dated to today so they pass the date filter."""
     jobs = json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
@@ -492,8 +595,7 @@ class SkipSource(Exception):
     pass
 
 
-SOURCES = {"france-travail": source_france_travail, "adzuna": source_adzuna,
-           "theirstack": source_theirstack, "sample": source_sample}
+SOURCES = {"theirstack": source_theirstack, "techmap": source_techmap, "sample": source_sample}
 
 
 # --------------------------------------------------------------------------- filtering and scoring
@@ -574,8 +676,7 @@ def fetch(cfg, only=None, enforce_limit=False):
     today = date.today().isoformat()
     any_ran = False
     for name in names:
-        if name not in SOURCES:
-            print(f"[{name}] unknown source; choose from {', '.join(SOURCES)}")
+        if name not in SOURCES:  # e.g. a source Sprout no longer has, left in an old config.json
             continue
         try:
             found = SOURCES[name](cfg)

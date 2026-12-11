@@ -62,6 +62,28 @@ In Canva, have one CV design and one cover letter design that you like. These ar
 **templates**. Take a screenshot of each and give them to Codex. It writes down which text
 boxes there are and how much text fits in each, so everything it writes later will fit.
 
+### Step 7. Connect the job search (free keys)
+Sprout's **Search** tab finds new jobs for you from two services. Each needs its own free
+key. Use **your own** keys, not Cary's: each free plan has a monthly allowance, and sharing
+one would use up yours.
+
+**TheirStack** (LinkedIn, Indeed, Welcome to the Jungle, HelloWork…): 350 free jobs a month.
+1. Sign up free at **theirstack.com**, then go to **Settings → API key** and copy it.
+2. In Sprout: **Settings → Job search (TheirStack)**, paste the key, click **Save key**.
+
+**Techmap** (France Travail, LinkedIn, HelloWork, company websites): optional, adds about
+half as many jobs again, many you won't find elsewhere.
+1. Sign up free at **rapidapi.com**. Search for **Daily International Job Postings**, open
+   **Pricing** and subscribe to the free **Basic** plan. You may see a $0.50 card check on
+   your bank account; it's a temporary hold that disappears after a few days, not a charge.
+2. On that page, open **Endpoints** and copy your **X-RapidAPI-Key**.
+3. In Sprout: **Settings → Job search (Techmap)**, paste the key, click **Save key**.
+
+The free plan has 100 searches a month and charges for extra ones, so Sprout stops itself at
+90. The bar on the Search tab shows how many you have left. The first few searches catch up
+on the last week of jobs, then each search brings only new ones. A job found by both
+services shows only once.
+
 You're set up.
 
 ---
@@ -104,6 +126,11 @@ Only want to do one job? Paste it straight into Codex and say "tailor my CV for 
 Prefer to start one job yourself? Click **Begin** on its inbox card. Sprout moves it to your
 Tracker, makes its folder and opens the job popup with empty boxes. Fill them yourself, or ask
 Codex to tailor it: it writes straight into those boxes.
+
+Or click **Begin with AI**: the same, but Sprout asks the AI to tailor it in the background. A
+"Tailoring" pill shows in the Tracker, and after a few minutes the boxes fill in by themselves.
+Pick Claude Code or Codex in **Settings > AI assistant** (click **Test** to check it works). The AI's
+command-line tool must be installed and signed in once on this computer.
 
 ### 4. Check the text, then put it into Canva
 In the **Tracker**, click the job. A big popup shows your tailored CV and cover letter, one card

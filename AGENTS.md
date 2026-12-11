@@ -40,8 +40,13 @@ it (ChatGPT Codex reads this file automatically; Claude Code is pointed here by 
   creates the job folder with `posting.md`, `notes.md`, and `resume.md` / `cover-letter.md` holding
   the empty `## ` box headings. When you tailor a job that already has a tracker row with a Folder,
   fill in that folder's files instead of creating a new folder or row.
+  Its **Begin with AI** button (and "Tailor with AI" in the popup) does the same, then runs you in
+  the background (`claude -p` or `codex exec`, picked in Sprout's Settings) with a prompt naming the
+  tracker row and folder. In that mode nobody can answer: never ask questions, decide sensibly, put
+  anything uncertain in `notes.md`, and don't change the row's Status or dates. Sprout shows the run's
+  output from `<folder>/.ai-log.txt`.
 - `jobs/<YYYY-MM-DD>-<company>-<role>/`: one folder per job (lowercase, hyphenated).
-- Sprout's Search tab (`collector/`): finds job ads through TheirStack and compares each with
+- Sprout's Search tab (`collector/`): finds job ads through TheirStack (and Techmap, if it has a key) and compares each with
   `master-resume.md`. Jobs the user keeps there are added to `inbox.md` like any other posting. Their
   text starts with a "Found with Sprout Search: <site> · <location> · id <id> · fit N%" line and
   Have / Missing / Check lines from a keyword match: use them as hints only, and do your own fit

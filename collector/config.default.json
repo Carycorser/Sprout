@@ -199,11 +199,10 @@
       ],
       "extra_towns": []
     },
-    "adzuna": {
-      "enabled": false
-    },
-    "france-travail": {
-      "enabled": false
+    "techmap": {
+      "enabled": true,
+      "max_requests_per_run": 3,
+      "monthly_request_cap": 90
     },
     "sample": {
       "enabled": false

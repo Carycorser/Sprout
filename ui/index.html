@@ -323,12 +323,28 @@ dialog form { padding: 24px; display: grid; gap: 14px; }
 .search-page { max-width: 860px; margin: 0 auto; }
 .search-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--accent-soft); border-color: var(--accent-soft-2); margin-bottom: 14px; }
 .search-bar .info { display: grid; gap: 8px; }
-.search-stats { display: flex; flex-wrap: wrap; gap: 6px; }
-.search-stats .pill { background: var(--surface); font-size: 13px; padding: 4px 11px; font-weight: 700; }
-.search-stats .pill i { font-size: 15px; color: var(--accent); }
-.search-stats .pill.warn { background: var(--warn-soft); color: var(--warn); }
-.search-stats .pill.warn i { color: var(--warn); }
-.search-bar .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.search-bar .btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.search-bar .info { flex: 1 1 260px; }
+.btn.icon.round { width: 44px; height: 44px; border-radius: 999px; padding: 0; justify-content: center; }
+.btn.icon.round i { font-size: 19px; }
+.search-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 15px; }
+.filter-wrap { position: relative; }
+.filter-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--accent-soft-2); background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.filter-btn:hover, .filter-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.filter-pop { position: absolute; top: calc(100% + 8px); left: 0; z-index: 20; width: 290px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); display: grid; gap: 8px; font-size: 14px; }
+.filter-pop > div { display: flex; justify-content: space-between; gap: 12px; }
+.filter-crit { justify-self: start; border: 0; background: none; padding: 4px 0 0; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; }
+.filter-crit:hover { text-decoration: underline; }
+.credit-meter { flex: 0 1 230px; display: grid; gap: 6px; font-size: 14px; }
+.cm-top { display: flex; justify-content: space-between; gap: 8px; }
+.cm-bar { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; }
+.cm-bar span { display: block; height: 100%; border-radius: 999px; background: var(--good); }
+.cm-bar.low span { background: var(--warn); } .cm-bar.out span { background: var(--bad); }
+.credit-meter { cursor: help; }
+.dlg-title { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.dlg-title h2 { margin: 0; }
+#critDlg .dlg-title { position: sticky; top: 0; z-index: 2; margin: -24px -24px 0; padding: 16px 24px 10px; background: var(--surface); }
+.search-bar .credit-warn { flex-basis: 100%; margin-top: 0; }
 .btn[disabled] { opacity: .55; cursor: not-allowed; transform: none; }
 .job { margin-bottom: 12px; padding: 18px 20px; }
 .job-top { display: flex; gap: 12px; align-items: flex-start; }
@@ -353,6 +369,64 @@ dialog form { padding: 24px; display: grid; gap: 14px; }
 .job .desc { white-space: pre-wrap; font-size: 14px; margin-top: 8px; max-height: 420px; overflow: auto; color: var(--text); }
 .job-bin { margin-right: auto; color: var(--muted); }
 .job-actions { display: flex; gap: 8px; margin-top: 14px; justify-content: flex-end; flex-wrap: wrap; }
+/* Search card (jc): main | side panel, action bar under both */
+.job.jc { padding: 0; overflow: hidden; }
+.post.jc { gap: 0; }
+.jc-bar .job-bin + .btn.icon { margin-left: -6px; }
+.jc-bar .job-bin:has(+ .btn.icon) { margin-right: 0; }
+.jc-bar .job-bin + .btn.icon { margin-right: auto; }
+.job.jc.unread, .job.jc.won, .job.jc.closed { box-shadow: none; }  /* no thick left edge: the New badge and thin border say it */
+.jc-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; }
+.jc-main { padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.jc-main details { margin-top: 0; }
+.jc-head .job-title { font-size: 19px; }
+.jc-co { color: var(--text); font-weight: 700; margin-top: 2px; opacity: .85; }
+.jc-co code { font-size: 12px; background: var(--surface-2); padding: 1px 6px; border-radius: 6px; font-weight: 400; color: var(--muted); }
+.jc-facts { margin: 0; display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 4px 12px; font-size: 14px; }
+.jc-facts dt { color: var(--muted); }
+.jc-facts dd { margin: 0; font-weight: 700; }
+.jc-facts .map-link { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.jc-facts .map-link:hover { color: var(--accent); }
+.jc-skills { display: grid; gap: 8px; }
+.jc-grp { display: grid; gap: 6px; }
+.jc-lbl { font-size: 13px; font-weight: 800; color: var(--muted); }
+.jc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.jc-more:not([hidden]) { display: contents; }
+.sk { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; padding: 4px 10px; border-radius: 999px; line-height: 1.3; }
+.sk i { font-size: 13px; }
+.sk.miss { background: var(--bad-soft); color: var(--text); font-weight: 700; }
+.sk.miss i { color: var(--bad); }
+.sk.check { background: var(--warn-soft); color: var(--text); }
+.sk.check i { color: var(--warn); }
+.sk.have { background: var(--good-soft); color: var(--text); }
+.sk.have i { color: var(--good); }
+.sk.more { border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: inherit; font-weight: 700; cursor: pointer; }
+.sk.more:hover { color: var(--accent); border-color: var(--accent); }
+.jc-side { padding: 20px; border-left: 1px solid var(--line); background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); display: flex; flex-direction: column; gap: 16px; }
+.jc-desc { align-self: flex-start; margin-top: auto; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; font-size: 14px; color: var(--accent); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.jc-desc:hover { text-decoration: underline; }
+dialog.desc-dlg { width: min(760px, 94vw); max-height: 86vh; }
+dialog.desc-dlg[open] { display: flex; flex-direction: column; }
+.dd-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 20px 22px 12px; border-bottom: 1px solid var(--line); }
+.dd-head h2 { margin: 0; font-size: 19px; }
+.dd-body { padding: 18px 22px; overflow: auto; white-space: pre-wrap; font-size: 15px; line-height: 1.6; }
+.jc-groups { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: -4px; }
+.jc-fit { display: flex; flex-direction: column; color: var(--muted); }
+.jc-fit b { font-size: 42px; line-height: 1; font-weight: 800; }
+.jc-fit span { font-size: 14px; }
+.jc-fit.hi b { color: var(--good); } .jc-fit.mid b { color: var(--warn); } .jc-fit.lo b { color: var(--bad); }
+.jc-langs { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+.jc-lang { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; font-size: 14px; }
+.jc-lang > i { font-size: 16px; margin-top: 2px; }
+.jc-lang small { display: block; color: var(--muted); font-size: 13px; }
+.jc-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); }
+.jc-bar .job-bin { margin-right: auto; }
+@media (max-width: 640px) {
+  .jc-body { grid-template-columns: minmax(0, 1fr); }
+  .jc-side { border-left: 0; border-top: 1px solid var(--line); flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+  .jc-langs { border-top: 0; padding-top: 0; flex: 1; min-width: 180px; }
+  .jc-bar .jc-txt { display: none; }
+}
 .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
 .checks label { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; }
 .checks input { width: auto; }
@@ -380,6 +454,31 @@ dialog form { padding: 24px; display: grid; gap: 14px; }
 .credit-warn { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 10px 14px; border-radius: 12px;
   background: var(--warn-soft); color: var(--warn); font-weight: 700; font-size: 14px; }
 .credit-warn i { font-size: 18px; flex: none; margin-top: 1px; }
+/* Search list bar: underline tabs + quiet sort / mark-read, then one search field holding the group filter */
+.list-bar { display: grid; gap: 12px; margin-bottom: 14px; }
+.lb-tabs { display: flex; align-items: flex-end; gap: 8px 18px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.utabs { display: flex; gap: 22px; flex: 1; flex-wrap: wrap; }
+.utab { height: 44px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; color: var(--muted); font: inherit; font-weight: 800; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.utab span { font-weight: 700; font-size: 14px; opacity: .8; }
+.utab:hover { color: var(--text); }
+.utab[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.utab[aria-pressed="true"] span { color: var(--accent); opacity: 1; }
+.lb-quiet { position: relative; display: inline-flex; align-items: center; gap: 4px; height: 40px; margin-bottom: 2px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; opacity: .85; }
+.lb-quiet:hover { opacity: 1; color: var(--accent); }
+.lb-quiet select { appearance: none; -webkit-appearance: none; border: 0; background: none; color: inherit; font: inherit; padding: 0 18px 0 2px; margin-right: -16px; cursor: pointer; width: auto; box-shadow: none; outline-offset: 2px; }
+.lb-quiet select option { color: var(--text); background: var(--surface); }
+.lb-quiet .ph-caret-down { pointer-events: none; font-size: 13px; }
+.find-combo { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 8px 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.find-combo:focus-within { border-color: var(--accent); }
+.find-combo > i { color: var(--muted); font-size: 17px; }
+.find-combo input { flex: 1; min-width: 0; border: 0; background: transparent; padding: 0; font-size: 15px; outline: none; box-shadow: none; }
+.fc-sep { width: 1px; height: 24px; background: var(--line); }
+.find-combo .lb-quiet { height: 36px; margin: 0; padding: 0 8px; }
+@media (max-width: 640px) {
+  .utabs { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; gap: 18px; scrollbar-width: none; }
+  .utab { flex: none; }
+  .find-combo .lb-quiet select { max-width: 120px; }
+}
 .find-box { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
 .find-box i { color: var(--muted); }
 .find-box input { border: 0; background: transparent; padding: 6px 0; width: 160px; font-size: 13px; outline: none; box-shadow: none; }
@@ -476,6 +575,16 @@ dialog.job-dlg[open] { display: flex; flex-direction: column; }
 .jd-empty i { font-size: 44px; color: var(--accent); display: block; margin-bottom: 10px; }
 .jd-empty b { color: var(--text); display: block; font-size: 17px; margin-bottom: 6px; }
 tbody tr.clickable { cursor: pointer; }
+.ai-banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: 14px; margin-bottom: 12px;
+  background: var(--accent-soft); color: var(--text); font-weight: 700; font-size: 14px; }
+.ai-banner > i { font-size: 20px; color: var(--accent); flex: none; }
+.ai-banner.bad { background: var(--bad-soft); }
+.ai-banner.bad > i { color: var(--bad); }
+.ai-banner pre { white-space: pre-wrap; font: 400 12px/1.5 ui-monospace, monospace; margin: 6px 0; max-height: 140px; overflow: auto; }
+.pill.ai-pill { background: var(--accent-soft); color: var(--accent); }
+.pill.ai-pill.bad { background: var(--bad-soft); color: var(--bad); }
+@media (prefers-reduced-motion: no-preference) { .spin { animation: spin 2.4s linear infinite; display: inline-block; } }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- mobile ---------- */
 @media (max-width: 860px) {
@@ -571,20 +680,26 @@ tbody tr.clickable { cursor: pointer; }
       <div class="card search-bar">
         <div class="info">
           <h2>Find new jobs</h2>
-          <div class="search-stats" id="searchInfo"><span class="muted small">Loading…</span></div>
-          <div class="credit-warn" id="creditWarn" hidden></div>
+          <div class="search-line" id="searchInfo"><span class="muted small">Loading…</span></div>
         </div>
+        <div class="credit-meter" id="creditMeter" hidden></div>
+        <div class="credit-meter" id="tmMeter" hidden></div>
         <div class="btns">
-          <button class="btn" id="openCriteria"><i class="ph ph-sliders-horizontal"></i> Criteria</button>
-          <button class="btn" id="openShow"><i class="ph ph-eye"></i> Show on cards</button>
+          <button class="btn icon round" id="openCriteria" title="Criteria" aria-label="Criteria"><i class="ph ph-sliders-horizontal"></i></button>
+          <button class="btn icon round" id="openShow" title="Show on cards" aria-label="Show on cards"><i class="ph ph-eye"></i></button>
           <button class="btn primary" id="runSearch"><i class="ph ph-magnifying-glass"></i> Search now</button>
         </div>
+        <div class="credit-warn" id="creditWarn" hidden></div>
       </div>
-      <div class="toolbar"><div class="filters" id="searchFilters"></div><span class="muted small">Keep sends a job to your Inbox.</span>
-        <label class="find-box"><i class="ph ph-magnifying-glass"></i><input type="search" id="searchText" placeholder="Find in these jobs" aria-label="Find in these jobs"></label>
-        <select class="sort-pick" id="searchGroup" aria-label="Filter by title group"></select>
-        <select class="sort-pick" id="searchSort" aria-label="Sort jobs"><option value="fit">Best fit first</option><option value="newest">Newest first</option></select>
-        <button class="btn tiny" id="markAllRead" hidden><i class="ph ph-checks"></i> Mark all as read</button></div>
+      <div class="list-bar">
+        <div class="lb-tabs">
+          <div class="utabs" id="searchFilters" role="group" aria-label="Show jobs"></div>
+          <label class="lb-quiet">Sort:<select id="searchSort" aria-label="Sort jobs"><option value="fit">Best fit first</option><option value="newest">Newest first</option></select><i class="ph ph-caret-down"></i></label>
+          <button class="lb-quiet" id="markAllRead" hidden><i class="ph ph-checks"></i> Mark all read</button>
+        </div>
+        <label class="find-combo"><i class="ph ph-magnifying-glass"></i><input type="search" id="searchText" placeholder="Find in these jobs" aria-label="Find in these jobs">
+          <span class="fc-sep"></span><span class="lb-quiet"><select id="searchGroup" aria-label="Filter by title group"></select><i class="ph ph-caret-down"></i></span></label>
+      </div>
       <div id="jobList"></div>
     </div>
   </section>
@@ -621,6 +736,44 @@ tbody tr.clickable { cursor: pointer; }
           <a class="btn ghost" href="https://app.theirstack.com" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i> Open TheirStack</a>
           <button class="btn ghost" type="button" id="tsRemove" hidden><i class="ph ph-trash"></i> Remove key</button>
           <button class="btn primary" type="submit"><i class="ph ph-check"></i> Save key</button>
+        </div>
+      </form>
+
+      <form class="card set-card" id="tmForm">
+        <h2><i class="ph-fill ph-key"></i> Job search (Techmap)</h2>
+        <p class="muted small">A second source: LinkedIn, HelloWork, France Travail and company career sites. The free plan gives 100 requests a month (10 jobs each). Extra requests are charged, so Sprout stops at 90.</p>
+        <div class="set-status" id="tmStatus"></div>
+        <label class="field">RapidAPI key
+          <input id="tmKey" type="password" autocomplete="off">
+          <span class="help">Subscribe to the free Basic plan of "Daily International Job Postings" on RapidAPI, then copy the X-RapidAPI-Key. It's kept only on this computer.</span>
+        </label>
+        <div class="set-actions">
+          <a class="btn ghost" href="https://rapidapi.com/techmap-io-techmap-io-default/api/daily-international-job-postings/pricing" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i> Open RapidAPI</a>
+          <button class="btn ghost" type="button" id="tmRemove" hidden><i class="ph ph-trash"></i> Remove key</button>
+          <button class="btn primary" type="submit"><i class="ph ph-check"></i> Save key</button>
+        </div>
+      </form>
+
+      <form class="card set-card" id="aiForm">
+        <h2><i class="ph-fill ph-sparkle"></i> AI assistant</h2>
+        <p class="muted small">"Begin with AI" asks this AI to tailor the CV and cover letter in the background, using AGENTS.md. It needs the AI's command-line tool installed and signed in on this computer.</p>
+        <div class="field">Which AI
+          <label class="radio-row"><input type="radio" name="ai_tool" value="claude"> <span>Claude Code <span class="help" id="aiFound-claude"></span></span></label>
+          <label class="radio-row"><input type="radio" name="ai_tool" value="codex"> <span>Codex (ChatGPT) <span class="help" id="aiFound-codex"></span></span></label>
+        </div>
+        <label class="field">Program location (only if it isn't found)
+          <input name="ai_path" placeholder="e.g. C:\Users\you\AppData\Roaming\npm\codex.cmd">
+          <span class="help">Leave empty: Sprout looks in the usual places.</span>
+        </label>
+        <label class="big-toggle">
+          <input type="checkbox" name="ai_canva" role="switch">
+          <span class="track" aria-hidden="true"><span class="knob"></span></span>
+          <span><b>Also build a Canva copy</b><span class="help">Claude only, and only if its Canva connector works in the background. Off: you paste the text yourself.</span></span>
+        </label>
+        <div class="set-status" id="aiStatus"></div>
+        <div class="set-actions">
+          <button class="btn" type="button" id="aiTest"><i class="ph ph-plugs-connected"></i> Test</button>
+          <button class="btn primary" type="submit"><i class="ph ph-check"></i> Save</button>
         </div>
       </form>
 
@@ -764,6 +917,16 @@ tbody tr.clickable { cursor: pointer; }
   <div class="jd-body" id="jdBody"></div>
 </dialog>
 
+<!-- job ad description (Search) -->
+<dialog id="descDlg" class="desc-dlg" aria-labelledby="ddTitle">
+  <div class="dd-head">
+    <div><h2 id="ddTitle"></h2><div class="muted" id="ddCo"></div></div>
+    <button class="btn icon ghost" id="ddClose" aria-label="Close"><i class="ph ph-x"></i></button>
+  </div>
+  <div class="dd-body desc" id="ddBody"></div>
+  <div class="jc-bar" id="ddBar"></div>
+</dialog>
+
 <!-- interview date dialog -->
 <dialog id="ivDlg">
   <form method="dialog" style="gap:14px">
@@ -780,7 +943,7 @@ tbody tr.clickable { cursor: pointer; }
 <!-- search criteria dialog -->
 <dialog id="critDlg">
   <form method="dialog" id="critForm">
-    <h2>Search criteria</h2>
+    <div class="dlg-title"><h2>Search criteria</h2><button class="btn icon ghost" value="cancel" formnovalidate aria-label="Close without saving" title="Close without saving"><i class="ph ph-x"></i></button></div>
     <p class="muted small" style="margin:0">Used by the next search. Type and press Enter to add; click × to remove.</p>
     <label class="big-toggle">
       <input type="checkbox" name="hide_tracked" role="switch">
@@ -1062,7 +1225,7 @@ function renderTracker() {
     const job = a.Link ? `<a href="${esc(a.Link)}" target="_blank" rel="noopener" class="co">${esc(a.Company)}</a>` : `<span class="co">${esc(a.Company)}</span>`;
     return `<tr class="clickable" data-open="${esc(a.ID)}">
       <td>${job}<div class="role">${esc(a.Role)}${a.Location ? " · " + esc(a.Location) : ""}</div></td>
-      <td><span class="pill s-${slug(a.Status || "")}">${esc(a.Status || "?")}</span></td>
+      <td><span class="pill s-${slug(a.Status || "")}">${esc(a.Status || "?")}</span>${aiBusy(a.ID) ? ` <span class="pill ai-pill"><i class="ph ph-sparkle spin"></i> Tailoring</span>` : aiInfo.runs[a.ID]?.state === "error" ? ` <span class="pill ai-pill bad" title="Open the job for details"><i class="ph ph-warning"></i> AI failed</span>` : ""}</td>
       <td>${fmt(a["Date Applied"]) || `<span class="muted">-</span>`}</td>
       <td>${fu ? `<span class="pill ${due ? "due" : ""}">${due ? '<i class="ph-fill ph-bell-ringing"></i>' : ""}${fmt(fu)}</span>` : `<span class="muted">-</span>`}</td>
       <td>${fmt(a["Interview Date"]) || `<span class="muted">-</span>`}</td>
@@ -1137,34 +1300,57 @@ function renderInbox() {
   $("#inboxCount").textContent = posts.length;
   $("#batchBar").hidden = !posts.length;
   $("#batchCount").textContent = `${posts.length} posting${posts.length === 1 ? "" : "s"} waiting`;
-  $("#posts").innerHTML = posts.length ? posts.map(p => { const j = inboxJobs[p.id]; return `
-    <article class="card post" data-id="${esc(p.id)}">
-      <div class="post-head">
-        <div><h3>${esc(p.title || p.text.split("\n").find(l => l.trim()) || "Untitled posting").slice(0, 90)}</h3>
-          <div class="muted small">${p.added ? "Added " + fmt(p.added) : ""}${p.link ? ` · <a href="${esc(p.link)}" target="_blank" rel="noopener">Job posting</a>` : ""}${p.company_link ? ` · <a href="${esc(p.company_link)}" target="_blank" rel="noopener">Company site</a>` : ""}</div></div>
-        <div class="actions">
-          ${j ? jobPosted(j) + jobFit(j) : ""}
-          <button class="btn tiny primary" data-begin><i class="ph ph-play"></i> Begin</button>
-          <button class="btn tiny" data-applied title="Already applied somewhere else? Straight to the Tracker."><i class="ph ph-paper-plane-tilt"></i> Mark as applied</button>
-          <button class="btn tiny icon ghost" data-editpost aria-label="Edit posting"><i class="ph ph-pencil-simple"></i></button>
-          <button class="btn tiny icon ghost" data-delpost aria-label="Remove posting"><i class="ph ph-trash"></i></button>
-        </div>
-      </div>
-      ${j ? jobDetails(j) : ""}
-      <pre>${esc(j ? stripSearchHeader(p.text) : p.text)}</pre>
-      <div class="post-foot"><button class="btn tiny" data-expand><i class="ph ph-caret-down"></i> More</button></div>
-    </article>`; }).join("")
+  $("#posts").innerHTML = posts.length ? posts.map(postCard).join("")
     : `<div class="card empty"><i class="ph ph-tray"></i><b>Your inbox is empty</b>Click <b>New job posting</b> and paste one in. Add as many as you like, then let Claude tailor them in one batch.</div>`;
+}
+// Inbox card: the same layout as a Search card, with the inbox's own actions in the bottom bar.
+const postTitle = p => (p.title || p.text.split("\n").find(l => l.trim()) || "Untitled posting").slice(0, 90);
+function postCard(p) {
+  const j = inboxJobs[p.id];
+  const parts = j ? jcParts(j) : { fact: (label, html) => html ? `<dt>${label}</dt><dd>${html}</dd>` : "", facts: "", pills: "", skills: "", side: "" };
+  const site = p.company_link ? `<a class="map-link" href="${esc(p.company_link)}" target="_blank" rel="noopener">Company site</a>` : "";
+  const facts = parts.facts + parts.fact("Added", p.added ? esc(fmt(p.added)) : "") + parts.fact("Links", site);
+  const side = parts.side + (p.text.trim() ? DESC_BTN : "");
+  const link = p.link || (j && j.url) || "";
+  return `<article class="card post job jc" data-id="${esc(p.id)}">
+    <div class="jc-body">
+      <div class="jc-main">
+        <div class="jc-head">
+          <div class="job-title">${esc(j ? j.title || postTitle(p) : postTitle(p))}</div>
+          ${j ? `<div class="jc-co">${esc(j.company || "Company not stated")}</div>` : ""}
+        </div>
+        ${facts ? `<dl class="jc-facts">${facts}</dl>` : ""}
+        ${parts.skills ? `<div class="jc-skills">${parts.skills}</div>` : ""}
+      </div>
+      ${side ? `<aside class="jc-side">${side}</aside>` : ""}
+    </div>
+    <div class="jc-bar">
+      <button class="btn ghost job-bin" data-delpost title="Remove this posting from the Inbox" aria-label="Remove posting"><i class="ph ph-trash"></i><span class="jc-txt"> Remove</span></button>
+      <button class="btn icon ghost" data-editpost title="Edit posting" aria-label="Edit posting"><i class="ph ph-pencil-simple"></i></button>
+      ${link ? `<a class="btn" href="${esc(link)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i> Open ad</a>` : ""}
+      <button class="btn" data-applied title="Already applied somewhere else? Straight to the Tracker."><i class="ph ph-paper-plane-tilt"></i> Mark as applied</button>
+      <button class="btn ${aiInfo.found ? "" : "primary"}" data-begin="manual" title="Moves it to the Tracker with empty boxes to fill yourself"><i class="ph ph-play"></i> Begin</button>
+      ${aiInfo.found ? `<button class="btn primary" data-begin="ai" title="Moves it to the Tracker and lets ${esc(aiInfo.name)} tailor your CV and letter"><i class="ph ph-sparkle"></i> Begin with AI</button>` : ""}
+    </div>
+  </article>`;
 }
 $("#posts").addEventListener("click", async e => {
   const card = e.target.closest(".post"); if (!card) return;
   const id = card.dataset.id, p = posts.find(x => x.id === id);
+  if (e.target.closest("[data-desc]")) {
+    const j = inboxJobs[id];
+    openDesc(card, j ? j.title || postTitle(p) : postTitle(p), j ? j.company || "" : (p.added ? "Added " + fmt(p.added) : ""), j ? stripSearchHeader(p.text) : p.text);
+    return;
+  }
+  const more = e.target.closest("[data-more]");
+  if (more) { more.previousElementSibling.hidden = false; more.remove(); return; }
   if (e.target.closest("[data-expand]")) {
     card.classList.toggle("open");
     e.target.closest("button").innerHTML = card.classList.contains("open") ? '<i class="ph ph-caret-up"></i> Less' : '<i class="ph ph-caret-down"></i> More';
   }
   if (e.target.closest("[data-applied]")) openEdit(null, appliedFromPost(p), id);
-  if (e.target.closest("[data-begin]")) beginPost(p);
+  const bg = e.target.closest("[data-begin]");
+  if (bg) beginPost(p, bg.dataset.begin === "ai");
   if (e.target.closest("[data-delpost]")) {
     if (!confirm("Remove this posting from the inbox?")) return;
     await api(`/api/inbox/${id}`, { method: "DELETE" });
@@ -1206,6 +1392,39 @@ $("#copyCmd").onclick = async () => {
   $("#copyCmd").innerHTML = '<i class="ph ph-check"></i> Copied';
   setTimeout(() => $("#copyCmd").innerHTML = '<i class="ph ph-copy"></i> Copy', 1600);
 };
+
+/* ---------- AI runs ("Begin with AI" / "Tailor with AI") ---------- */
+let aiInfo = { runs: {}, found: false, name: "AI" }, aiPoll = null;
+const aiBusy = id => ["queued", "running"].includes(aiInfo.runs[id]?.state);
+async function loadAi() {
+  const before = aiInfo.runs;
+  try { aiInfo = await api("/api/ai"); } catch { return; }
+  for (const [id, r] of Object.entries(aiInfo.runs)) {   // a run just finished: refresh what it changed
+    if (["queued", "running"].includes(before[id]?.state) && !aiBusy(id)) {
+      toastText(r.state === "done" ? `${r.tool} finished tailoring. Have a look!` : `${r.tool} couldn't finish. Details in the job.`, r.state === "done" ? "ph-sparkle" : "ph-warning");
+      apps = await api("/api/applications");
+      if (jobId === id) { jobDocs = null; loadJobDocs(); }
+    }
+  }
+  render();
+  clearTimeout(aiPoll);
+  if (Object.keys(aiInfo.runs).some(aiBusy)) aiPoll = setTimeout(loadAi, 3000);
+}
+async function startAi(id) {
+  try { aiInfo.runs[id] = await api(`/api/applications/${id}/ai`, { method: "POST" }); }
+  catch (e) { return alert("Couldn't start the AI: " + e.message); }
+  loadAi();
+}
+function aiBanner(id) {
+  const r = aiInfo.runs[id];
+  if (!r) return "";
+  const at = t => t ? new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "";
+  if (r.state === "queued") return `<div class="ai-banner"><i class="ph ph-hourglass"></i> Waiting for ${esc(r.tool)} to finish another job…</div>`;
+  if (r.state === "running") return `<div class="ai-banner"><i class="ph ph-sparkle spin"></i> <span>${esc(r.tool)} is tailoring this job (started ${at(r.started)}). It usually takes a few minutes; you can close this and come back.</span></div>`;
+  if (r.state === "error") return `<div class="ai-banner bad"><i class="ph-fill ph-warning"></i><div><b>${esc(r.tool)} couldn't finish.</b>
+    <pre>${esc(r.message || "")}</pre><span class="small">Full log: ${esc(jobDocs?.folder || "the job folder")}/.ai-log.txt</span></div></div>`;
+  return "";
+}
 
 /* ---------- job review popup ---------- */
 // One big popup per tracked job: the tailored CV and cover letter as one card per Canva box
@@ -1277,12 +1496,15 @@ function boxCard(kind, b, i) {
 }
 function renderJobBody() {
   const el = $("#jdBody");
+  const banner = jobId ? aiBanner(jobId) : "";
   if (!jobDocs) { el.innerHTML = `<div class="jd-empty"><i class="ph ph-hourglass"></i>Loading…</div>`; return; }
   if (jobDocs.error) { el.innerHTML = `<div class="error">Couldn't load this job's files: ${esc(jobDocs.error)}</div>`; return; }
   if (!jobDocs.exists) {
     el.innerHTML = `<div class="jd-empty"><i class="ph ph-folder-simple-plus"></i><b>No CV or letter for this job yet</b>
-      <p>Create the job folder with empty boxes to fill in yourself, or ask Claude to tailor it.</p>
-      <button class="btn primary" id="jdMakeFolder"><i class="ph ph-folder-simple-plus"></i> Create empty files</button></div>`;
+      <p>Create the job folder with empty boxes to fill in yourself, or let the AI tailor it.</p>
+      <button class="btn primary" id="jdMakeFolder"><i class="ph ph-folder-simple-plus"></i> Create empty files</button>
+      ${aiInfo.found && !aiBusy(jobId) ? `<button class="btn" data-ai-tailor><i class="ph ph-sparkle"></i> Tailor with ${esc(aiInfo.name)}</button>` : ""}</div>`;
+    el.insertAdjacentHTML("afterbegin", banner);
     return;
   }
   if (jobTab === "posting") {
@@ -1295,12 +1517,13 @@ function renderJobBody() {
   } else {
     const doc = jobDocs[jobTab];
     const filled = doc.boxes.some(b => b.body.trim());
-    el.innerHTML = `<p class="muted small jd-help">${filled
+    el.innerHTML = banner + `<p class="muted small jd-help">${aiBusy(jobId) ? "" : filled
       ? "Edit any box, then Copy it into the same box in your Canva copy. Changes save by themselves."
-      : "Nothing written yet. Fill the boxes yourself, or ask Claude to tailor this job: it writes straight into these boxes."}
-      Folder: <code>${esc(jobDocs.folder)}</code></p>` + doc.boxes.map((b, i) => boxCard(jobTab, b, i)).join("");
+      : "Nothing written yet. Fill the boxes yourself, or let the AI tailor this job: it writes straight into these boxes."}
+      Folder: <code>${esc(jobDocs.folder)}</code>
+      ${aiInfo.found && !aiBusy(jobId) ? `<button class="btn tiny" data-ai-tailor><i class="ph ph-sparkle"></i> ${filled ? "Redo" : "Tailor"} with ${esc(aiInfo.name)}</button>` : ""}</p>` + doc.boxes.map((b, i) => boxCard(jobTab, b, i)).join("");
   }
-  el.querySelectorAll("textarea").forEach(fitTextarea);
+  el.querySelectorAll("textarea").forEach(ta => { fitTextarea(ta); if (aiBusy(jobId)) ta.readOnly = true; });
 }
 const fitTextarea = ta => { ta.style.height = "auto"; ta.style.height = Math.max(60, ta.scrollHeight + 2) + "px"; };
 
@@ -1337,6 +1560,12 @@ $("#jdBody").addEventListener("click", async e => {
     apps = apps.map(a => a.ID === row.ID ? row : a);
     return loadJobDocs();
   }
+  if (e.target.closest("[data-ai-tailor]")) {
+    const filled = ["resume", "cover"].some(k => jobDocs?.[k]?.boxes?.some(b => b.body.trim()));
+    if (filled && !confirm(`${aiInfo.name} will rewrite the CV, letter and notes for this job. Edits you made here will be replaced. Go ahead?`)) return;
+    await startAi(jobId);
+    return renderJobBody();
+  }
   const copy = e.target.closest("[data-copy]");
   if (copy) {
     await navigator.clipboard.writeText(copy.closest(".box").querySelector("textarea").value);
@@ -1352,7 +1581,7 @@ $("#jdClose").onclick = () => $("#jobDlg").close();
 $("#jobDlg").addEventListener("close", () => { jobId = null; });
 
 // Inbox "Begin": the posting becomes a tracker row (To Apply) with its own folder, then the popup opens.
-async function beginPost(p) {
+async function beginPost(p, withAi = false) {
   const { Status, "Date Applied": _d, "Follow-up Date": _f, ...row } = appliedFromPost(p);
   try {
     const r = await api(`/api/inbox/${p.id}/begin`, { method: "POST", body: { row } });
@@ -1360,6 +1589,7 @@ async function beginPost(p) {
     posts = posts.filter(x => x.id !== p.id);
     delete inboxJobs[p.id];
     render(); showTab("tracker");
+    if (withAi) await startAi(r.ID);
     openJob(r.ID, "resume");
   } catch (e) { alert("Couldn't start this job: " + e.message); }
 }
@@ -1620,28 +1850,59 @@ async function loadSearch() {
   renderSearch();
 }
 
+// Search works while any source with a key has allowance left.
+function canSearch(m) {
+  const ts = m.has_theirstack_key && !(m.credits_left != null && +m.credits_left <= 0);
+  const tm = m.techmap && m.techmap.on && m.techmap.used < m.techmap.cap;
+  return !!(ts || tm);
+}
+const CREDITS_PER_MONTH = 350;  // TheirStack monthly allowance: the credit meter's full bar
 function renderSearch() {
   const m = searchMeta, c = m.counts || {};
-  const stat = (icon, text, title = "", cls = "") => `<span class="pill ${cls}"${title ? ` title="${esc(title)}"` : ""}><i class="ph ${icon}"></i>${esc(text)}</span>`;
-  $("#searchInfo").innerHTML = [
-    stat("ph-clock", m.last_fetch ? `Last search ${fmt(m.last_fetch.slice(0, 10))}, ${m.last_fetch.slice(11, 16)}` : "No search yet"),
-    m.fetches_today ? stat("ph-magnifying-glass", `${m.fetches_today} search${m.fetches_today > 1 ? "es" : ""} today`) : "",
-    m.credits_left != null ? stat("ph-coins", `${m.credits_left} credits left`, `TheirStack credits. Each job found uses 1; they renew each month.`) : "",
-    m.tracked ? stat("ph-eye-slash", m.hide_tracked ? `${m.tracked} hidden` : `${m.tracked} already tracked`, "Already in your Tracker or Inbox (change this in Criteria)") : "",
-    m.licence_hidden ? stat("ph-car", `${m.licence_hidden} need a licence (hidden)`, "Hidden by your Criteria: Hide jobs that need a driving licence") : "",
-    !m.has_key ? stat("ph-key", "Add your TheirStack key in Settings", "", "warn") : "",
-  ].join("");
-  // Credits: warn when about 3 searches are left, pause searching at 0.
+  // Status line: when you last searched, then what your Criteria filtered out (details in a small popover).
+  const today = new Date().toLocaleDateString("sv");  // local YYYY-MM-DD
+  const lastDay = m.last_fetch ? m.last_fetch.slice(0, 10) : "";
+  const last = m.last_fetch ? `Last search ${lastDay === today ? "today" : esc(fmt(lastDay))} at ${esc(m.last_fetch.slice(11, 16))}` : "No search yet";
+  const filtered = [m.hide_tracked && m.tracked ? ["Already in your Tracker or Inbox", m.tracked] : null,
+    m.licence_hidden ? ["Need a driving licence", m.licence_hidden] : null].filter(Boolean);
+  const nFiltered = filtered.reduce((n, f) => n + f[1], 0);
+  $("#searchInfo").innerHTML = `<span>${last}</span>`
+    + (m.fetches_today ? `<span class="muted">(${m.fetches_today} today)</span>` : "")
+    + (nFiltered ? `<span class="filter-wrap"><button class="filter-btn" id="filterBtn" aria-expanded="false" aria-controls="filterPop"><i class="ph ph-info"></i>${nFiltered} filtered out</button>
+        <div class="filter-pop" id="filterPop" hidden>${filtered.map(([label, n]) => `<div><span>${label}</span><b>${n}</b></div>`).join("")}
+        <button class="filter-crit" id="filterCrit">Change in Criteria</button></div></span>` : "")
+    + (!m.has_key ? `<span class="m-check"><i class="ph ph-key"></i> Add a TheirStack or Techmap key in Settings</span>` : "");
+  // Credits: a meter out of the monthly TheirStack allowance.
   const credits = m.credits_left == null ? null : +m.credits_left, per = +m.jobs_per_search || 10;
+  const meter = $("#creditMeter");
+  meter.title = "TheirStack credits. Each job found uses 1; they renew each month.";
+  meter.hidden = credits == null;
+  if (credits != null) {
+    const top = Math.max(CREDITS_PER_MONTH, credits);
+    const left = Math.floor(credits / per), low = credits < Math.max(30, per * 3);
+    const pct = Math.max(credits > 0 ? 3 : 0, Math.round(100 * credits / top));
+    meter.innerHTML = `<div class="cm-top"><span><b>${credits}</b> credits left</span><span class="muted">about ${left} search${left === 1 ? "" : "es"}</span></div>
+      <div class="cm-bar ${credits <= 0 ? "out" : low ? "low" : ""}" role="meter" aria-label="TheirStack credits left" aria-valuenow="${credits}" aria-valuemin="0" aria-valuemax="${top}"><span style="width:${pct}%"></span></div>`;
+  }
   const warn = $("#creditWarn");
   warn.hidden = credits == null || credits >= Math.max(30, per * 3);
   if (!warn.hidden) warn.innerHTML = credits <= 0
     ? `<i class="ph-fill ph-warning-circle"></i> You've used all your TheirStack credits. They renew each month (theirstack.com > Billing). Searching is paused until then; your saved jobs are all still here.`
     : `<i class="ph-fill ph-warning"></i> Only ${credits} TheirStack credits left: about ${Math.max(1, Math.floor(credits / per))} more search${Math.floor(credits / per) === 1 ? "" : "es"} this month. They renew each month (theirstack.com > Billing).`;
-  $("#runSearch").disabled = !m.has_key || (credits != null && credits <= 0);
+  // Techmap: requests used this month, out of Sprout's cap.
+  const tm = m.techmap, tmMeter = $("#tmMeter");
+  tmMeter.hidden = !tm;
+  if (tm) {
+    const tmLeft = Math.max(0, tm.cap - tm.used), tmPct = Math.max(tmLeft > 0 ? 3 : 0, Math.round(100 * tmLeft / tm.cap));
+    const reset = tm.reset_at ? ` Starts again ${fmt(tm.reset_at.slice(0, 10))}.` : "";
+    tmMeter.title = `Techmap requests this month (10 jobs each). Sprout stops at ${tm.cap} so the free plan never charges.${reset}`;
+    tmMeter.innerHTML = `<div class="cm-top"><span><b>${tmLeft}</b> Techmap requests left</span><span class="muted">${tm.used} of ${tm.cap} used</span></div>
+      <div class="cm-bar ${tmLeft <= 0 ? "out" : tmLeft < 10 ? "low" : ""}" role="meter" aria-label="Techmap requests left" aria-valuenow="${tmLeft}" aria-valuemin="0" aria-valuemax="${tm.cap}"><span style="width:${tmPct}%"></span></div>`;
+  }
+  $("#runSearch").disabled = !canSearch(m);
   updateUnread(c.unread || 0);
-  $("#searchFilters").innerHTML = [["all", "All"], ["new", "New"], ["kept", "Kept"], ["skipped", "Skipped"], ["applied", "Applied"]].map(([id, label]) =>
-    `<button class="btn tiny" aria-pressed="${id === searchStatus}" data-sfilter="${id}">${label} (${c[id] || 0})</button>`).join("");
+  $("#searchFilters").innerHTML = [["new", "New"], ["kept", "Kept"], ["skipped", "Skipped"], ["applied", "Applied"], ["all", "All"]].map(([id, label]) =>
+    `<button class="utab" aria-pressed="${id === searchStatus}" data-sfilter="${id}">${label}<span>${c[id] || 0}</span></button>`).join("");
   groupOptions();
   const shownJobs = findJobs(searchJobs);
   $("#jobList").innerHTML = searchQuery && searchJobs.length && !shownJobs.length
@@ -1658,12 +1919,13 @@ function jobFit(j) {
   return m.fit == null ? `<span class="fit" title="Not enough in the ad to compare">–</span>`
     : `<span class="fit ${m.fit >= 70 ? "hi" : m.fit >= 50 ? "mid" : "lo"}" title="Share of the skills and requirements in the ad that your CV shows">${m.fit}%</span>`;
 }
+const SOURCE_NAMES = { theirstack: "TheirStack", techmap: "Techmap" };
 function jobPosted(j) {
   return shown("posted") && j.posted ? `<span class="posted" title="Date the ad was posted"><i class="ph ph-calendar-blank"></i>${esc(fmt(j.posted))}</span>` : "";
 }
 function jobDetails(j) {
   const m = j.match || { met: [], missing: [], check: [], languages: [] };
-  const from = j.site && j.source === "theirstack" ? `${j.site} via TheirStack` : (j.site || j.source);
+  const from = j.site && SOURCE_NAMES[j.source] ? `${j.site} via ${SOURCE_NAMES[j.source]}` : (j.site || j.source);
   const chip = (key, val, icon) => shown(key) && val ? `<span class="pill"><i class="ph ${icon}"></i>${esc(val)}</span>` : "";
   const chips = (j.applied ? ""
     : j.auto_skipped && j.status === "skipped" ? `<span class="pill tidied"><i class="ph ph-broom"></i>Tidied away: posted a while ago</span>`
@@ -1708,21 +1970,119 @@ function appliedBanner(j) {
   return `<div class="applied-banner"><i class="ph-fill ${icon}"></i>${esc(text)}</div>`;
 }
 
+/* Search card: details + skills on the left, fit + languages on the right, every action in one bar at the bottom. */
+const HAVE_SHOWN = 6;  // "You have" chips shown before "+N more"
+// The parts of a job card that Search and Inbox share: facts, status pills, skill chips, and the side panel.
+function jcParts(j) {
+  const m = j.match || { met: [], missing: [], check: [], languages: [] };
+
+  // Facts, one per line: label + value.
+  const from = j.site && SOURCE_NAMES[j.source] ? `${j.site} via ${SOURCE_NAMES[j.source]}` : (j.site || j.source);
+  const where = shown("location") && j.location ? `<a class="map-link" href="${esc(mapsUrl(j.location, j.company))}" target="_blank" rel="noopener" title="${esc(j.location)}: open in Google Maps">${esc(j.location.split(",")[0])}</a>` : "";
+  const remote = shown("remote") && j.remote && j.remote !== "unknown" ? esc(j.remote) : "";
+  const fact = (label, html) => html ? `<dt>${label}</dt><dd>${html}</dd>` : "";
+  const facts = fact("Where", [where, remote].filter(Boolean).join(", ")) + fact("Salary", shown("salary") ? esc(salaryOf(j)) : "")
+    + fact("Contract", shown("contract") ? esc(j.contract || "") : "");
+  // Posted date and source share one line: "Dec 10 on HelloWork via TheirStack".
+  const posted = shown("posted") && j.posted ? esc(fmt(j.posted)) : "", site = shown("site") && from ? esc(from) : "";
+  const postedLine = posted && site ? `${posted} <span class="muted">on</span> ${site}` : posted || site;
+  const facts2 = facts + fact(posted ? "Posted" : "Source", postedLine);
+
+  // Status pills (tidied / already tracked) and title groups stay as small pills.
+  const pills = (j.applied ? ""
+    : j.auto_skipped && j.status === "skipped" ? `<span class="pill tidied"><i class="ph ph-broom"></i>Tidied away: posted a while ago</span>`
+    : j.tracked ? `<span class="pill tracked"><i class="ph ph-check-circle"></i>Already in your Tracker or Inbox</span>` : "");
+  const groups = shown("group") && (j.groups || []).length ? `<div class="jc-groups">${j.groups.map(g => `<span class="pill grp" title="Found by this group of job titles"><i class="ph ph-folder-simple"></i>${esc(g)}</span>`).join("")}</div>` : "";
+
+  // Skills as wrapping chips. Languages live in the side panel, so they're left out here.
+  const langs = shown("languages") ? (m.language_levels || (m.languages || []).map(lang => ({ lang }))) : [];
+  const isLang = s => langs.some(l => s === l.lang || s.startsWith(l.lang + " (") || s.includes(` ${l.lang} asked`));
+  const list = (key, items) => shown(key) ? (items || []).filter(s => !isLang(s)) : [];
+  const miss = list("missing", m.missing), check = list("check", m.check), have = list("have", m.met);
+  const chips = (items, cls, icon) => items.map(s => `<span class="sk ${cls}" title="${{ miss: "Missing", check: "Check", have: "You have" }[cls]}">${icon ? `<i class="ph ${icon}"></i>` : ""}${esc(s)}</span>`).join("");
+  // One row per kind, no titles: the chip colour and icon say which (and the tooltip, for screen readers too).
+  const group = (label, inner) => `<div class="jc-chips" role="group" aria-label="${label}">${inner}</div>`;
+  const skills = (miss.length ? group(`Missing (${miss.length})`, chips(miss, "miss", "ph-x")) : "")
+    + (check.length ? group(`Check (${check.length})`, chips(check, "check", "ph-warning")) : "")
+    + (have.length ? group(`You have (${have.length})`, chips(have.slice(0, HAVE_SHOWN), "have", "ph-check")
+      + (have.length > HAVE_SHOWN ? `<span class="jc-more" hidden>${chips(have.slice(HAVE_SHOWN), "have", "ph-check")}</span><button class="sk more" data-more>+${have.length - HAVE_SHOWN} more</button>` : "")) : "");
+
+  // Side panel: fit, then each language asked with your level.
+  const fit = !shown("fit") ? "" : m.fit == null
+    ? `<div class="jc-fit" title="Not enough in the ad to compare"><b>–</b><span>fit</span></div>`
+    : `<div class="jc-fit ${m.fit >= 70 ? "hi" : m.fit >= 50 ? "mid" : "lo"}" title="Share of the skills and requirements in the ad that your CV shows"><b>${m.fit}%</b><span>fit</span></div>`;
+  const langRows = langs.map(l => {
+    const fluent = l.you_fluent ?? FLUENT_YOU.includes(l.you);
+    const cls = !l.you ? (l.optional ? "m-check" : "m-miss") : HIGH_ASKED.includes(l.level) && !fluent ? "m-check" : "m-have";
+    const icon = { "m-have": "ph-check", "m-check": "ph-warning", "m-miss": "ph-x" }[cls];
+    const level = l.level ? (/^[ABC][12]$/.test(l.level) ? l.level : l.level.toLowerCase()) : "";
+    const asked = [level, l.optional ? "a plus" : ""].filter(Boolean).join(", ");
+    return `<div class="jc-lang"><i class="ph-bold ${icon} ${cls}"></i><div><b>${esc(l.lang)}</b>${asked ? `<span class="muted">, ${esc(asked)}</span>` : ""}
+      <small>${l.you ? `You: ${esc(l.you)}` : "Not in your CV"}</small></div></div>`;
+  }).join("");
+  const side = groups + fit + (shown("languages") ? `<div class="jc-langs"><span class="jc-lbl">Languages asked</span>${langRows || `<span class="muted small">None mentioned</span>`}</div>` : "");
+  return { fact, facts: facts2, pills, skills, side };
+}
+const DESC_BTN = `<button class="jc-desc" data-desc><i class="ph ph-article"></i> Read description</button>`;
+
 function jobCard(j) {
   const btns = {
-    new: `<button class="btn" data-sset="skipped"><i class="ph ph-x"></i> Skip</button><button class="btn primary" data-sset="kept"><i class="ph ph-heart"></i> Keep</button>`,
+    new: `<button class="btn" data-sset="skipped"><i class="ph ph-x"></i> Skip</button><button class="btn primary" data-sset="kept" title="Keep: sends this job to your Inbox"><i class="ph ph-heart"></i> Keep</button>`,
     kept: `<span class="muted small" style="align-self:center">${j.in_inbox ? "In your inbox" : j.in_tracker ? "In your Tracker" : "Kept"}</span>${j.in_tracker && !j.in_inbox ? "" : `<button class="btn" data-sset="new"><i class="ph ph-arrow-u-up-left"></i> Undo keep</button>`}`,
-    skipped: `<button class="btn" data-sset="kept"><i class="ph ph-heart"></i> Keep</button>`,
+    skipped: `<button class="btn" data-sset="kept" title="Keep: sends this job to your Inbox"><i class="ph ph-heart"></i> Keep</button>`,
   }[j.status] || "";
-  return `<article class="card job${j.applied ? (CLOSED.includes(j.applied) ? " closed" : " won") : ""}${j.seen ? "" : " unread"}" data-job="${esc(j.id)}">
-    ${appliedBanner(j)}
-    <div class="job-top"><div class="job-title">${j.seen ? "" : `<span class="new-badge">New</span>`}${esc(j.title)}</div><div class="job-meta">${jobPosted(j)}${jobFit(j)}</div></div>
-    <div class="job-co">${esc(j.company || "Company not stated")}${shown("id") ? ` · <code>${esc(j.id)}</code>` : ""}</div>
-    ${jobDetails(j)}
-    ${shown("description") ? `<details><summary>Description</summary><div class="desc">${esc(j.description)}</div></details>` : ""}
-    <div class="job-actions"><button class="btn icon ghost job-bin" data-sset="removed" title="Remove this job" aria-label="Remove this job"><i class="ph ph-trash"></i></button>${j.url ? `<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i> Open ad</a>` : ""}${btns}</div>
+  const { facts: facts2, pills, skills, side: side0 } = jcParts(j);
+  const side = side0 + (shown("description") && j.description ? DESC_BTN : "");
+
+  return `<article class="card job jc${j.applied ? (CLOSED.includes(j.applied) ? " closed" : " won") : ""}${j.seen ? "" : " unread"}" data-job="${esc(j.id)}">
+    <div class="jc-body">
+      <div class="jc-main">
+        ${appliedBanner(j)}
+        <div class="jc-head">
+          <div class="job-title">${j.seen ? "" : `<span class="new-badge">New</span>`}${esc(j.title)}</div>
+          <div class="jc-co">${esc(j.company || "Company not stated")}${shown("id") ? ` <code>${esc(j.id)}</code>` : ""}</div>
+        </div>
+        ${facts2 ? `<dl class="jc-facts">${facts2}</dl>` : ""}
+        ${pills ? `<div class="chips">${pills}</div>` : ""}
+        ${skills ? `<div class="jc-skills">${skills}</div>` : ""}
+      </div>
+      ${side ? `<aside class="jc-side">${side}</aside>` : ""}
+    </div>
+    <div class="jc-bar">
+      <button class="btn ghost job-bin" data-sset="removed" title="Remove this job from Search" aria-label="Remove this job"><i class="ph ph-trash"></i><span class="jc-txt"> Remove</span></button>
+      ${j.url ? `<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i> Open ad</a>` : ""}${btns}
+    </div>
   </article>`;
 }
+
+// Description popup: the ad text, with the same actions as the card so you can decide right after reading.
+// Its buttons are a copy of the card's bar: a click closes the popup and clicks the same button on the card.
+let descCard = null;
+function openDesc(card, title, company, text) {
+  descCard = card;
+  $("#ddTitle").textContent = title;
+  $("#ddCo").textContent = company;
+  $("#ddBody").textContent = text || "No description.";
+  $("#ddBar").innerHTML = card.querySelector(".jc-bar")?.innerHTML || "";
+  $("#ddBody").scrollTop = 0;
+  $("#descDlg").showModal();
+}
+function openJobDesc(id) {
+  const j = searchJobs.find(x => x.id === id);
+  if (!j) return;
+  markSeen(id);
+  openDesc(document.querySelector(`#jobList [data-job="${CSS.escape(id)}"]`), j.title, j.company || "Company not stated", j.description);
+}
+$("#ddClose").onclick = () => $("#descDlg").close();
+$("#descDlg").addEventListener("click", e => {
+  if (e.target === e.currentTarget) { e.currentTarget.close(); return; }  // click on the backdrop
+  if (e.target.closest("a.btn")) { if (descCard?.dataset.job) markSeen(descCard.dataset.job); return; }
+  const b = e.target.closest("#ddBar button");
+  if (!b || !descCard) return;
+  const i = [...$("#ddBar").querySelectorAll("button")].indexOf(b);
+  $("#descDlg").close();
+  descCard.querySelectorAll(".jc-bar button")[i]?.click();
+});
 
 async function setJobStatus(id, status) {
   const from = (searchJobs.find(x => x.id === id) || {}).status || "new";
@@ -1767,10 +2127,26 @@ async function loadSettings() {
   st.className = "set-status " + (ts.has_key && !(ts.credits_left != null && +ts.credits_left <= 0) ? "good" : "warn");
   st.innerHTML = ts.has_key
     ? `<i class="ph-fill ph-check-circle"></i> A key is saved on this computer.${ts.credits_left != null ? ` ${esc(ts.credits_left)} credits left (as of the last search).` : ""}`
-    : `<i class="ph-fill ph-warning"></i> No key yet. Search needs one.`;
+    : `<i class="ph-fill ph-warning"></i> No key yet.`;
   $("#tsKey").value = "";
   $("#tsKey").placeholder = ts.has_key ? "Saved (paste a new one to replace it)" : "Paste your key here";
   $("#tsRemove").hidden = !ts.has_key;
+  const tm = settingsData.techmap || {}, tst = $("#tmStatus");
+  tst.className = "set-status " + (tm.has_key && !(tm.cap && tm.used >= tm.cap) ? "good" : tm.has_key ? "warn" : "");
+  tst.innerHTML = tm.has_key
+    ? `<i class="ph-fill ph-check-circle"></i> A key is saved on this computer.${tm.cap ? ` ${tm.used} of ${tm.cap} requests used this month.` : ""}`
+    : `<i class="ph ph-info"></i> Optional. Without a key, Search uses TheirStack only.`;
+  $("#tmKey").value = "";
+  $("#tmKey").placeholder = tm.has_key ? "Saved (paste a new one to replace it)" : "Paste your key here";
+  $("#tmRemove").hidden = !tm.has_key;
+
+  const ai = settingsData.ai, af = $("#aiForm");
+  af.ai_tool.value = ai.tool; af.ai_path.value = ai.path || ""; af.ai_canva.checked = !!ai.canva;
+  for (const t of ["claude", "codex"]) $("#aiFound-" + t).textContent = ai.found[t] ? `· found: ${ai.found[t]}` : "· not found on this computer";
+  const as = $("#aiStatus");
+  as.className = "set-status " + (ai.found[ai.tool] ? "good" : "warn");
+  as.innerHTML = ai.found[ai.tool] ? `<i class="ph-fill ph-check-circle"></i> Ready. Click Test to check it starts.`
+    : `<i class="ph-fill ph-warning"></i> Not found. Install it (and sign in once in a terminal), or give its location above.`;
 
   const f = $("#bkForm");
   f.backup_enabled.checked = bk.backup_enabled;
@@ -1799,6 +2175,21 @@ function toastText(text, icon) {
   t.innerHTML = `<i class="ph-fill ${icon}"></i> ${esc(text)}`;
   t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3500);
 }
+$("#aiForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target;
+  await putSettings({ ai_tool: f.ai_tool.value, ai_path: f.ai_path.value, ai_canva: f.ai_canva.checked }, "AI settings saved.");
+  loadAi();
+};
+$("#aiTest").onclick = async () => {
+  const f = $("#aiForm"), as = $("#aiStatus");
+  as.className = "set-status"; as.innerHTML = `<i class="ph ph-hourglass"></i> Testing…`;
+  try {
+    const r = await api("/api/ai/test", { method: "POST", body: { tool: f.ai_tool.value, path: f.ai_path.value } });
+    as.className = "set-status " + (r.ok ? "good" : "warn");
+    as.innerHTML = r.ok ? `<i class="ph-fill ph-check-circle"></i> Works: ${esc(r.message)}` : `<i class="ph-fill ph-warning"></i> ${esc(r.message)}`;
+  } catch (err) { as.className = "set-status warn"; as.innerHTML = `<i class="ph-fill ph-warning"></i> ${esc(err.message)}`; }
+};
 $("#tsForm").onsubmit = e => {
   e.preventDefault();
   const key = $("#tsKey").value.trim();
@@ -1807,6 +2198,15 @@ $("#tsForm").onsubmit = e => {
 };
 $("#tsRemove").onclick = () => {
   if (confirm("Remove the TheirStack key from this computer? Search won't work until you add one again.")) putSettings({ remove_theirstack_key: true }, "Key removed.");
+};
+$("#tmForm").onsubmit = e => {
+  e.preventDefault();
+  const key = $("#tmKey").value.trim();
+  if (!key) { $("#tmKey").focus(); return; }
+  putSettings({ techmap_api_key: key }, "Key saved.");
+};
+$("#tmRemove").onclick = () => {
+  if (confirm("Remove the Techmap key from this computer? Search will use TheirStack only.")) putSettings({ remove_techmap_key: true }, "Key removed.");
 };
 $("#bkForm").addEventListener("input", e => { if (e.target.name === "backup_dir") $("#bkForm").where.value = "custom"; });
 $("#bkForm").onsubmit = e => {
@@ -1902,12 +2302,31 @@ $("#markAllRead").onclick = async () => {
 
 $("#jobList").addEventListener("click", e => {
   if (e.target.closest("a.btn")) markSeen(e.target.closest("[data-job]").dataset.job);
+  if (e.target.closest("[data-desc]")) { openJobDesc(e.target.closest("[data-job]").dataset.job); return; }
+  const more = e.target.closest("[data-more]");
+  if (more) { more.previousElementSibling.hidden = false; more.remove(); return; }
   const b = e.target.closest("[data-sset]");
   if (b) setJobStatus(b.closest("[data-job]").dataset.job, b.dataset.sset).catch(err => alert("Couldn't update: " + err.message));
 });
 $("#searchFilters").addEventListener("click", e => {
   const b = e.target.closest("[data-sfilter]");
   if (b) { searchStatus = b.dataset.sfilter; loadSearch(); }
+});
+
+// "N filtered out" popover: toggle on click, close on Esc or a click elsewhere.
+$("#searchInfo").addEventListener("click", e => {
+  if (e.target.closest("#filterCrit")) { $("#filterPop").hidden = true; $("#openCriteria").click(); return; }
+  const b = e.target.closest("#filterBtn");
+  if (!b) return;
+  const pop = $("#filterPop"); pop.hidden = !pop.hidden; b.setAttribute("aria-expanded", !pop.hidden);
+});
+document.addEventListener("click", e => {
+  const pop = $("#filterPop");
+  if (pop && !pop.hidden && !e.target.closest(".filter-wrap")) { pop.hidden = true; $("#filterBtn").setAttribute("aria-expanded", "false"); }
+});
+document.addEventListener("keydown", e => {
+  const pop = $("#filterPop");
+  if (e.key === "Escape" && pop && !pop.hidden) { pop.hidden = true; $("#filterBtn").setAttribute("aria-expanded", "false"); $("#filterBtn").focus(); }
 });
 
 $("#runSearch").onclick = async () => {
@@ -2102,7 +2521,7 @@ async function renderHomeJobs() {
   const unread = meta.counts.unread || 0;
   $("#homeJobsInfo").textContent = (n ? `${n} new job${n > 1 ? "s" : ""} to look at` + (unread ? `, ${unread} not read yet` : "") : "No new jobs waiting")
     + (meta.last_fetch ? ` · last search ${fmt(meta.last_fetch.slice(0, 10))}` : "");
-  $("#homeSearch").disabled = !meta.has_key || (meta.credits_left != null && +meta.credits_left <= 0);
+  $("#homeSearch").disabled = !canSearch(meta);
   $("#homeSearch").hidden = false;
 
   // What she brings: skills the new ads ask for that her CV has, most asked first.
@@ -2135,10 +2554,11 @@ $("#homeJobs").addEventListener("click", e => {
 });
 $("#homeSearch").onclick = () => $("#runSearch").click();
 
-function render() { renderForest(); renderHome(); renderTracker(); renderInbox(); renderCV(); renderHomeJobs(); if (jobId) renderJobHead(); }
+function render() { renderForest(); renderHome(); renderTracker(); renderInbox(); renderCV(); renderHomeJobs(); if (jobId) { renderJobHead(); if (!jobDirty && document.activeElement?.tagName !== "TEXTAREA") renderJobBody(); } }
 loadSearch();
 window.addEventListener("focus", load);  // pick up changes Claude made to the files
 loadLinkedin();
+loadAi();
 showTab(localStorage.getItem("sproutTab") || "home");
 if (localStorage.getItem("sproutTab") === "settings") loadSettings();
 load();
