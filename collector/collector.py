@@ -67,7 +67,7 @@ _matcher = None
 
 def shared_matcher(profile):
     """One Matcher for every request, so its remembered results survive between page loads.
-    A new one only when the profile (years, degree, languages) changes."""
+    A new one only when the profile (languages for a CV without them) changes."""
     global _matcher
     if _matcher is None or _matcher.profile != (profile or {}):
         _matcher = Matcher(profile)
@@ -786,8 +786,7 @@ def get_settings(cfg):
         "fetch_limit_per_day": cfg.get("fetch_limit_per_day", 1),
         "languages": prof.get("languages", {}),
         "cv_languages": cfg["_matcher"].languages_from_cv(),
-        "years_experience": prof.get("years_experience"),
-        "degree_level": prof.get("degree_level"),
+        **cfg["_matcher"].facts_from_cv(),  # years_experience, degree_level: read from the CV
         "has_theirstack_key": bool(cfg["_secrets"].get("THEIRSTACK_API_KEY")),
     }
 
@@ -841,9 +840,6 @@ def save_settings(data):
         raw["fetch_limit_per_day"] = max(1, int(data["fetch_limit_per_day"]))
     if "languages" in data:
         prof["languages"] = {fold(k).strip(): str(v).strip() for k, v in data["languages"].items() if str(k).strip()}
-    for k in ("years_experience", "degree_level"):
-        if k in data:
-            prof[k] = int(data[k]) if str(data[k]).strip() not in ("", "None") else None
     CONFIG_PATH.write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     key = (data.get("theirstack_api_key") or "").strip()
     if key:

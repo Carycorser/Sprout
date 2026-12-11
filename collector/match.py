@@ -4,6 +4,7 @@ Free and offline (no AI): skills come from my-data/search/skills.local.json (the
 without one, the shared starter skills.json; you "have" a skill when one of its
 aliases appears in my-data/master-resume.md. Re-read automatically when either file changes.
 """
+import datetime
 import json
 import re
 import unicodedata
@@ -51,6 +52,8 @@ class Matcher:
         resume = self.resume_path.read_text(encoding="utf-8") if self.resume_path.exists() else ""
         self.has_resume = bool(resume)
         self.cv_languages = cv_languages(resume)
+        self.cv_years = cv_years(resume)
+        self.cv_degree = cv_degree(resume)
         folded = fold(resume)
         self.skills = []
         for s in skills:
@@ -62,6 +65,11 @@ class Matcher:
         """{'english': 'fluent (C1)', ...} as read from the CV's Languages section."""
         self._load()
         return {k: v["shown"] for k, v in self.cv_languages.items()}
+
+    def facts_from_cv(self):
+        """{'years_experience': 5 or None, 'degree_level': 5 or None} as read from the CV."""
+        self._load()
+        return {"years_experience": self.cv_years, "degree_level": self.cv_degree}
 
     def match(self, title, description):
         """Return {'fit': 0-100 or None, 'met': [...], 'missing': [...], 'check': [...]}.
@@ -92,7 +100,7 @@ class Matcher:
                 missing.append(s["name"])
 
         # Years of experience
-        years_have = self.profile.get("years_experience")
+        years_have = self.cv_years
         m = re.search(r"(\d{1,2})\s*(?:a\s*\d{1,2}\s*)?\+?\s*ans?\s+(?:minimum\s+|au moins\s+)?(?:d'|d\s|de\s)?experiences?", text) \
             or re.search(r"(?:minimum|au moins)\s+(\d{1,2})\s*ans", text) \
             or re.search(r"(\d{1,2})\s*\+?\s*(?:-\s*\d{1,2}\s*)?years?(?:'| of)?\s+(?:of\s+)?(?:relevant\s+|professional\s+)?experience", text)
@@ -102,7 +110,7 @@ class Matcher:
                 (met if years_have >= need else missing).append(f"{need}+ yrs experience (you: {years_have})")
 
         # Degree level
-        level_have = self.profile.get("degree_level")  # 2 = Bac+2 / associate degree
+        level_have = self.cv_degree  # 2 = Bac+2 / associate degree
         need = None
         bac = re.findall(r"bac\s*\+\s*(\d)", text)
         if bac:
@@ -223,6 +231,66 @@ def cv_languages(resume):
             shown = level + (f", {cefr.group(1).upper()}" if cefr and word else "")
             out[lang] = {"level": level, "shown": shown if word or not cefr else cefr.group(1).upper()}
     return out
+
+
+def cv_section(resume, rx):
+    """The lines of the first '## ' section whose heading matches rx (folded)."""
+    body, inside = [], False
+    for line in resume.split("\n"):
+        if line.startswith("## "):
+            if inside:
+                break
+            inside = bool(re.search(rx, fold(line)))
+        elif inside:
+            body.append(line)
+    return body
+
+
+def cv_years(resume):
+    """Years of work experience from the dates in the CV's '## Experience' section: every year range
+    ("2021 - 2023", "2023 - today", "2020") counted once, internships and apprenticeships left out.
+    None when no dates are found."""
+    this_year = datetime.date.today().year
+    spans = []
+    for line in cv_section(resume, r"\b(experience|experiences|parcours|work history|employment)\b"):
+        f = fold(line)
+        if not line.startswith("#") or re.search(r"intern|stage|stagiaire|alternan|apprenti", f):
+            continue
+        m = re.search(r"((?:19|20)\d\d)\s*(?:-|–|—|to|a|au)\s*((?:19|20)\d\d|today|present|now|aujourd'hui|maintenant|actuel|en cours)", f)
+        if m:
+            end = int(m.group(2)) if m.group(2)[0].isdigit() else this_year
+            spans.append((int(m.group(1)), end))
+        else:
+            one = re.findall(r"(?:19|20)\d\d", f)
+            if one:
+                spans.append((int(one[-1]), int(one[-1])))
+    if not spans:
+        return None
+    total, covered = 0, None  # years already counted up to here, so overlapping jobs count once
+    for start, end in sorted(spans):
+        start = max(start, covered or start)
+        if end > start:
+            total += end - start
+        covered = max(covered or end, end)
+    return total
+
+
+DEGREE_WORDS = [(r"doctorat|\bphd\b|doctorate", 8), (r"master|\bmsc\b|\bmba\b|ingenieur|engineering degree|\bdea\b|\bdess\b", 5),
+                (r"maitrise", 4), (r"licence|bachelor|\bbut\b|\bba\b|\bbsc\b", 3), (r"\bbts\b|\bdut\b|\bdeug\b|associate", 2),
+                (r"baccalaureat|\bbac\b|high school", 0)]
+
+
+def cv_degree(resume):
+    """Highest degree level (the French Bac+N) in the CV's '## Education' section: a written 'Bac+5'
+    wins, else the degree's name (master's = 5, bachelor's = 3, BTS = 2...). None when nothing is found."""
+    best = None
+    for line in cv_section(resume, r"\b(education|formation|formations|etudes|diplomes?)\b"):
+        f = fold(line)
+        bac = [int(n) for n in re.findall(r"bac\s*\+\s*(\d)", f)]
+        level = max(bac) if bac else next((n for rx, n in DEGREE_WORDS if re.search(rx, f)), None)
+        if level is not None and (best is None or level > best):
+            best = level
+    return best
 
 
 LICENCE = r"permis\s*(?:de\s+conduire|b)\b|driving\s+licen[cs]e|driver'?s\s+licen[cs]e|vehicule(?:e|\(e\))(?![a-z])|vehicule de (?:fonction|service)|voiture\s+personnelle"

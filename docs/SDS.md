@@ -128,12 +128,14 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 - `match.py` `Matcher.match(title, description)` → `{fit 0-100|None, met, missing, check, languages,
   language_levels, licence}`. It's offline keyword matching: a skill counts as "met" when one of its
   aliases is in the CV (whole word; a `=` prefix makes it case-sensitive). The languages come from the CV's
-  `## Languages` section. Results are cached and reloaded when the CV or the skills file changes.
+  `## Languages` section; years of experience (`cv_years`: year ranges in `## Experience` headings,
+  overlaps once, internships out) and degree level (`cv_degree`: highest Bac+N in `## Education`)
+  from the CV too (`Matcher.facts_from_cv()`). Criteria only shows a language list when the CV has no `## Languages`. Results are cached and reloaded when the CV or the skills file changes.
 - The CLI (`python collector.py fetch|list|status`) is for testing.
 
 ## UI (ui/index.html)
 - Tabs: Home (forest, weekly goal, follow-ups, new search jobs), Search, Inbox, Tracker, My CV, Settings.
-  A job popup (`openJob`) shows the folder's boxes with character/word counters (`countBox`) and autosave (`queueSave`).
+  A job popup (`openJob`) shows the folder's boxes with character/word counters (`countBox`) and autosave (`queueSave`). Its Details tab (`renderJobDetails`) edits the tracker row in place, saved as you type (`queueDetailSave`); the dialog `#dlg` only creates rows (Add a job, Mark as applied from the Inbox).
 - The status buttons (`nextActions` / `ACTIONS`) set the dates on the client side, as in AGENTS.md
   "Status updates" (e.g. Applied → Date Applied today, Follow-up +7 days).
 - `localStorage`: `sproutGoal`, `sproutTab`, `sproutSearchShow`, `sproutSearchSort`, `sproutLastVisit`.

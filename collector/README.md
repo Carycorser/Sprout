@@ -35,7 +35,9 @@ knowing: a fluent language asked, frequent travel, on-call…) and **You have**.
 - Skills are listed in `my-data/search/skills.local.json` (your own list), or without one in the shared
   starter `skills.json` (automation and customer success, in French and English).
   You "have" one when it appears in `my-data/master-resume.md`, so adding a skill to your CV updates every card.
-- Languages, years of experience and degree level come from Criteria → About you.
+- Languages, years of experience and degree level come from your CV: the `## Languages` section,
+  the job dates in `## Experience` (overlaps counted once, internships left out) and the highest
+  degree in `## Education` (a written "Bac+5" wins, else master's = 5, bachelor's = 3, BTS = 2).
 - Fit = met ÷ (met + missing). It's a keyword check: it can't tell "required" from "nice to have",
   and an ad with few recognised skills gives a shakier %. Claude does the real analysis when tailoring.
 

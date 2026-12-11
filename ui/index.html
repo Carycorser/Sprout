@@ -60,7 +60,7 @@ body {
   min-height: 100dvh;
 }
 a { color: var(--accent); text-underline-offset: 3px; }
-.wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px 64px; }
+.wrap { max-width: 1528px; margin: 0 auto; padding: 0 24px 64px; }
 
 /* ---------- top bar ---------- */
 .top {
@@ -104,7 +104,7 @@ h2 { font-size: 18px; font-weight: 800; }
 .btn i { font-size: 16px; }
 :focus-visible { outline: 3px solid var(--accent-soft-2); outline-offset: 2px; }
 
-label.field { display: grid; gap: 6px; font-weight: 700; font-size: 13px; }
+label.field { display: grid; align-content: start; gap: 6px; font-weight: 700; font-size: 13px; }
 label.field .help { font-weight: 400; color: var(--muted); }
 input, textarea, select {
   font: inherit; font-weight: 400; color: var(--text); background: var(--bg);
@@ -267,8 +267,6 @@ textarea { resize: vertical; min-height: 140px; }
 .inbox-bar h2 { font-size: 20px; font-weight: 800; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 10px; margin: 0; padding: 0; }
 .add-form { display: grid; gap: 14px; position: sticky; top: 16px; }
-.batch { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--accent-soft); border-color: var(--accent-soft-2); margin-bottom: 14px; }
-.batch code { background: var(--surface); padding: 2px 8px; border-radius: 8px; font-weight: 700; }
 .post { display: grid; gap: 8px; margin-bottom: 12px; }
 .post-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
 .post-head h3 { font-size: 16px; font-weight: 800; }
@@ -320,7 +318,7 @@ dialog form { padding: 24px; display: grid; gap: 14px; }
 @media (prefers-color-scheme: dark) {
   :root { --good: #6fcfa6; --good-soft: #1f3a30; --warn: #e6c25a; --warn-soft: #3a3120; --bad: #f08a84; --bad-soft: #3e2424; }
 }
-.search-page { max-width: 860px; margin: 0 auto; }
+.search-page { max-width: 1480px; margin: 0 auto; }
 .search-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--accent-soft); border-color: var(--accent-soft-2); margin-bottom: 14px; }
 .search-bar .info { display: grid; gap: 8px; }
 .search-bar .btns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
@@ -335,8 +333,9 @@ dialog form { padding: 24px; display: grid; gap: 14px; }
 .filter-pop > div { display: flex; justify-content: space-between; gap: 12px; }
 .filter-crit { justify-self: start; border: 0; background: none; padding: 4px 0 0; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; }
 .filter-crit:hover { text-decoration: underline; }
-.credit-meter { flex: 0 1 230px; display: grid; gap: 6px; font-size: 14px; }
-.cm-top { display: flex; justify-content: space-between; gap: 8px; }
+.credit-meter { flex: 0 1 300px; min-width: 0; display: grid; gap: 6px; font-size: 14px; }
+.cm-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; white-space: nowrap; }
+.cm-top .muted { font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
 .cm-bar { height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; }
 .cm-bar span { display: block; height: 100%; border-radius: 999px; background: var(--good); }
 .cm-bar.low span { background: var(--warn); } .cm-bar.out span { background: var(--bad); }
@@ -345,6 +344,13 @@ dialog form { padding: 24px; display: grid; gap: 14px; }
 .dlg-title h2 { margin: 0; }
 #critDlg .dlg-title { position: sticky; top: 0; z-index: 2; margin: -24px -24px 0; padding: 16px 24px 10px; background: var(--surface); }
 .search-bar .credit-warn { flex-basis: 100%; margin-top: 0; }
+/* Narrow: title + buttons on top, credit meters on their own row underneath */
+.search-page { container-type: inline-size; }
+@container (max-width: 1200px) {
+  .search-bar::after { content: ""; flex-basis: 100%; order: 1; margin-top: -16px; }  /* line break; cancels the extra row gap */
+  .search-bar .credit-meter { order: 2; flex: 1 1 240px; }
+  .search-bar .credit-warn { order: 3; }
+}
 .btn[disabled] { opacity: .55; cursor: not-allowed; transform: none; }
 .job { margin-bottom: 12px; padding: 18px 20px; }
 .job-top { display: flex; gap: 12px; align-items: flex-start; }
@@ -432,6 +438,13 @@ dialog.desc-dlg[open] { display: flex; flex-direction: column; }
 .checks input { width: auto; }
 #critDlg .field { display: grid; gap: 6px; font-weight: 700; font-size: 13px; }
 #critDlg .field .help { font-weight: 400; color: var(--muted); }
+/* Help text as a hover tooltip on a small (i) next to the field's name */
+.tip-i { position: relative; display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--muted); cursor: help; font-size: 15px; font-weight: 400; }
+.tip-i:hover, .tip-i:focus-visible { color: var(--accent); outline: none; }
+.tip-box { position: absolute; left: -10px; top: calc(100% + 8px); width: max-content; max-width: 280px; padding: 8px 10px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--text); font-size: 13px; font-weight: 400;
+  line-height: 1.4; white-space: normal; text-align: left; z-index: 50; opacity: 0; visibility: hidden; transition: opacity .12s; pointer-events: none; }
+.tip-i:hover .tip-box, .tip-i:focus .tip-box { opacity: 1; visibility: visible; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--bg); border: 1px solid var(--line);
         border-radius: var(--r-input); padding: 6px 8px; cursor: text; font-weight: 400; }
 .tags:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -457,6 +470,10 @@ dialog.desc-dlg[open] { display: flex; flex-direction: column; }
 /* Search list bar: underline tabs + quiet sort / mark-read, then one search field holding the group filter */
 .list-bar { display: grid; gap: 12px; margin-bottom: 14px; }
 .lb-tabs { display: flex; align-items: flex-end; gap: 8px 18px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+/* Search: the tab row sticks while the job list scrolls (list-bar unwrapped so its parent is the whole page) */
+.search-page .list-bar { display: contents; }
+.search-page .lb-tabs { position: sticky; top: 0; z-index: 10; background: var(--bg); margin-bottom: 12px; }
+.search-page .find-combo { margin-bottom: 14px; }
 .utabs { display: flex; gap: 22px; flex: 1; flex-wrap: wrap; }
 .utab { height: 44px; padding: 0 2px; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; background: none; color: var(--muted); font: inherit; font-weight: 800; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .utab span { font-weight: 700; font-size: 14px; opacity: .8; }
@@ -502,10 +519,10 @@ dialog.desc-dlg[open] { display: flex; flex-direction: column; }
 .big-toggle { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 16px;
   background: var(--surface-2, rgba(127,127,127,.08)); border: 1px solid var(--line, rgba(127,127,127,.2)); cursor: pointer; font-size: 15px; }
 .big-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.big-toggle .track { flex: none; position: relative; width: 56px; height: 32px; border-radius: 999px; background: var(--muted); opacity: .55; transition: background .2s, opacity .2s; }
-.big-toggle .knob { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+.big-toggle .track { flex: none; position: relative; width: 38px; height: 22px; border-radius: 999px; background: var(--muted); opacity: .55; transition: background .2s, opacity .2s; }
+.big-toggle .knob { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
 .big-toggle input:checked + .track { background: var(--accent); opacity: 1; }
-.big-toggle input:checked + .track .knob { transform: translateX(24px); }
+.big-toggle input:checked + .track .knob { transform: translateX(16px); }
 .big-toggle input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 3px; }
 .big-toggle .help { display: block; font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 2px; }
 .job.unread { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
@@ -557,13 +574,26 @@ dialog.job-dlg[open] { display: flex; flex-direction: column; }
 .jd-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .jd-bar .actions { padding-bottom: 8px; }
 .jd-body { flex: 1; overflow: auto; padding: 18px 24px 24px; background: var(--bg); }
-.jd-help { margin: 0 0 12px; }
+/* Shrinks while the body is scrolled: smaller title, status/links row folded away */
+.jd-head, .jd-title h2, .jd-title .sub { transition: padding .2s, gap .2s, font-size .2s; }
+.jd-meta { max-height: 120px; transition: max-height .2s, opacity .15s, margin .2s; }
+.job-dlg.shrunk .jd-head { padding-top: 10px; gap: 6px; }
+.job-dlg.shrunk .jd-title { align-items: center; }
+.job-dlg.shrunk .jd-title h2 { font-size: 17px; }
+.job-dlg.shrunk .jd-title .sub { font-size: 13px; margin-top: 0; }
+.job-dlg.shrunk .jd-meta { max-height: 0; opacity: 0; overflow: hidden; margin-top: -6px; pointer-events: none; }
+.jd-details { gap: 14px; }
+.jd-details .field textarea { resize: vertical; }
+.jd-danger { display: flex; justify-content: flex-end; }
+.jd-danger .btn { color: var(--bad); }
+.jd-help { margin: 0 0 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.jd-help .tip-i { margin-left: 0; }
+.tip-box code { word-break: break-all; }
 .box { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; display: grid; gap: 8px; }
 .box-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .box-head h3 { font-size: 15px; font-weight: 800; }
 .box-head .right { display: flex; align-items: center; gap: 8px; }
 .box textarea { min-height: 60px; resize: vertical; font-size: 14px; line-height: 1.55; overflow: hidden; }
-.box .limit { font-size: 12px; color: var(--muted); }
 .counts { display: inline-flex; gap: 4px; }
 .jd-meta a.btn { text-decoration: none; }
 .cnt { font-size: 12px; font-weight: 800; color: var(--muted); background: var(--surface-2); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
@@ -664,10 +694,6 @@ tbody tr.clickable { cursor: pointer; }
         <div class="inbox-bar">
           <h2>Job inbox</h2>
           <button class="btn primary" id="newPost"><i class="ph ph-plus-circle"></i> New job posting</button>
-        </div>
-        <div class="card batch" id="batchBar" hidden>
-          <div><b id="batchCount"></b><div class="muted small">When you're ready, ask Claude <code>process the inbox</code> to tailor them all in one go.</div></div>
-          <button class="btn" id="copyCmd"><i class="ph ph-copy"></i> Copy</button>
         </div>
         <div id="posts"></div>
       </div>
@@ -896,9 +922,8 @@ tbody tr.clickable { cursor: pointer; }
       <label class="field">Source<input name="Source" placeholder="LinkedIn, Indeed, referral..."></label>
     </div>
     <label class="field">Notes<textarea name="Notes" style="min-height:90px"></textarea></label>
-    <div class="muted small" id="dlgFolder"></div>
     <div class="dlg-foot">
-      <button class="btn ghost" type="button" id="delApp"><i class="ph ph-trash"></i> Delete</button>
+      <div></div>
       <div style="display:flex; gap:8px">
         <button class="btn" value="cancel" formnovalidate>Cancel</button>
         <button class="btn primary" value="save"><i class="ph ph-check"></i> Save</button>
@@ -921,6 +946,7 @@ tbody tr.clickable { cursor: pointer; }
         <button role="tab" data-jt="cover"><i class="ph ph-envelope-simple"></i> Cover letter</button>
         <button role="tab" data-jt="posting"><i class="ph ph-file-text"></i> Posting</button>
         <button role="tab" data-jt="notes"><i class="ph ph-note-pencil"></i> Notes</button>
+        <button role="tab" data-jt="details"><i class="ph ph-sliders-horizontal"></i> Details</button>
       </div>
       <div id="jdActions"></div>
     </div>
@@ -998,16 +1024,13 @@ tbody tr.clickable { cursor: pointer; }
       <label class="field">Minimum salary (€/year)<input name="min_salary" type="number" min="0" step="1000"><span class="help">Only checked when the ad states a salary.</span></label>
       <label class="field">Workplace<select name="remote"><option value="">Any</option><option value="hybrid,remote">Hybrid or remote only</option><option value="remote">Remote only</option></select></label>
     </div>
-    <h2 style="font-size:16px; margin-top:6px">About you (for the match)</h2>
-    <div class="field">Languages you speak
-      <div id="langFromCv" class="set-status good" hidden></div>
-      <div id="langRows" class="lang-rows"></div>
-      <div><button class="btn tiny" type="button" id="addLang"><i class="ph ph-plus"></i> Add a language</button></div>
-      <span class="help">Ads asking for a language you don't list show it as Missing; asking "fluent" above your level shows under Check.</span>
-    </div>
-    <div class="grid2">
-      <label class="field">Years of experience<input name="years_experience" type="number" min="0" max="50"><span class="help">Empty = don't compare.</span></label>
-      <label class="field">Degree level (Bac+…)<input name="degree_level" type="number" min="0" max="8"><span class="help">e.g. 5 for a master's. Empty = don't compare.</span></label>
+    <div id="aboutYou" hidden>  <!-- only for a CV without a Languages section; otherwise everything comes from the CV -->
+      <h2 style="font-size:16px; margin-top:6px">About you (for the match)</h2>
+      <div class="field">Languages you speak
+        <div id="langRows" class="lang-rows"></div>
+        <div><button class="btn tiny" type="button" id="addLang"><i class="ph ph-plus"></i> Add a language</button></div>
+        <span class="help">Better: add a Languages section to My CV. Ads asking for a language you don't list show it as Missing.</span>
+      </div>
     </div>
     <div class="grid3">
       <label class="field">Jobs per search<input name="max_jobs_per_run" type="number" min="1" max="25"><span class="help">Each job costs 1 TheirStack credit.</span></label>
@@ -1153,7 +1176,7 @@ function renderHome() {
   });
   apps.filter(a => a.Status === "To Apply")
     .forEach(a => items.push({ icon: "ph-paper-plane-tilt", sort: "9" + a["Date Added"], a, title: `Apply to ${a.Company}`, sub: `${a.Role}. Check your CV and letter, then apply.`, open: true }));
-  if (posts.length) items.push({ icon: "ph-tray", sort: "99", title: `${posts.length} posting${posts.length > 1 ? "s" : ""} in your inbox`, sub: "Ask Claude to process the inbox.", tab: "inbox" });
+  if (posts.length) items.push({ icon: "ph-tray", sort: "99", title: `${posts.length} posting${posts.length > 1 ? "s" : ""} in your inbox`, sub: "Begin each one, yourself or with AI.", tab: "inbox" });
   items.sort((x, y) => x.sort.localeCompare(y.sort));
   $("#nextList").innerHTML = items.length ? items.slice(0, 6).map((it, i) => `
     <div class="next-item"><i class="ph-fill ${it.icon}"></i><div><b>${esc(it.title)}</b><span class="muted small">${esc(it.sub)}</span></div>
@@ -1186,8 +1209,7 @@ function nextActions(a) {
 function actionButtons(a, compact) {
   let ks = nextActions(a);
   if (compact) ks = ks.slice(0, 2);
-  return `<div class="actions">${ks.map(k => `<button class="btn tiny" data-act="${k}" data-id="${esc(a.ID)}"><i class="ph ${ACTIONS[k].icon}"></i> ${ACTIONS[k].label}</button>`).join("")}
-    ${compact ? "" : `<button class="btn tiny icon ghost" data-edit="${esc(a.ID)}" aria-label="Edit ${esc(a.Company)}"><i class="ph ph-pencil-simple"></i></button>`}</div>`;
+  return `<div class="actions">${ks.map(k => `<button class="btn tiny" data-act="${k}" data-id="${esc(a.ID)}"><i class="ph ${ACTIONS[k].icon}"></i> ${ACTIONS[k].label}</button>`).join("")}</div>`;
 }
 async function patchApp(id, patch, kind, icon) {
   const row = await api(`/api/applications/${id}`, { method: "PATCH", body: patch });
@@ -1215,7 +1237,6 @@ document.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.dataset.act) runAction(b.dataset.act, b.dataset.id);
-  if (b.dataset.edit) openEdit(b.dataset.edit);
   if (b.dataset.go) showTab(b.dataset.go);
   if (b.dataset.openjob) openJob(b.dataset.openjob);
 });
@@ -1255,14 +1276,14 @@ $("#rows").addEventListener("click", e => {
 
 const dlg = $("#dlg"), form = $("#appForm");
 form.Status.innerHTML = STATUSES.map(s => `<option>${s}</option>`).join("");
-let editing = null, fromInbox = null;  // fromInbox: inbox entry to remove once the job is saved to the tracker
+// Add-a-job dialog: a new tracker row (Add a job, or Mark as applied from the Inbox).
+// Existing jobs are edited in the job popup's Details tab.
+let fromInbox = null;  // inbox entry to remove once the job is saved to the tracker
 function openEdit(id, prefill = null, inboxId = null) {
-  editing = id; fromInbox = inboxId;
-  const a = id ? apps.find(x => x.ID === id) : (prefill || { Status: "To Apply" });
-  $("#dlgTitle").textContent = id ? `${a.Company}` : inboxId ? "Mark as applied" : "Add a job";
+  fromInbox = inboxId;
+  const a = prefill || { Status: "To Apply" };
+  $("#dlgTitle").textContent = inboxId ? "Mark as applied" : "Add a job";
   for (const el of form.elements) if (el.name) el.value = a[el.name] || "";
-  $("#dlgFolder").textContent = a.Folder ? `CV and letter files: job-search/${a.Folder}` : "";
-  $("#delApp").hidden = !id;
   dlg.returnValue = ""; dlg.showModal();
 }
 $("#newApp").onclick = () => openEdit(null);
@@ -1271,26 +1292,14 @@ dlg.onclose = async () => {
   const data = {};
   for (const el of form.elements) if (el.name) data[el.name] = el.value.trim();
   data["Last Update"] = today();
-  if (editing) await patchApp(editing, data, "saved", "ph-check-circle");
-  else {
-    const row = await api("/api/applications", { method: "POST", body: data }); apps.push(row);
-    if (fromInbox) {
-      await api(`/api/inbox/${fromInbox}`, { method: "DELETE" });
-      posts = posts.filter(x => x.id !== fromInbox);
-      delete inboxJobs[fromInbox];
-    }
-    render(); toast(fromInbox ? "movedApplied" : "saved", fromInbox ? "ph-paper-plane-tilt" : "ph-check-circle");
+  const row = await api("/api/applications", { method: "POST", body: data }); apps.push(row);
+  if (fromInbox) {
+    await api(`/api/inbox/${fromInbox}`, { method: "DELETE" });
+    posts = posts.filter(x => x.id !== fromInbox);
+    delete inboxJobs[fromInbox];
   }
+  render(); toast(fromInbox ? "movedApplied" : "saved", fromInbox ? "ph-paper-plane-tilt" : "ph-check-circle");
   fromInbox = null;
-};
-$("#delApp").onclick = async () => {
-  const a = apps.find(x => x.ID === editing);
-  if (!confirm(`Delete ${a.Company} (${a.Role}) from the tracker? This can't be undone.`)) return;
-  await api(`/api/applications/${editing}`, { method: "DELETE" });
-  apps = apps.filter(x => x.ID !== editing);
-  dlg.close();
-  if (jobId === editing) $("#jobDlg").close();
-  render();
 };
 
 /* ---------- inbox ---------- */
@@ -1309,8 +1318,6 @@ function appliedFromPost(p) {
 function renderInbox() {
   $("#inboxCount").hidden = !posts.length;
   $("#inboxCount").textContent = posts.length;
-  $("#batchBar").hidden = !posts.length;
-  $("#batchCount").textContent = `${posts.length} posting${posts.length === 1 ? "" : "s"} waiting`;
   $("#posts").innerHTML = posts.length ? posts.map(postCard).join("")
     : `<div class="card empty"><i class="ph ph-tray"></i><b>Your inbox is empty</b>Click <b>New job posting</b> and paste one in. Add as many as you like, then let Claude tailor them in one batch.</div>`;
 }
@@ -1398,11 +1405,6 @@ $("#addPost").onsubmit = async e => {
   } catch (err) { alert("Couldn't save: " + err.message); return; }
   $("#postDlg").close(); f.reset(); render();
 };
-$("#copyCmd").onclick = async () => {
-  await navigator.clipboard.writeText("process the inbox");
-  $("#copyCmd").innerHTML = '<i class="ph ph-check"></i> Copied';
-  setTimeout(() => $("#copyCmd").innerHTML = '<i class="ph ph-copy"></i> Copy', 1600);
-};
 
 /* ---------- AI runs ("Begin with AI" / "Tailor with AI") ---------- */
 let aiInfo = { runs: {}, found: false, name: "AI" }, aiPoll = null;
@@ -1481,6 +1483,39 @@ function renderJobHead() {
   document.querySelectorAll("#jdTabs [data-jt]").forEach(b => b.setAttribute("aria-selected", b.dataset.jt === jobTab));
 }
 
+// Details tab: the tracker row's fields, saved as you type (same fields as the Edit dialog).
+const DETAIL_FIELDS = [["Company"], ["Role"], ["Location"], ["Status", "select"], ["Date Applied", "date", "Date applied"],
+  ["Follow-up Date", "date", "Follow-up date"], ["Interview Date", "date", "Interview date"], ["Fit (1-5)", "number", "Fit (1 to 5)"],
+  ["Salary"], ["Contact", "text", "Contact person"], ["Link"], ["Source"]];
+function renderJobDetails(el) {
+  const a = apps.find(x => x.ID === jobId);
+  if (!a) { el.innerHTML = ""; return; }
+  const input = ([name, type = "text", label = name]) => `<label class="field">${esc(label)}${type === "select"
+    ? `<select data-f="${esc(name)}">${STATUSES.map(st => `<option${st === a.Status ? " selected" : ""}>${st}</option>`).join("")}</select>`
+    : `<input data-f="${esc(name)}" type="${type}"${type === "number" ? ' min="1" max="5"' : ""}${name === "Source" ? ' placeholder="LinkedIn, Indeed, referral..."' : ""} value="${esc(a[name] || "")}">`}</label>`;
+  el.innerHTML = `<div class="box jd-details" data-kind="details">
+      <div class="box-head"><h3>Tracker details</h3><div class="right"><span class="saved-dot"></span></div></div>
+      <div class="grid2">${DETAIL_FIELDS.map(input).join("")}</div>
+      <label class="field">Tracker note${tipIcon("A short note shown in the Tracker. Longer notes (fit, gaps, talking points) go in the Notes tab.")}<textarea data-f="Notes" style="min-height:70px">${esc(a.Notes || "")}</textarea></label>
+      ${a.Folder ? `<div class="muted small">Folder: <code>${esc(a.Folder)}</code></div>` : ""}
+    </div>
+    <div class="jd-danger"><button class="btn ghost" type="button" data-deljob><i class="ph ph-trash"></i> Delete this job</button></div>`;
+}
+let detailTimer = null;
+function queueDetailSave(box) {
+  box.querySelector(".saved-dot").textContent = "…";
+  clearTimeout(detailTimer);
+  const id = jobId;
+  detailTimer = setTimeout(async () => {
+    const data = {};
+    box.querySelectorAll("[data-f]").forEach(f => data[f.dataset.f] = f.value.trim());
+    if (!data.Company || !data.Role) { box.querySelector(".saved-dot").textContent = "Company and role needed"; return; }
+    data["Last Update"] = today();
+    try { await patchApp(id, data); if (jobId === id) box.querySelector(".saved-dot").textContent = "Saved"; }
+    catch { box.querySelector(".saved-dot").textContent = "Not saved!"; }
+  }, 600);
+}
+
 // Counts the way the Canva limits are written: characters, words, bullets, lines, characters per line.
 function countBox(body, lim) {
   const lines = body.split("\n").filter(l => l.trim());
@@ -1496,17 +1531,19 @@ function countBox(body, lim) {
   if (lim.chars || !parts.length) add(body.length, lim.chars, "chars");
   return parts.map(p => `<span class="cnt ${p.max ? (p.over ? "over" : "ok") : ""}">${esc(p.text)}</span>`).join("");
 }
+// A small (i) that shows html (already escaped) as a tooltip on hover or keyboard focus.
+const tipIcon = html => `<span class="tip-i" tabindex="0"><i class="ph ph-info" aria-hidden="true"></i><span class="tip-box" role="tooltip">${html}</span></span>`;
 function boxCard(kind, b, i) {
   return `<div class="box" data-kind="${kind}" data-i="${i}">
-    <div class="box-head"><h3>${esc(b.heading || (kind === "cover" ? "Cover letter" : "CV"))}</h3>
+    <div class="box-head"><h3>${esc(b.heading || (kind === "cover" ? "Cover letter" : "CV"))}${b.limit_text ? tipIcon(`Canva limit: ${esc(b.limit_text)}`) : ""}</h3>
       <div class="right"><span class="saved-dot"></span><span class="counts">${countBox(b.body, b.limit || {})}</span>
         <button class="btn tiny" data-copy><i class="ph ph-copy"></i> Copy</button></div></div>
-    ${b.limit_text ? `<div class="limit">Canva limit: ${esc(b.limit_text)}</div>` : ""}
     <textarea spellcheck="true" aria-label="${esc(b.heading || kind)}">${esc(b.body)}</textarea>
   </div>`;
 }
 function renderJobBody() {
   const el = $("#jdBody");
+  if (jobTab === "details") return renderJobDetails(el);
   const banner = jobId ? aiBanner(jobId) : "";
   if (!jobDocs) { el.innerHTML = `<div class="jd-empty"><i class="ph ph-hourglass"></i>Loading…</div>`; return; }
   if (jobDocs.error) { el.innerHTML = `<div class="error">Couldn't load this job's files: ${esc(jobDocs.error)}</div>`; return; }
@@ -1528,10 +1565,8 @@ function renderJobBody() {
   } else {
     const doc = jobDocs[jobTab];
     const filled = doc.boxes.some(b => b.body.trim());
-    el.innerHTML = banner + `<p class="muted small jd-help">${aiBusy(jobId) ? "" : filled
-      ? "Edit any box, then Copy it into the same box in your Canva copy. Changes save by themselves."
-      : "Nothing written yet. Fill the boxes yourself, or let the AI tailor this job: it writes straight into these boxes."}
-      Folder: <code>${esc(jobDocs.folder)}</code>
+    el.innerHTML = banner + `<p class="muted small jd-help">${tipIcon(`Edit any box, then Copy it into the same box in your Canva copy. Changes save by themselves.<br>Folder: <code>${esc(jobDocs.folder)}</code>`)}
+      ${aiBusy(jobId) || filled ? "" : "Nothing written yet. Fill the boxes yourself, or let the AI tailor this job: it writes straight into these boxes."}
       ${aiInfo.found && !aiBusy(jobId) ? `<button class="btn tiny" data-ai-tailor><i class="ph ph-sparkle"></i> ${filled ? "Redo" : "Tailor"} with ${esc(aiInfo.name)}</button>` : ""}</p>` + doc.boxes.map((b, i) => boxCard(jobTab, b, i)).join("");
   }
   el.querySelectorAll("textarea").forEach(ta => { fitTextarea(ta); if (aiBusy(jobId)) ta.readOnly = true; });
@@ -1556,7 +1591,16 @@ async function saveBox(box, key) {
   } catch (e) { box.querySelector(".saved-dot").textContent = "Not saved!"; return; }
   if (saveTimers[key + "d"]) { saveTimers[key + "d"] = 0; jobDirty--; }
 }
+// Shrinky sticky header: fold it once the body is scrolled, unfold back at the top.
+// Two thresholds, so the header changing height can't make it flicker.
+$("#jdBody").addEventListener("scroll", e => {
+  const dlg = $("#jobDlg"), y = e.target.scrollTop;
+  if (y > 40) dlg.classList.add("shrunk");
+  else if (y < 8) dlg.classList.remove("shrunk");
+}, { passive: true });
+$("#jobDlg").addEventListener("close", () => $("#jobDlg").classList.remove("shrunk"));
 $("#jdBody").addEventListener("input", e => {
+  if (e.target.dataset.f) return queueDetailSave(e.target.closest(".box"));
   const box = e.target.closest(".box"); if (!box || e.target.tagName !== "TEXTAREA") return;
   fitTextarea(e.target);
   if (box.dataset.kind !== "notes") {
@@ -1565,7 +1609,25 @@ $("#jdBody").addEventListener("input", e => {
   }
   queueSave(box);
 });
+// Paste guard: pasting the popup's own text (counters, "Canva limit:", buttons) into a box would
+// save it into resume.md / cover-letter.md, so ask first.
+const POPUP_TEXT = [/Canva limit:/i, /Changes save by themselves/i, /\b(Redo|Tailor) with \w/, /^\d+\/\d+ (chars|lines|bullets|words|chars\/line)$/m];
+$("#jdBody").addEventListener("paste", e => {
+  if (e.target.tagName !== "TEXTAREA" || !e.target.closest(".box")) return;
+  const text = e.clipboardData?.getData("text") || "";
+  if (!POPUP_TEXT.some(re => re.test(text))) return;
+  if (!confirm("This looks like text copied from the popup itself (counters, Canva limits, buttons), not just the box's content. It would be saved into the file. Paste anyway?")) e.preventDefault();
+});
 $("#jdBody").addEventListener("click", async e => {
+  if (e.target.closest("[data-deljob]")) {
+    const a = apps.find(x => x.ID === jobId);
+    if (!confirm(`Delete ${a.Company} (${a.Role}) from the tracker? This can't be undone.`)) return;
+    const id = jobId;
+    await api(`/api/applications/${id}`, { method: "DELETE" });
+    apps = apps.filter(x => x.ID !== id);
+    $("#jobDlg").close();
+    return render();
+  }
   if (e.target.closest("#jdMakeFolder")) {
     const row = await api(`/api/applications/${jobId}/folder`, { method: "POST" });
     apps = apps.map(a => a.ID === row.ID ? row : a);
@@ -2512,9 +2574,24 @@ function langRow(lang = "", level = "fluent") {
   div.querySelector("button").onclick = () => div.remove();
   $("#langRows").appendChild(div);
 }
-$("#critDlg").addEventListener("click", e => {
-  if (!e.target.closest("[data-go-cv]")) return;
-  e.preventDefault(); $("#critDlg").close(); showTab("cv");
+// Criteria: turn each help line into a tooltip on an (i) after the field's name.
+document.querySelectorAll("#critDlg span.help").forEach(help => {
+  if (!help.textContent.trim()) return;
+  const field = help.closest(".big-toggle, .field");
+  const icon = document.createElement("span");
+  icon.className = "tip-i"; icon.tabIndex = 0; icon.setAttribute("aria-label", help.textContent.trim());
+  icon.innerHTML = `<i class="ph ph-info" aria-hidden="true"></i>`;
+  icon.addEventListener("click", e => e.preventDefault());  // don't flip the switch / focus the input
+  help.className = "tip-box"; help.setAttribute("aria-hidden", "true");
+  icon.appendChild(help);
+  const name = field.querySelector(":scope b");
+  if (field.classList.contains("big-toggle") && name) return name.after(icon);
+  const text = [...field.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+  if (!text) return;
+  const title = document.createElement("span");
+  field.insertBefore(title, text);
+  title.append(text.textContent.trim(), icon);
+  text.remove();
 });
 $("#addLang").onclick = () => {
   const used = [...document.querySelectorAll("#langRows [data-lang]")].map(s => s.value);
@@ -2546,16 +2623,10 @@ $("#openCriteria").onclick = async () => {
   f.max_jobs_per_run.value = s.max_jobs_per_run;
   f.published_within_days.value = s.published_within_days;
   f.remote.value = (s.remote || []).slice().sort().join(",");
-  // Languages come from the CV's "Languages" section; the list here is only for a CV without one.
-  const fromCv = Object.entries(s.cv_languages || {});
-  $("#langFromCv").hidden = !fromCv.length;
-  $("#langFromCv").innerHTML = fromCv.length ? `<i class="ph-fill ph-identification-card"></i> From your CV: ${fromCv.map(([k, v]) => `<b>${esc(k[0].toUpperCase() + k.slice(1))}</b> ${esc(v)}`).join(" · ")}
-    <br><span class="small">To change them, edit the Languages section in <a href="#" data-go-cv>My CV</a>.</span>` : "";
-  for (const el of [$("#langRows"), $("#addLang").parentElement, $("#langRows").parentElement.querySelector(".help")]) el.hidden = !!fromCv.length;
+  // Languages, years and degree come from the CV; the language list here is only for a CV without a Languages section.
+  $("#aboutYou").hidden = !!Object.keys(s.cv_languages || {}).length;
   $("#langRows").innerHTML = "";
   Object.entries(s.languages || {}).forEach(([k, v]) => langRow(k, (LEVELS.find(([lv]) => lv === v) || ["fluent"])[0]));
-  f.years_experience.value = s.years_experience ?? "";
-  f.degree_level.value = s.degree_level ?? "";
   $("#critDlg").showModal();
 };
 $("#critDlg").addEventListener("close", async () => {
@@ -2570,7 +2641,6 @@ $("#critDlg").addEventListener("close", async () => {
     min_salary: f.min_salary.value || 0, hide_tracked: f.hide_tracked.checked, no_driving_licence: f.no_driving_licence.checked, tidy_after_days: f.tidy_after_days.value === "" ? 30 : +f.tidy_after_days.value, max_jobs_per_run: f.max_jobs_per_run.value || 10,
 published_within_days: f.published_within_days.value || 7,
     remote: f.remote.value ? f.remote.value.split(",") : [], languages,
-    years_experience: f.years_experience.value, degree_level: f.degree_level.value,
   };
   try {
     const res = await fetch("/api/search/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -2638,7 +2708,7 @@ $("#homeJobs").addEventListener("click", e => {
 });
 $("#homeSearch").onclick = () => $("#runSearch").click();
 
-function render() { renderForest(); renderHome(); renderTracker(); renderInbox(); renderCV(); renderHomeJobs(); if (jobId) { renderJobHead(); if (!jobDirty && document.activeElement?.tagName !== "TEXTAREA") renderJobBody(); } }
+function render() { renderForest(); renderHome(); renderTracker(); renderInbox(); renderCV(); renderHomeJobs(); if (jobId) { renderJobHead(); if (!jobDirty && !$("#jdBody").contains(document.activeElement)) renderJobBody(); } }
 loadSearch();
 window.addEventListener("focus", load);  // pick up changes Claude made to the files
 loadLinkedin();
