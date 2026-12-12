@@ -163,7 +163,8 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   number in France Travail's "Expérience : N An(s)" field or the text (the field often says 1 while the text asks 5),
   leaving out the company's or its people's years (`about_someone_else`); "souhaitée"/"idéalement" make it a Check,
   "Débutant accepté" asks none. A skill is "a plus" (`is_optional`) only when not in the job title and the sentence
-  says so; "idéalement"/"ideally" only cover what follows them.
+  says so, or it sits under a heading such as "Les plus…" / "Atouts" (not "Vos atouts"); France Travail's "Salaire",
+  "Secteur", "Contrat" and "Qualification" fields are never searched for skills; years can be written as words ("deux ans"); "idéalement"/"ideally" only cover what follows them.
   A language asked at a fluent level that the CV shows lower is Missing (Check if "a plus"). No `fit` under
   `MIN_ITEMS` (5) met + missing. Ads with line breaks stored as the text `\n` are fixed on save and once in
   the database (`kv.breaks_fixed`). Criteria only shows a language list when the CV has no `## Languages`. Results are cached and reloaded when the CV or the skills file changes.

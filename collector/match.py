@@ -212,14 +212,14 @@ LEVELS = [
     (r"c2", "C2"), (r"c1", "C1"), (r"b2", "B2"), (r"b1", "B1"), (r"a2", "A2"), (r"a1", "A1"),
     (r"natifs?|natives?|maternelle|mother tongue", "Native"),
     (r"bilingues?|bilingual", "Bilingual"),
-    (r"courante?s?|fluent|fluency|parfaite? maitrise|maitrise parfaite|excellent", "Fluent"),
-    (r"professionnel(?:le)?|professional|operationnel(?:le)?|operational|business|full working", "Professional"),
+    (r"courante?s?|fluent|fluency|parfaite? maitrise|maitrise parfaite|excellent|tres bon(?:ne)?(?: niveau| maitrise)?|very good", "Fluent"),
+    (r"professionnel(?:le)?|professional|operationnel(?:le)?|operational|business|full working|bon niveau|good command", "Professional"),
     (r"technique|technical", "Technical"),
-    (r"intermediaire|intermediate|bon niveau|good command|conversationnel", "Intermediate"),
+    (r"intermediaire|intermediate|conversationnel", "Intermediate"),
     (r"notions|basique|basic|scolaire|debutant|beginner|elementaire", "Basic"),
 ]
 HIGH_LEVELS = {"C1", "C2", "Native", "Bilingual", "Fluent"}
-OPTIONAL = r"\b(?:un plus|apprecie(?:e|s|es)?|souhaitee?s?(?<!souhaites)|souhaitable|valorisee?s?|atout|nice to have|is a plus|bonus|preferred|" \
+OPTIONAL = r"\b(?:un plus|apprecie(?:e|s|es)?|(?<!tu )souhaitee?s?|souhaitable|valorisee?s?|atout|nice to have|is a plus|bonus|preferred|" \
            r"ideally|idealement|de preference|preferably)\b|(?<![a-z])a plus(?! de\b| d')"
 # these only cover what comes after them: "5 ans de KAM, idéalement dans l'alimentaire" doesn't make KAM optional
 OPTIONAL_BEFORE = r"\b(?:ideally|idealement|de preference|preferably)\b"
@@ -245,7 +245,10 @@ JOB_HEADING = r"(?:les |vos |tes |the |your |key )?(?:missions?|responsabilites|
 FIELD = r"(?:poste|description|profil|contrat|langues|experience|qualification|secteur|salaire|permis|competences|entreprise)\s*:"
 # a sentence in the company's voice about itself (not "Promouvoir nos offres", which is the job)
 COMPANY_WORDS = r"\b(?:nous|we)\b|\bnotre (?:client|societe|entreprise|groupe|mission|ambition|histoire|vision|objectif|equipe)\s+(?:est|a|:|accompagne|developpe|concoit|propose|evolue|compte|emploie|intervient)|" \
-                r"\b(?:la societe|l'entreprise|le groupe)\s+(?:est|a|evolue|accompagne|developpe|propose|emploie|compte|beneficie|s'appuie|concoit|fabrique|distribue|opere|intervient)\b|\bpresente? dans (?:plus de )?\d+ pays\b|" \
+                r"\b(?:la societe|l'entreprise|le groupe)\s+(?:est|a|evolue|accompagne|developpe|propose|emploie|compte|beneficie|s'appuie|concoit|fabrique|distribue|opere|intervient)\b|\bpresente? dans (?:plus de )?\d+ pays\b|\bpresente? dans les domaines\b|" \
+                r"\b(?:acteur|operateur|specialiste|fournisseur|editeur|fabricant)\s+(?:majeur|mondial|europeen|francais|international|" \
+                r"reconnu|historique|national|de reference|du|des|de la|de l')|chiffre d'affaires de \d|" \
+                r"\b\d[\d\s,.]*\s*(?:collaborateurs|salaries|employes|employees|agences|implantations)\b|" \
                 r"\bour (?:mission|company|team of|vision|purpose|customers include)\b|^\W*(?:chez|at)\s+[a-z]|" \
                 r"\b(?:leader|fondee?|creee?|founded|implantee?)\s+(?:en|in|mondial|europeen|francais|du|de|des|sur)\b|\bdepuis (?:plus de |pres de )?\d+ ans\b|" \
                 r"\best (?:un|une|le|la|l') ?(?:acteur|actrice|leader|groupe|editeur|cabinet|specialiste|entreprise|societe|reseau|marque|plateforme|" \
@@ -283,6 +286,10 @@ def without_company(desc, title=""):
         field = re.match(FIELD, f)
         if field:
             in_company = f.startswith("entreprise")
+            if re.match(r"(?:salaire|secteur|contrat|qualification)\s*:", f):
+                # France Travail's own fields: "Salaire : à négocier", "Secteur : Défense" (the employer's sector)
+                out.append(" " * len(line))
+                continue
         else:
             h = _heading(line)
             words = set(re.findall(r"[a-z]{3,}", h or ""))
@@ -302,8 +309,26 @@ def without_company(desc, title=""):
     return "\n".join(out)
 
 
+OPTIONAL_HEADING = r"\b(?:les plus|un (?:vrai |reel )?plus|serait un (?:vrai |reel )?plus|(?<!vos )(?<!tes )(?<!your )atouts?|nice[- ]to[- ]haves?|bonus|" \
+                   r"(?:would be )?a plus|preferred|appreciee?s?|idealement|ideally)\b"
+
+
+def under_optional_heading(text, at):
+    """Whether the nearest heading-like line above `at` (within ~15 lines) says what follows is a plus."""
+    lines = text[:at].split("\n")[:-1][-15:]
+    for line in reversed(lines):
+        h = line.strip().strip("*#-_=:|>•·o ").strip()
+        if not h:
+            continue
+        if len(h) <= 60 and not re.search(r"[.;,]$", h):
+            return bool(re.search(OPTIONAL_HEADING, h))
+    return False
+
+
 def is_optional(text, m):
     """Whether the ad calls this mention of a skill a plus rather than a requirement. Text is folded."""
+    if under_optional_heading(text, m.start()):
+        return True
     sent_start = max(text.rfind(c, 0, m.start()) for c in ".\n;!?") + 1
     sentence = sentence_around(text, m.start(), m.end())
     for o in re.finditer(OPTIONAL, sentence):
@@ -481,9 +506,12 @@ def about_someone_else(text, m):
 def years_asked(text):
     """(years, wished) for the most experience an ad asks for, or (None, False). France Travail's own
     field is often "1 An(s)" while the text asks for 5, so every mention counts and the highest wins. wished: the ad says it's
-    only wished for ("souhaitée"), not required. "Débutant accepté" asks for none. Text is folded."""
-    if re.search(r"debutants?\s+acceptes?|debutant\(e\)\s+accepte|no experience required|entry[- ]level", text):
-        return None, False
+    only wished for ("souhaitée"), not required. When France Travail's field says "Débutant accepté", years the
+    text asks for count as wished: the employer has said beginners can apply. Text is folded."""
+    words = {"un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6, "sept": 7, "huit": 8, "neuf": 9,
+             "dix": 10, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+    text = re.sub(r"\b(" + "|".join(words) + r")(?=\s*(?:\+\s*)?(?:ans?|annees?|years?)\b)", lambda w: str(words[w.group(1)]), text)
+    beginners = bool(re.search(r"debutants?\s+acceptes?|debutant\(e\)\s+accepte|no experience required|entry[- ]level", text))
     found = []  # (years, wished)
     for rx in YEARS_ASKED:
         for m in re.finditer(rx, text):
@@ -494,6 +522,8 @@ def years_asked(text):
             found.append((int(m.group(1)), wished))
     if not found:
         return None, False
+    if beginners:
+        found = [(n, True) for n, _ in found]
     # the highest number asked; required beats wished at the same number
     return max(found, key=lambda f: (f[0], not f[1]))
 
