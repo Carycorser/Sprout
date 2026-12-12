@@ -57,6 +57,8 @@ For how the app itself works (API, data formats, scripts), read `docs/SDS.md` in
   text starts with a "Found with Sprout Search: <site> · <location> · id <id> · fit N%" line and
   Have / Missing / Check lines from a keyword match: use them as hints only, and do your own fit
   analysis. Put the site (e.g. LinkedIn) in the tracker's Source column and the id in Notes.
+  When an AI is set up, Sprout also has it check each new ad's keyword match in the background (Settings >
+  AI assistant > Check Search matches with AI), so these lines may already be AI-checked; still do your own analysis.
   Search settings live in `my-data/search/config.json`. The skills the match looks for live in
   `my-data/search/skills.local.json` (the user's own list, git-ignored); without it Sprout falls back to the
   shared starter `collector/skills.json`. Never put personal changes in `skills.json`: it ships with

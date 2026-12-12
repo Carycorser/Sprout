@@ -16,6 +16,7 @@
 /collector/*
 !/collector/collector.py
 !/collector/match.py
+!/collector/ai_check.py
 !/collector/skills.json
 !/collector/title-suggestions.json
 !/collector/config.default.json

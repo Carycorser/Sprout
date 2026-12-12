@@ -85,10 +85,12 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | PUT | `/api/data/import` | Raw zip bytes (1 GB max): replaces `my-data/` (see Export / import). 400 not an export, 409 while an AI run is going. Returns `{ok, backup}`. |
 | GET | `/api/version[?refresh]` | The local commit (`version.json` or `git log`) against the GitHub `main` commit (cached for 1 h). |
 | POST | `/api/update` | Starts `scripts/update.ps1 -NoOpen` as a detached process. Refused in a git checkout or while an AI run is going. |
-| GET | `/api/search/jobs?status=all\|new\|kept\|skipped\|applied` | Jobs with `match`, `site`, `groups`, `tracked`, `applied`, `in_inbox`, `in_tracker`. |
+| GET | `/api/search/jobs?status=all\|new\|kept\|skipped\|applied` | Jobs with `match` (AI-checked when stored: `ai`, `evidence`, `dropped`), `site`, `groups`, `tracked`, `applied`, `in_inbox`, `in_tracker`. |
 | GET | `/api/search/meta` | Counts, credits, `theirstack_on`, Techmap quota (with `on`), `pi` (as in settings), last fetch. |
 | GET/PUT | `/api/search/settings` | The parts of config.json the UI can edit, plus `title_suggestions` (GET only, from `collector/title-suggestions.json`). A PUT with an area looks up the towns at geo.api.gouv.fr. |
-| POST | `/api/search/fetch` | `{source?}`: runs the sources. |
+| POST | `/api/search/fetch` | `{source?}`: runs the sources, then starts the AI check. |
+| GET | `/api/search/ai` | AI check state: `on`, `tool`, `found`, `running`, `done`, `pending`, `capped`, `error`. |
+| POST | `/api/search/ai` | Start the AI check now (also right after an error). Returns the state. |
 | POST | `/api/search/seen` | `{ids}` or `{all:true}` |
 | POST | `/api/search/jobs/<id>/status` | `{status}`: `kept` adds an inbox entry (with a "Found with Sprout Search" header); leaving `kept` removes it again. |
 
@@ -168,6 +170,20 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   A language asked at a fluent level that the CV shows lower is Missing (Check if "a plus"). No `fit` under
   `MIN_ITEMS` (5) met + missing. Ads with line breaks stored as the text `\n` are fixed on save and once in
   the database (`kv.breaks_fixed`). Criteria only shows a language list when the CV has no `## Languages`. Results are cached and reloaded when the CV or the skills file changes.
+- AI check (`collector/ai_check.py`, run by server.py): a second opinion on the keyword match from the AI picked in
+  Settings, on by default (`settings.json` `ai_match`). It gets 15 ads per call, each with the matcher's skills
+  ("candidates", `required`/`plus`), and answers JSON: a verdict per candidate (`required` / `plus` / `drop`, with a
+  quote from the ad) and `added` skills from the list (with quotes). `validate` keeps only verdicts on real
+  candidates and skills on the list whose quote is in the ad (folded, spaces squeezed); the rest stays as the
+  keywords found it. Stored in `jobs.db` table `ai_checks (id, stamp, result, tries, at)`; `stamp` hashes the
+  prompt version, the skills file and the ad, so changing any of them redoes the check. `apply` merges a stored
+  check into `Matcher.match`'s result (skills only: years, degree and languages stay the matcher's) and recomputes
+  `fit`. Only New and Kept jobs are checked, newest first, at most `DAILY_CAP` (150) a day (`kv.ai_check_day`); an ad
+  the AI leaves out twice is given up on. Started by `/api/search/jobs` and `/fetch` when there's work
+  (`ai_check_start`, one worker, 30 min pause after a failed call). Commands: `claude -p --model sonnet` with
+  every tool disallowed, or `codex exec --sandbox read-only --output-last-message <file>`; cwd is an empty temp
+  folder so no AGENTS.md is picked up, timeout 10 min per call. Cards show "AI-checked" (dropped skills in its
+  tooltip, each skill's quote in the chip tooltip) or "Keywords".
 - The CLI (`python collector.py fetch|list|status`) is for testing.
 
 ## UI (ui/index.html)

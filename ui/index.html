@@ -661,6 +661,10 @@ dialog.desc-dlg[open] { display: flex; flex-direction: column; }
 .jc-fit { display: flex; flex-direction: column; color: var(--muted); }
 .jc-fit b { font-size: 42px; line-height: 1; font-weight: 800; }
 .jc-fit span { font-size: 14px; }
+.jc-ai { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.jc-ai.on { color: var(--accent); }
+.ai-line { display: inline-flex; align-items: center; gap: 6px; }
+.ai-line button { border: 0; background: none; color: var(--accent); font: inherit; font-weight: 800; cursor: pointer; padding: 0; }
 .jc-fit.hi b { color: var(--good); } .jc-fit.mid b { color: var(--warn); } .jc-fit.lo b { color: var(--bad); }
 .jc-langs { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
 .jc-lang { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; font-size: 14px; }
@@ -1143,6 +1147,11 @@ tbody tr.clickable { cursor: pointer; }
           <input type="checkbox" name="ai_canva" role="switch">
           <span class="track" aria-hidden="true"><span class="knob"></span></span>
           <span><b>Also build a Canva copy</b><span class="help">Claude only, and only if its Canva connector works in the background. Off: you paste the text yourself.</span></span>
+        </label>
+        <label class="big-toggle">
+          <input type="checkbox" name="ai_match" role="switch">
+          <span class="track" aria-hidden="true"><span class="knob"></span></span>
+          <span><b>Check Search matches with AI</b><span class="help">In the background, the AI reads each new ad and corrects the keyword match: drops skills that come from the company blurb or benefits, marks "nice to have" ones, adds what the keywords missed. Up to 150 ads a day, 15 per call. Off: keyword match only.</span></span>
         </label>
         <div class="set-status" id="aiStatus"></div>
         <div class="set-actions">
@@ -2713,6 +2722,7 @@ async function loadSearch() {
   api("/api/search/settings").then(st => { critGroupNames = (st.keyword_groups || []).map(g => g.name); if (searchMeta) groupOptions(); }).catch(() => {});
   try {
     [searchMeta, searchJobs] = await Promise.all([api("/api/search/meta"), api("/api/search/jobs?status=" + searchStatus)]);
+    setTimeout(watchAiCheck, 1500);  // the list request may just have started a check
   } catch (e) {
     $("#searchInfo").innerHTML = `<span class="muted small">Job search isn't available. Check that the collector folder is next to server.py.</span>`;
     return;
@@ -2774,6 +2784,8 @@ function renderSearch() {
     tmMeter.innerHTML = `<div class="cm-top"><span><b>${tmLeft}</b> Techmap requests left</span><span class="muted">${tm.used} of ${tm.cap} used</span></div>
       <div class="cm-bar ${tmLeft <= 0 ? "out" : tmLeft < 10 ? "low" : ""}" role="meter" aria-label="Techmap requests left" aria-valuenow="${tmLeft}" aria-valuemin="0" aria-valuemax="${tm.cap}"><span style="width:${tmPct}%"></span></div>`;
   }
+  $("#searchInfo").insertAdjacentHTML("beforeend", `<span class="ai-line muted" id="aiLine"></span>`);
+  renderAiLine();
   $("#runSearch").disabled = !canSearch(m);
   updateUnread(c.unread || 0);
   $("#searchFilters").innerHTML = [["new", "New"], ["skipped", "Skipped"], ["applied", "Applied"], ["all", "All"]].map(([id, label]) =>
@@ -2786,6 +2798,33 @@ function renderSearch() {
     <b>${{ all: "No jobs yet", new: "Nothing new to look at", kept: "No kept jobs yet", skipped: "No skipped jobs", applied: "No applied jobs yet" }[searchStatus]}</b>
     ${searchStatus === "new" || searchStatus === "all" ? "Press Search now to look for new jobs." : searchStatus === "applied" ? "Jobs show here once they're in your Tracker as Applied (or further)." : ""}</div>`;
   reveal($("#jobList"));
+}
+
+// The AI check's progress, under the search line. Polls while it runs and reloads the list as ads are checked.
+let aiCheck = null, checkPoll = null;
+function renderAiLine() {
+  const el = $("#aiLine"), a = aiCheck;
+  if (!el || !a || !a.on) { if (el) el.innerHTML = ""; return; }
+  el.innerHTML = !a.found ? ""
+    : a.running ? `<i class="ph ph-sparkle"></i> AI is checking matches${a.pending ? ` (${a.pending} to go)` : ""}…`
+    : a.error ? `<i class="ph ph-warning m-check"></i> AI check failed. <button id="aiRetry" title="${esc(a.error)}">Try again</button>`
+    : a.capped && a.pending ? `<i class="ph ph-sparkle"></i> ${a.pending} ads wait for tomorrow's AI check`
+    : a.pending ? `<i class="ph ph-sparkle"></i> ${a.pending} ads not AI-checked yet <button id="aiRetry">Check now</button>` : "";
+  const b = $("#aiRetry");
+  if (b) b.onclick = async () => { aiCheck = await api("/api/search/ai", { method: "POST", body: {} }); renderAiLine(); watchAiCheck(); };
+}
+async function watchAiCheck() {
+  clearTimeout(checkPoll);
+  let a;
+  try { a = await api("/api/search/ai"); } catch { return; }
+  const more = aiCheck && a.done > aiCheck.done;
+  aiCheck = a;
+  if (more && $("#view-search").classList.contains("on")) {
+    searchJobs = await api("/api/search/jobs?status=" + searchStatus);
+    $("#jobList").innerHTML = jobListHtml(findJobs(searchJobs));
+  }
+  renderAiLine();
+  if (a.running) checkPoll = setTimeout(watchAiCheck, 15000);
 }
 
 /* Shared by Search cards and Inbox cards: fit badge, detail tags, and the Missing / Check / You have lines. */
@@ -2877,7 +2916,9 @@ function jcParts(j) {
   const isLang = s => langs.some(l => s === l.lang || s.startsWith(l.lang + " (") || s.includes(` ${l.lang} asked`));
   const list = (key, items) => shown(key) ? (items || []).filter(s => !isLang(s)) : [];
   const miss = list("missing", m.missing), check = list("check", m.check), have = list("have", m.met);
-  const chips = (items, cls, icon) => items.map(s => `<span class="sk ${cls}" title="${{ miss: "Missing", check: "Check", have: "You have" }[cls]}">${icon ? `<i class="ph ${icon}"></i>` : ""}${esc(s)}</span>`).join("");
+  const ev = m.evidence || {};
+  const tip = (s, cls) => { const q = ev[s.replace(/ \(a plus\)$/, "")]; return { miss: "Missing", check: "Check", have: "You have" }[cls] + (q ? `: “${q}”` : ""); };
+  const chips = (items, cls, icon) => items.map(s => `<span class="sk ${cls}" title="${esc(tip(s, cls))}">${icon ? `<i class="ph ${icon}"></i>` : ""}${esc(s)}</span>`).join("");
   // One row per kind, no titles: the chip colour and icon say which (and the tooltip, for screen readers too).
   const group = (label, inner) => `<div class="jc-chips" role="group" aria-label="${label}">${inner}</div>`;
   const skills = (miss.length ? group(`Missing (${miss.length})`, chips(miss, "miss", "ph-x")) : "")
@@ -2898,7 +2939,11 @@ function jcParts(j) {
     return `<div class="jc-lang"><i class="ph-bold ${icon} ${cls}"></i><div><b>${esc(l.lang)}</b>${asked ? `<span class="muted">, ${esc(asked)}</span>` : ""}
       <small>${l.you ? `You: ${esc(l.you)}` : "Not in your CV"}</small></div></div>`;
   }).join("");
-  const side = groups + fit + (shown("languages") ? `<div class="jc-langs"><span class="jc-lbl">Languages asked</span>${langRows || `<span class="muted small">None mentioned</span>`}</div>` : "");
+  const dropped = (m.dropped || []).map(d => `${d.skill}: ${d.why || "not asked of you"}`).join("\n");
+  const aiMark = !shown("fit") ? "" : m.ai
+    ? `<span class="jc-ai on" title="${esc("Checked by AI: hover a skill to see the words in the ad." + (dropped ? "\nLeft out, not asked of you:\n" + dropped : ""))}"><i class="ph-fill ph-sparkle"></i>AI-checked</span>`
+    : `<span class="jc-ai" title="Keyword match only. The AI check (Settings > AI assistant) hasn't read this ad yet."><i class="ph ph-text-aa"></i>Keywords</span>`;
+  const side = groups + fit + aiMark + (shown("languages") ? `<div class="jc-langs"><span class="jc-lbl">Languages asked</span>${langRows || `<span class="muted small">None mentioned</span>`}</div>` : "");
   return { fact, facts: facts2, pills, skills, side };
 }
 const DESC_BTN = `<button class="jc-desc" data-desc><i class="ph ph-article"></i> Read description</button>`;
@@ -3060,7 +3105,7 @@ async function loadSettings() {
   $("#piRemove").hidden = !(pi.url || pi.has_key);
 
   const ai = settingsData.ai, af = $("#aiForm");
-  af.ai_tool.value = ai.tool; af.ai_path.value = ai.path || ""; af.ai_canva.checked = !!ai.canva;
+  af.ai_tool.value = ai.tool; af.ai_path.value = ai.path || ""; af.ai_canva.checked = !!ai.canva; af.ai_match.checked = ai.match !== false;
   for (const t of ["claude", "codex"]) $("#aiFound-" + t).textContent = ai.found[t] ? `· found: ${ai.found[t]}` : "· not found on this computer";
   const as = $("#aiStatus");
   as.className = "set-status " + (ai.found[ai.tool] ? "good" : "warn");
@@ -3170,7 +3215,7 @@ function toastText(text, icon) {
 $("#aiForm").onsubmit = async e => {
   e.preventDefault();
   const f = e.target;
-  await putSettings({ ai_tool: f.ai_tool.value, ai_path: f.ai_path.value, ai_canva: f.ai_canva.checked }, "AI settings saved.");
+  await putSettings({ ai_tool: f.ai_tool.value, ai_path: f.ai_path.value, ai_canva: f.ai_canva.checked, ai_match: f.ai_match.checked }, "AI settings saved.");
   loadAi();
 };
 $("#aiTest").onclick = async () => {

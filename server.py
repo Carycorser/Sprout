@@ -510,6 +510,7 @@ def insights():
 sys.path.insert(0, str(ROOT / "collector"))
 try:
     import collector as jobsearch
+    import ai_check
 except Exception as e:  # Sprout still works without the collector folder
     jobsearch, JOBSEARCH_ERROR = None, str(e)
 
@@ -691,6 +692,8 @@ def search_jobs(cfg, status):
         j["site"] = jobsearch.source_label(j)
         j["match"] = cfg["_matcher"].match(j["title"], j["description"])
         j["groups"] = jobsearch.groups_for_title(cfg, j["title"])
+    apply_ai_checks(cfg, jobs)
+    ai_check_start()
     jobs.sort(key=lambda j: (not j["applied"], not j["tracked"], j["match"]["fit"] is not None, j["match"]["fit"] or 0, j["posted"] or ""), reverse=True)
     return jobs
 
@@ -703,6 +706,7 @@ def search_set_status(cfg, job_id, status):
     in_inbox = bool(row.get("inbox_id")) and any(i["id"] == row["inbox_id"] for i in read_inbox())
     if status == "kept" and not in_inbox:  # new keep, or kept again after its inbox entry was removed
         m = cfg["_matcher"].match(row["title"], row["description"])
+        apply_ai_checks(cfg, [{"id": row["id"], "title": row["title"], "description": row["description"], "match": m}])
         site = jobsearch.source_label(row) or row["source"]
         fit = "" if m["fit"] is None else f" · fit {m['fit']}%"
         lines = [f"Found with Sprout Search: {site} · {row['location']} · id {row['id']}{fit}"]
@@ -778,6 +782,8 @@ class Handler(BaseHTTPRequestHandler):
             q = parse_qs(urlparse(self.path).query)
             if p == ["api", "search", "jobs"]:
                 self._json(search_jobs(cfg, q.get("status", ["new"])[0]))
+            elif p == ["api", "search", "ai"]:
+                self._json(ai_check_status())
             elif p == ["api", "search", "meta"]:
                 self._json(search_meta(cfg))
             elif p == ["api", "search", "settings"]:
@@ -914,7 +920,11 @@ class Handler(BaseHTTPRequestHandler):
                     results = jobsearch.fetch(cfg, data.get("source"))  # no daily cap: TheirStack credits and Techmap's monthly cap are the limits
                 except jobsearch.LimitReached as e:
                     return self._json({"error": str(e)}, 429)
+                ai_check_start()
                 return self._json({"results": results, "meta": search_meta(cfg)})
+            if p == ["api", "search", "ai"]:  # "Check now": also retries straight after an error
+                ai_check_start(force=True)
+                return self._json(ai_check_status())
             if p == ["api", "search", "seen"]:
                 search_mark_seen(cfg, None if data.get("all") else data.get("ids") or [])
                 return self._json({"ok": True})
@@ -1153,10 +1163,153 @@ def ai_test(tool, path):
         return {"ok": False, "message": str(e), "path": exe}
 
 
+# ---------- AI check of Search matches ----------
+# The keyword match is instant but blind to context, so the AI picked above gives a second opinion on each new
+# or kept ad (collector/ai_check.py), 15 ads per call, in the background. Results are stored per ad in jobs.db
+# and merged into the match; until then (or without an AI) the card shows the keyword match alone.
+
+AI_CHECK = {"running": False, "done": 0, "error": "", "error_at": 0.0, "started": ""}
+_check_lock = threading.Lock()
+AI_CHECK_TIMEOUT = 10 * 60
+AI_CHECK_RETRY = 30 * 60  # after a failed call, wait this long before trying again
+
+
+def ai_check_cmd(tool, exe, out_file):
+    if tool == "claude":  # no tools: everything it needs is in the prompt
+        return [exe, "-p", "--model", "sonnet", "--disallowedTools", "Bash,Edit,Write,Read,Glob,Grep,WebFetch,WebSearch",
+                "--no-session-persistence", "--output-format", "text"]
+    return [exe, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--output-last-message", str(out_file), "-"]
+
+
+def _ai_check_todo(cfg, db, skills):
+    """Jobs the person still looks at (New, Kept) with no current check, newest first."""
+    ai_check.ensure_table(db)
+    done = {r["id"]: (r["stamp"], r["result"], r["tries"]) for r in db.execute("SELECT id, stamp, result, tries FROM ai_checks")}
+    todo = []
+    for r in db.execute("SELECT id, title, description FROM jobs WHERE status IN ('new', 'kept') ORDER BY fetched DESC"):
+        st = ai_check.stamp(r["title"], r["description"], skills)
+        old = done.get(r["id"])
+        if old and old[0] == st and (old[1] or old[2] >= ai_check.MAX_TRIES):
+            continue
+        todo.append({"id": r["id"], "title": r["title"], "description": r["description"] or "", "stamp": st,
+                     "tries": old[2] if old and old[0] == st else 0})
+    return todo
+
+
+def _checked_today(db):
+    day, n = (jobsearch.kv_get(db, "ai_check_day") or ":0").split(":")
+    return int(n) if day == date.today().isoformat() else 0
+
+
+def ai_check_status():
+    st = read_settings()
+    out = {"on": st["ai_match"], "tool": AI_TOOLS[st["ai_tool"]], "found": bool(find_cli(st["ai_tool"], st["ai_path"])),
+           "running": AI_CHECK["running"], "done": AI_CHECK["done"], "error": AI_CHECK["error"], "pending": 0, "capped": False}
+    if jobsearch:
+        cfg = search_cfg()
+        db = jobsearch.connect(cfg)
+        out["pending"] = len(_ai_check_todo(cfg, db, ai_check.skills_text()))
+        out["capped"] = _checked_today(db) >= ai_check.DAILY_CAP
+        db.close()
+    return out
+
+
+def _ai_check_batch(cfg, tool, exe, batch, skills_json, have):
+    names = set(have)
+    jobs = []
+    for j in batch:
+        m = cfg["_matcher"].match(j["title"], j["description"])
+        jobs.append({**j, "candidates": ai_check.candidates(m, names)})
+    prompt = ai_check.build_prompt(jobs, skills_json)
+    tmp = Path(os.environ.get("TEMP") or "/tmp") / "sprout-ai-check"
+    tmp.mkdir(exist_ok=True)  # an empty folder: no AGENTS.md or project files for the AI to pick up
+    out_file = tmp / "answer.txt"
+    out_file.unlink(missing_ok=True)
+    p = subprocess.run(ai_check_cmd(tool, exe, out_file), input=prompt, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", cwd=tmp, timeout=AI_CHECK_TIMEOUT, env=_ai_env(),
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    text = out_file.read_text(encoding="utf-8", errors="replace") if out_file.exists() else p.stdout
+    answers = ai_check.parse_answer(text)
+    if p.returncode != 0 or answers is None:
+        tail = " ".join(((p.stderr or "") + " " + (p.stdout or "")).split())[-300:]
+        raise RuntimeError(f"{AI_TOOLS[tool]} didn't give a usable answer (exit {p.returncode}). {tail}")
+    by_id = {str(a["id"]): a for a in answers}
+    db = jobsearch.connect(cfg)
+    now = datetime.now().isoformat(timespec="seconds")
+    for j in jobs:
+        a = by_id.get(j["id"])
+        result = json.dumps(ai_check.validate(a, j["title"], j["description"], j["candidates"], names)) if a else None
+        db.execute("INSERT OR REPLACE INTO ai_checks (id, stamp, result, tries, at) VALUES (?, ?, ?, ?, ?)",
+                   (j["id"], j["stamp"], result, j["tries"] + 1, now))
+    day_n = _checked_today(db) + len(jobs)
+    jobsearch.kv_set(db, "ai_check_day", f"{date.today().isoformat()}:{day_n}")
+    db.commit()
+    db.close()
+    AI_CHECK["done"] += sum(j["id"] in by_id for j in jobs)
+
+
+def _ai_check_loop():
+    try:
+        while True:
+            st = read_settings()
+            exe = find_cli(st["ai_tool"], st["ai_path"])
+            if not st["ai_match"] or not exe:
+                return
+            cfg = search_cfg()
+            skills_raw = ai_check.skills_text()
+            db = jobsearch.connect(cfg)
+            todo = _ai_check_todo(cfg, db, skills_raw)
+            room = ai_check.DAILY_CAP - _checked_today(db)
+            db.close()
+            if not todo or room <= 0:
+                return
+            batch = todo[:min(ai_check.BATCH, room)]
+            try:
+                _ai_check_batch(cfg, st["ai_tool"], exe, batch, json.loads(skills_raw)["skills"], cfg["_matcher"].skill_have())
+                AI_CHECK["error"] = ""
+            except (OSError, subprocess.TimeoutExpired, RuntimeError, ValueError) as e:
+                AI_CHECK.update(error=str(e)[:400], error_at=time.time())
+                return
+    finally:
+        AI_CHECK["running"] = False
+
+
+def ai_check_start(force=False):
+    """Start the background check if it's on, an AI is installed, and there's work. Cheap to call often."""
+    if not jobsearch:
+        return
+    with _check_lock:
+        if AI_CHECK["running"]:
+            return
+        if AI_CHECK["error"] and not force and time.time() - AI_CHECK["error_at"] < AI_CHECK_RETRY:
+            return
+        st = read_settings()
+        if not st["ai_match"] or not find_cli(st["ai_tool"], st["ai_path"]):
+            return
+        AI_CHECK.update(running=True, started=datetime.now().isoformat(timespec="seconds"))
+    threading.Thread(target=_ai_check_loop, daemon=True).start()
+
+
+def apply_ai_checks(cfg, jobs):
+    """Merge stored AI checks into each job's match (j["match"] from the keyword matcher)."""
+    if not jobs:
+        return
+    have = cfg["_matcher"].skill_have()
+    skills_raw = ai_check.skills_text()
+    db = jobsearch.connect(cfg)
+    ai_check.ensure_table(db)
+    stored = {r["id"]: (r["stamp"], r["result"]) for r in db.execute("SELECT id, stamp, result FROM ai_checks WHERE result IS NOT NULL")}
+    db.close()
+    for j in jobs:
+        s = stored.get(j["id"])
+        if s and s[0] == ai_check.stamp(j["title"], j["description"], skills_raw):
+            ai_check.apply(j["match"], json.loads(s[1]), have)
+
+
 # ---------- settings (Settings tab) ----------
 SETTINGS_PATH = DATA / "settings.json"  # personal: backup choices for this computer
 SETTINGS_DEFAULTS = {"backup_enabled": True, "backup_dir": "", "backup_keep": 30, "linkedin_url": "",
-                     "ai_tool": "claude", "ai_path": "", "ai_canva": False}
+                     "ai_tool": "claude", "ai_path": "", "ai_canva": False, "ai_match": True}
 LINKEDIN_PDF = DATA / "linkedin.pdf"  # her profile, saved with LinkedIn's More > Save to PDF
 
 
@@ -1226,7 +1379,7 @@ def settings_view():
                        "on": on["theirstack"]},
         "techmap": {"has_key": bool(read_secrets().get("TECHMAP_RAPIDAPI_KEY")), **(techmap or {}), "on": on["techmap"]},
         "pi": pi or {"url": "", "has_key": False, "on": False, "ready": False},
-        "ai": {"tool": st["ai_tool"], "path": st["ai_path"], "canva": st["ai_canva"],
+        "ai": {"tool": st["ai_tool"], "path": st["ai_path"], "canva": st["ai_canva"], "match": st["ai_match"],
                "found": {t: find_cli(t, st["ai_path"] if st["ai_tool"] == t else "") for t in AI_TOOLS}},
     }
 
@@ -1251,6 +1404,8 @@ def save_settings(data):
         st["ai_path"] = str(data["ai_path"] or "").strip().strip('"')
     if "ai_canva" in data:
         st["ai_canva"] = bool(data["ai_canva"])
+    if "ai_match" in data:
+        st["ai_match"] = bool(data["ai_match"])
     write_settings(st)
     for field, name in (("theirstack", "THEIRSTACK_API_KEY"), ("techmap", "TECHMAP_RAPIDAPI_KEY")):
         key = str(data.get(f"{field}_api_key") or "").strip()

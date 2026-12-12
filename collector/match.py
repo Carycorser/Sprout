@@ -1,6 +1,6 @@
 """Compare a job ad with the master resume: which skills and requirements you meet, which you miss.
 
-Free and offline (no AI): skills come from my-data/search/skills.local.json (the person's own list) or,
+Offline keyword matching (collector/ai_check.py can then have an AI correct it): skills come from my-data/search/skills.local.json (the person's own list) or,
 without one, the shared starter skills.json; you "have" a skill when one of its
 aliases appears in my-data/master-resume.md. Re-read automatically when either file changes.
 """
@@ -75,6 +75,11 @@ class Matcher:
         """{'english': 'fluent (C1)', ...} as read from the CV's Languages section."""
         self._load()
         return {k: v["shown"] for k, v in self.cv_languages.items()}
+
+    def skill_have(self):
+        """{skill name: True if the CV shows it} for every skill on the list."""
+        self._load()
+        return {s["name"]: s["have"] for s in self.skills}
 
     def facts_from_cv(self):
         """{'years_experience': 5 or None, 'degree_level': 5 or None} as read from the CV."""
