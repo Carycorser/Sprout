@@ -1065,7 +1065,7 @@ def ai_command(tool, exe, canva):
         tools = "Read,Edit,Write,Glob,Grep,WebFetch" + (",mcp__claude_ai_Canva" if canva else "")
         return [exe, "-p", "--permission-mode", "acceptEdits", "--allowedTools", tools,
                 "--no-session-persistence", "--output-format", "text"]
-    return [exe, "exec", "--full-auto", "--skip-git-repo-check", "-"]  # prompt from stdin
+    return [exe, "exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "-"]  # prompt from stdin; may edit files under the repo only (--full-auto is gone in new versions)
 
 
 def _boxes_filled(folder):

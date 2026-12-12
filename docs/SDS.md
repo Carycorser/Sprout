@@ -108,7 +108,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 
 ## AI tailoring (Begin with AI)
 - `ai_command`: `claude -p --permission-mode acceptEdits --allowedTools Read,Edit,Write,Glob,Grep,WebFetch[,mcp__claude_ai_Canva] --no-session-persistence`,
-  or `codex exec --full-auto --skip-git-repo-check -`. The prompt goes in on stdin, cwd = the repo root, timeout 15 min.
+  or `codex exec --sandbox workspace-write --skip-git-repo-check -` (newer Codex versions refuse the old `--full-auto`). The prompt goes in on stdin, cwd = the repo root, timeout 15 min.
 - `ai_prompt` names the row and folder and says: follow AGENTS.md, don't ask questions, don't
   change the Status or dates, don't touch inbox.md or master-resume.md.
 - `_ai_env` strips the `CLAUDECODE*` variables so a nested `claude` call still runs.
