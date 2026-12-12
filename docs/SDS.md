@@ -153,10 +153,14 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   language_levels, licence}`. It's offline keyword matching: a skill counts as "met" when one of its
   aliases is in the CV (whole word; a `=` prefix makes it case-sensitive), leaving out notes sections
   (`## Preferences…`, `## Sources`) and "learning interests" lines (`cv_claims`). The languages come from the CV's
-  `## Languages` section; years of experience (`cv_years`: each `### ` job's first year range, from its heading or
-  the lines under it, overlaps once, internships/alternance out) and degree level (`cv_degree`: highest Bac+N in
-  `## Education`) from the CV too (`Matcher.facts_from_cv()`). Years asked come from `years_asked()` (France
-  Travail's "Expérience : N An(s)" field first; "souhaitée" makes it a Check, "Débutant accepté" asks none).
+  `## Languages` section; years of experience (`cv_years`: a `Relevant experience: N years` line if the CV has one,
+  else each `### ` job's first year range, from its heading or the lines under it, overlaps once, internships/alternance
+  out, "early-stage"/"apprentissage automatique" not taken for them) and degree level (`cv_degree`: highest Bac+N in
+  `## Education`) from the CV too (`Matcher.facts_from_cv()`). Years asked come from `years_asked()`: the highest
+  number in France Travail's "Expérience : N An(s)" field or the text (the field often says 1 while the text asks 5),
+  leaving out the company's or its people's years (`about_someone_else`); "souhaitée"/"idéalement" make it a Check,
+  "Débutant accepté" asks none. A skill is "a plus" (`is_optional`) only when not in the job title and the sentence
+  says so; "idéalement"/"ideally" only cover what follows them.
   A language asked at a fluent level that the CV shows lower is Missing (Check if "a plus"). No `fit` under
   `MIN_ITEMS` (5) met + missing. Ads with line breaks stored as the text `\n` are fixed on save and once in
   the database (`kv.breaks_fixed`). Criteria only shows a language list when the CV has no `## Languages`. Results are cached and reloaded when the CV or the skills file changes.

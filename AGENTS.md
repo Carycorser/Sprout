@@ -34,7 +34,9 @@ For how the app itself works (API, data formats, scripts), read `docs/SDS.md` in
   changing them. Its My CV tab splits `my-data/master-resume.md` on `## ` headings, so keep every top-level
   section as a `## ` heading (use `### ` and deeper inside sections). Its Search tab reads the user's
   languages from the `## Languages` section, one per line as `- <Language>: <level>` (e.g.
-  `- English: fluent (C1)`), so keep that section and that shape. Its garden counts every
+  `- English: fluent (C1)`), so keep that section and that shape. It compares the years an ad asks for
+  with a `- Relevant experience: N years` line at the top of the experience section (else it adds up the job
+  dates, which counts unrelated jobs too), so keep that line and keep it current. Its garden counts every
   tracker row with a Date Applied, so always fill Date Applied when a job is marked Applied.
   Its job popup (opened from Begin in the Inbox or from any Tracker row) shows `resume.md` and
   `cover-letter.md` as one editable card per `## ` heading, with a Copy button and the limit from
@@ -72,6 +74,8 @@ When the user says "set me up" (or the master resume clearly belongs to someone 
    cover letters). Sort everything into `my-data/master-resume.md`. Then interview them, a few
    questions at a time, to fill the gaps: extra achievements with numbers, tools, languages,
    stories for cover letters, and preferences (length, tone, languages they apply in).
+   Ask how many years of experience they have in the field they're applying in, and write it as
+   `- Relevant experience: N years` at the top of the experience section.
    Mark anything you had to guess with `[verify]`.
 3. Ask for a screenshot of their Canva resume and cover letter and describe every text box
    with its space limit in `my-data/canva-layout.md`.

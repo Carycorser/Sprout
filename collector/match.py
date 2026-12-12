@@ -94,8 +94,12 @@ class Matcher:
         return json.loads(json.dumps(self._cache[key]))  # a copy, so callers can't change the cached one
 
     def _match(self, title, description):
-        raw = f"{title or ''}\n{unescape_breaks(description)}"
+        # a language glued to the word before it ("digitalAnglais courant") from scraped layouts
+        desc = re.sub(r"(?<=[a-z])(?=(?:Anglais|English|Fran[cç]ais|French|Espagnol|Spanish|Allemand|German|Italien|Italian)\b)",
+                      " ", unescape_breaks(description))
+        raw = f"{title or ''}\n{desc}"
         text = fold(raw)
+        title_end = len(title or "")
         met, missing, check = [], [], []
         for s in self.skills:
             hits = [m for rx, cs in s["pats"] for m in rx.finditer(raw if cs else text)]
@@ -103,8 +107,9 @@ class Matcher:
                 continue
             if s["have"]:
                 met.append(s["name"])
-            elif any(re.search(OPTIONAL, sentence_around(text, m.start(), m.end())) for m in hits):
-                # the ad says outright it's "un plus / apprécié": other mentions are context (e.g. what the company does)
+            elif not any(m.start() < title_end for m in hits) and any(is_optional(text, m) for m in hits):
+                # the ad says outright it's "un plus / apprécié": other mentions are context (e.g. what the company does).
+                # Never when it's in the job title itself.
                 check.append(f"{s['name']} (a plus)")
             else:
                 missing.append(s["name"])
@@ -127,7 +132,7 @@ class Matcher:
         bac = re.findall(r"bac\s*\+\s*(\d)", text)
         if bac:
             need = min(int(b) for b in bac)
-        elif re.search(r"(diplome|ecole|formation)\s+d'ingenieur|engineering degree|master'?s degree|\bbac\s*\+\s*5", text):
+        elif re.search(r"(diplome|ecole|formation)\s+d'ingenieur|engineering degree|master'?s? degree|\bbac\s*\+\s*5", text):
             need = 5
         if need and level_have is not None:
             label = f"Bac+{need} degree (you: Bac+{level_have})"
@@ -165,7 +170,7 @@ class Matcher:
                 met.append(f"{name} (you: {shown[lang]})")
 
         # Worth knowing, not scored
-        if re.search(r"deplacements?\s+(frequents?|reguliers?|nationaux|internationaux|a l'etranger)|grands? deplacements|\d{2}\s*%\s*(de\s+)?deplacements?", text):
+        if re.search(r"deplacements?\s+(frequents?|reguliers?|nationaux|internationaux|a l'etranger)|grands? deplacements|\d{2}\s*%\s*(de\s+)?deplacements?|travel extensively|extensive travel|frequent travel|regular (?:\w+\s+){0,3}travel|\d{2}\s*%\s*travel", text):
             check.append("Frequent travel")
         licence = driving_licence(text)
         if licence:
@@ -210,7 +215,20 @@ LEVELS = [
     (r"notions|basique|basic|scolaire|debutant|beginner|elementaire", "Basic"),
 ]
 HIGH_LEVELS = {"C1", "C2", "Native", "Bilingual", "Fluent"}
-OPTIONAL = r"un plus|apprecie|souhaite|souhaitable|atout|nice to have|is a plus|a plus|bonus|preferred|ideally|idealement"
+OPTIONAL = r"\b(?:un plus|apprecie(?:e|s|es)?|souhaitee?s?(?<!souhaites)|souhaitable|atout|nice to have|is a plus|bonus|preferred|" \
+           r"ideally|idealement|de preference|preferably)\b|(?<![a-z])a plus(?! de\b| d')"
+# these only cover what comes after them: "5 ans de KAM, idéalement dans l'alimentaire" doesn't make KAM optional
+OPTIONAL_BEFORE = r"\b(?:ideally|idealement|de preference|preferably)\b"
+
+
+def is_optional(text, m):
+    """Whether the ad calls this mention of a skill a plus rather than a requirement. Text is folded."""
+    sent_start = max(text.rfind(c, 0, m.start()) for c in ".\n;!?") + 1
+    sentence = sentence_around(text, m.start(), m.end())
+    for o in re.finditer(OPTIONAL, sentence):
+        if not re.fullmatch(OPTIONAL_BEFORE, o.group(0)) or sent_start + o.start() < m.start():
+            return True
+    return False
 ANY_LANGUAGE = r"(?<![a-z])(" + "|".join(w for ws in LANGUAGES.values() for w in ws) + r")(?![a-z])"
 
 
@@ -251,7 +269,8 @@ def cv_languages(resume):
 # and lines about things they want to learn. A skill named only there isn't one they have.
 NOT_CLAIMS = r"\b(preferences?|notes?|sources?|souhaits?|objectifs?|goals?|wishlist)\b"
 LEARNING = r"learning interests?|interested in learning|want(?:s)? to learn|would like to learn|currently learning|" \
-           r"souhaite apprendre|aimerait apprendre|en cours d'apprentissage|a apprendre|to learn\b"
+           r"(?:keen|hoping|plan(?:s|ning)?) to learn|souhaite apprendre|aimerait apprendre|j'aimerais apprendre|" \
+           r"en cours d'apprentissage|centres? d'interet (?:a|pour) (?:apprendre|developper)|competences? a (?:acquerir|developper)"
 
 
 def cv_claims(resume):
@@ -279,11 +298,25 @@ def cv_section(resume, rx):
     return body
 
 
+INTERNSHIP = r"\b(?:intern|interns|internship|stage|stagiaire|alternance|alternant|alternante|apprenti|apprentie|" \
+             r"apprentissage|apprentice|apprenticeship)\b"
+# the same words with another meaning: "early-stage startup", "apprentissage automatique" (machine learning)
+NOT_INTERNSHIP = r"\b(?:early|late|growth|seed|mid|final|next|multi|single|two|three)[- ]stages?\b|" \
+                 r"\bstages?\s+(?:de\s+(?:croissance|maturite|developpement)|gate)\b|apprentissage\s+(?:automatique|profond|machine)"
+# "Relevant experience: 4 years" / "Expérience pertinente : 4 ans" written in the CV wins over adding up dates
+RELEVANT_YEARS = r"(?:relevant experience|years of relevant experience|experience pertinente|experience dans le domaine)" \
+                 r"\s*(?::|-|–|—)?\s*(?:about|around|environ|~)?\s*(\d{1,2})\b"
+
+
 def cv_years(resume):
     """Years of work experience from the dates in the CV's '## Experience' section: every year range
     ("2021 - 2023", "2023 - today", "2020") counted once, internships and apprenticeships left out.
     A job's dates are read from its '### ' heading or, failing that, the lines under it. None when no
-    dates are found."""
+    dates are found. A "Relevant experience: N years" line in the CV is used instead when there is one:
+    years in other fields shouldn't count against what an ad asks."""
+    m = re.search(RELEVANT_YEARS, fold(resume))
+    if m and 0 < int(m.group(1)) <= 50:
+        return int(m.group(1))
     this_year = datetime.date.today().year
     jobs = []  # one list of folded lines per '### ' job: heading first
     for line in cv_section(resume, r"\b(experience|experiences|parcours|work history|employment)\b"):
@@ -293,7 +326,7 @@ def cv_years(resume):
             jobs[-1].append(fold(line))
     spans = []
     for lines in jobs:
-        if any(re.search(r"\b(?:intern|interns|internship|stage|stagiaire|alternance|alternant|alternante|apprenti|apprentie|apprentissage|apprentice|apprenticeship)\b", f) for f in lines[:3]):
+        if any(re.search(INTERNSHIP, re.sub(NOT_INTERNSHIP, " ", f)) for f in lines[:3]):
             continue
         for f in lines:  # the first line with a date: the heading, else the first bullet that has one
             m = re.search(r"((?:19|20)\d\d)\s*(?:-|–|—|to|a|au)\s*(?:[a-z]+\s+){0,3}((?:19|20)\d\d|today|present|now|aujourd'hui|maintenant|actuel|en cours)", f)
@@ -336,25 +369,52 @@ def cv_degree(resume):
 
 YEARS_ASKED = [
     # France Travail's own field: "Expérience : 2 An(s) (exigée)" / "Expérience : 3 An(s) - souhaitée"
-    r"experience\s*:\s*(\d{1,2})\s*ans?\s*(?:\(s\))?",
-    r"(\d{1,2})\s*(?:a\s*\d{1,2}\s*)?\+?\s*ans?\)?\s+(?:minimum\s+|au moins\s+)?(?:d'|d\s|de\s)?experiences?",
+    r"experience\s*:\s*(\d{1,2})\s*(?:ans?|annees?)\s*(?:\(s\))?",
+    r"(\d{1,2})\s*(?:a\s*\d{1,2}\s*)?\+?\s*(?:ans?|annees?)\)?\s+(?:minimum\s+|au moins\s+)?(?:d'|d\s|de\s)?experiences?",
     r"(\d{1,2})\s*\+?\s*(?:-\s*\d{1,2}\s*)?years?(?:'| of)?\s+(?:of\s+)?(?:relevant\s+|professional\s+)?experience",
     # "expérience confirmée (minimum 5 ans)", "expérience significative de 3 à 5 ans", "expérience d'au moins 4 ans"
-    r"experiences?\b[^.;:\n]{0,50}?\(?\s*(?:de\s+|minimum\s+|au minimum\s+|d'au moins\s+|au moins\s+|plus de\s+)?(\d{1,2})\s*(?:a\s*\d{1,2}\s*)?\+?\s*ans\b",
-    r"(?:minimum|au moins)\s+(\d{1,2})\s*ans",
+    r"experiences?\b[^.;:\n]{0,50}?\(?\s*(?:de\s+|minimum\s+|au minimum\s+|d'au moins\s+|au moins\s+|plus de\s+)?(\d{1,2})\s*(?:a\s*\d{1,2}\s*)?\+?\s*(?:ans|annees?)\b",
+    r"(?:minimum|au moins)\s+(\d{1,2})\s*(?:ans|annees?)",
 ]
 
 
+# "Forte de 20 ans d'expérience, notre société…": the company's history, not a requirement
+COMPANY_HISTORY = r"\b(?:forte?s?|riches?) de\s*$|\b(?:notre|nos|leur|son|sa)\s+(?:\w+\s+){0,2}$|\bdepuis (?:plus de\s+)?$|" \
+                  r"\b(?:we have|with over|with more than|boasting)\s*$"
+
+
+# "...un directeur commercial expérimenté (20-25 ans d'expérience)": the manager's, not what's asked
+SOMEONE_ELSE = r"\b(?:directeur|directrice|fondateur|fondatrice|ceo|associes|nos experts|nos consultants|nos equipes)\b[^.;\n]{0,40}$"
+
+
+def about_someone_else(text, m):
+    """Whether a years-of-experience mention is about the company or its people, not the candidate."""
+    for at in (m.start(), m.start(1)):
+        before = text[max(0, at - 60):at]
+        if re.search(COMPANY_HISTORY, before[-40:]) or re.search(SOMEONE_ELSE, before):
+            return True
+    # "avec plus de 25 années d'expérience, nous..."
+    return bool(re.match(r"[^.;\n]{0,30}?,\s*(?:nous|notre|nos|we|our|la societe|l'entreprise|le groupe)\b", text[m.end():m.end() + 40]))
+
+
 def years_asked(text):
-    """(years, wished) for the experience an ad asks for, or (None, False). wished: the ad says it's
+    """(years, wished) for the most experience an ad asks for, or (None, False). France Travail's own
+    field is often "1 An(s)" while the text asks for 5, so every mention counts and the highest wins. wished: the ad says it's
     only wished for ("souhaitée"), not required. "Débutant accepté" asks for none. Text is folded."""
     if re.search(r"debutants?\s+acceptes?|debutant\(e\)\s+accepte|no experience required|entry[- ]level", text):
         return None, False
+    found = []  # (years, wished)
     for rx in YEARS_ASKED:
-        m = re.search(rx, text)
-        if m and 0 < int(m.group(1)) <= 30:
-            return int(m.group(1)), bool(re.match(r"[\s\-()]*souhait", text[m.end():m.end() + 15]))
-    return None, False
+        for m in re.finditer(rx, text):
+            if not 0 < int(m.group(1)) <= 30 or about_someone_else(text, m):
+                continue
+            wished = "souhait" in m.group(0) or bool(re.match(r"[\s\-()]*souhait", text[m.end():m.end() + 15])) \
+                or bool(re.search(r"\b(?:idealement|ideally|de preference|preferably|si possible)\b[^.;\n]{0,40}$", text[max(0, m.start() - 60):m.start()]))
+            found.append((int(m.group(1)), wished))
+    if not found:
+        return None, False
+    # the highest number asked; required beats wished at the same number
+    return max(found, key=lambda f: (f[0], not f[1]))
 
 
 LICENCE = r"permis\s*(?:de\s+conduire|b)\b|driving\s+licen[cs]e|driver'?s\s+licen[cs]e|vehicule(?:e|\(e\))(?![a-z])|vehicule de (?:fonction|service)|voiture\s+personnelle"
