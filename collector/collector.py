@@ -24,7 +24,7 @@ import urllib.request
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from match import Matcher
+from match import Matcher, unescape_breaks
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parent / "my-data" / "search"  # the person's search files; this folder (collector/) is only code
@@ -154,6 +154,11 @@ def connect(cfg):
         db.commit()
     if kv_get(db, "dedupe_version") != DEDUPE_VERSION:
         rekey_jobs(db)
+    if kv_get(db, "breaks_fixed") != "1":  # ads saved with line breaks written as \\n (France Travail)
+        for r in db.execute("SELECT id, description FROM jobs WHERE instr(description, '\\n') > 0").fetchall():
+            db.execute("UPDATE jobs SET description=? WHERE id=?", (unescape_breaks(r["description"]), r["id"]))
+        kv_set(db, "breaks_fixed", "1")
+        db.commit()
     return db
 
 
@@ -786,6 +791,7 @@ def fetch(cfg, only=None, enforce_limit=False):
         any_ran = True
         added = filtered = dupes = 0
         for job in found:
+            job["description"] = unescape_breaks(job.get("description"))
             if db.execute("SELECT 1 FROM jobs WHERE id=?", (job["id"],)).fetchone():
                 dupes += 1
                 continue

@@ -151,10 +151,15 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   company keys contain each other + title words overlap ≥ 50%). This isn't stored.
 - `match.py` `Matcher.match(title, description)` → `{fit 0-100|None, met, missing, check, languages,
   language_levels, licence}`. It's offline keyword matching: a skill counts as "met" when one of its
-  aliases is in the CV (whole word; a `=` prefix makes it case-sensitive). The languages come from the CV's
-  `## Languages` section; years of experience (`cv_years`: year ranges in `## Experience` headings,
-  overlaps once, internships out) and degree level (`cv_degree`: highest Bac+N in `## Education`)
-  from the CV too (`Matcher.facts_from_cv()`). Criteria only shows a language list when the CV has no `## Languages`. Results are cached and reloaded when the CV or the skills file changes.
+  aliases is in the CV (whole word; a `=` prefix makes it case-sensitive), leaving out notes sections
+  (`## Preferences…`, `## Sources`) and "learning interests" lines (`cv_claims`). The languages come from the CV's
+  `## Languages` section; years of experience (`cv_years`: each `### ` job's first year range, from its heading or
+  the lines under it, overlaps once, internships/alternance out) and degree level (`cv_degree`: highest Bac+N in
+  `## Education`) from the CV too (`Matcher.facts_from_cv()`). Years asked come from `years_asked()` (France
+  Travail's "Expérience : N An(s)" field first; "souhaitée" makes it a Check, "Débutant accepté" asks none).
+  A language asked at a fluent level that the CV shows lower is Missing (Check if "a plus"). No `fit` under
+  `MIN_ITEMS` (5) met + missing. Ads with line breaks stored as the text `\n` are fixed on save and once in
+  the database (`kv.breaks_fixed`). Criteria only shows a language list when the CV has no `## Languages`. Results are cached and reloaded when the CV or the skills file changes.
 - The CLI (`python collector.py fetch|list|status`) is for testing.
 
 ## UI (ui/index.html)
