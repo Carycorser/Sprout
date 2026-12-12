@@ -151,7 +151,10 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   company keys contain each other + title words overlap ≥ 50%). This isn't stored.
 - `match.py` `Matcher.match(title, description)` → `{fit 0-100|None, met, missing, check, languages,
   language_levels, licence}`. It's offline keyword matching: a skill counts as "met" when one of its
-  aliases is in the CV (whole word; a `=` prefix makes it case-sensitive), leaving out notes sections
+  aliases is in the CV (whole word; a `=` prefix makes it case-sensitive) and in the part of the ad about the job:
+  `without_company()` blanks what the ad says about the company (text under headings like "L'entreprise" / "Pourquoi nous
+  rejoindre" / "About us" until a job heading, France Travail's "Entreprise :" field, and sentences in the company's own
+  voice), keeping any sentence that addresses the candidate or line that starts with a task ("- Négocier…"), leaving out notes sections
   (`## Preferences…`, `## Sources`) and "learning interests" lines (`cv_claims`). The languages come from the CV's
   `## Languages` section; years of experience (`cv_years`: a `Relevant experience: N years` line if the CV has one,
   else each `### ` job's first year range, from its heading or the lines under it, overlaps once, internships/alternance

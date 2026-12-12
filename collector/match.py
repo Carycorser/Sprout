@@ -100,14 +100,18 @@ class Matcher:
         raw = f"{title or ''}\n{desc}"
         text = fold(raw)
         title_end = len(title or "")
+        # skills are looked for only in what the ad asks of the candidate, not in what it says about the company
+        # ("…have reached €800M+ in ARR", "Nous intervenons sur : ERP, infrastructure…"): same length, so offsets hold
+        raw_ask = f"{title or ''}\n{without_company(desc, title or '')}"
+        text_ask = fold(raw_ask)
         met, missing, check = [], [], []
         for s in self.skills:
-            hits = [m for rx, cs in s["pats"] for m in rx.finditer(raw if cs else text)]
+            hits = [m for rx, cs in s["pats"] for m in rx.finditer(raw_ask if cs else text_ask)]
             if not hits:
                 continue
             if s["have"]:
                 met.append(s["name"])
-            elif not any(m.start() < title_end for m in hits) and any(is_optional(text, m) for m in hits):
+            elif not any(m.start() < title_end for m in hits) and any(is_optional(text_ask, m) for m in hits):
                 # the ad says outright it's "un plus / apprécié": other mentions are context (e.g. what the company does).
                 # Never when it's in the job title itself.
                 check.append(f"{s['name']} (a plus)")
@@ -215,10 +219,87 @@ LEVELS = [
     (r"notions|basique|basic|scolaire|debutant|beginner|elementaire", "Basic"),
 ]
 HIGH_LEVELS = {"C1", "C2", "Native", "Bilingual", "Fluent"}
-OPTIONAL = r"\b(?:un plus|apprecie(?:e|s|es)?|souhaitee?s?(?<!souhaites)|souhaitable|atout|nice to have|is a plus|bonus|preferred|" \
+OPTIONAL = r"\b(?:un plus|apprecie(?:e|s|es)?|souhaitee?s?(?<!souhaites)|souhaitable|valorisee?s?|atout|nice to have|is a plus|bonus|preferred|" \
            r"ideally|idealement|de preference|preferably)\b|(?<![a-z])a plus(?! de\b| d')"
 # these only cover what comes after them: "5 ans de KAM, idéalement dans l'alimentaire" doesn't make KAM optional
 OPTIONAL_BEFORE = r"\b(?:ideally|idealement|de preference|preferably)\b"
+
+
+# Headings that open a part about the company or the offer, and headings that go back to the job
+COMPANY_HEADING = r"(?:l'|l )?entreprise\b.*|(?:a propos|about)\b.*|qui sommes[- ]nous|presentation (?:de l'entreprise|de la societe|du groupe)|" \
+                  r"(?:notre|la) (?:societe|entreprise|client|groupe|structure)|(?:pourquoi|why) (?:nous rejoindre|join us|rejoindre)\b.*|" \
+                  r"ce que nous (?:offrons|proposons|vous offrons|t'offrons)|nos avantages|avantages?|what we offer|benefits|perks|" \
+                  r"bienvenue chez\b.*|mais aussi|informations? complementaires?|(?:le )?process(?:us)? de recrutement|" \
+                  r"(?:our|notre) (?:mission|story|histoire|culture|valeurs)|who we are|life at\b.*|conditions(?: du poste)?|le groupe\b.*|" \
+                  r"(?:the|our) company|company description"
+JOB_HEADING = r"(?:les |vos |tes |the |your |key )?(?:missions?|responsabilites|responsibilities|taches|activites)\b.*|" \
+              r"(?:le |the |votre |ton |your )?(?:poste|role|position|job)\b.*|description du poste|descriptif\b.*|" \
+              r"(?:le |votre |ton )?profil\b.*|(?:competences|qualifications|requirements|exigences|prerequis)\b.*|" \
+              r"(?:what|who) (?:you|we're looking|we are looking)\b.*|you will\b.*|in this role\b.*|the essential requirements\b.*|" \
+              r"savoir[- ](?:etre|faire)|formation|experience|ce que (?:vous ferez|tu feras)|is it you\b.*|" \
+              r"(?:les )?indispensables?|(?:les )?(?:plus|atouts?)\b.*|ce poste est fait pour\b.*|(?:vos |tes )?qualites|" \
+              r"(?:hard |soft )?skills|must[- ]haves?|nice[- ]to[- ]haves?|bonus|(?:vous|tu) (?:etes|es|avez|as)\b.*|" \
+              r"environnement (?:technique|technologique|fonctionnel)\b.*|(?:your |votre |ton )?(?:day[- ]to[- ]day|quotidien)\b.*|au quotidien|" \
+              r"about the (?:role|job|position)|the opportunity|l'opportunite|(?:technical )?environment|stack\b.*|(?:les |vos )?outils\b.*|tools"
+# France Travail's own fields: "Entreprise : …" is about the company, the others aren't
+FIELD = r"(?:poste|description|profil|contrat|langues|experience|qualification|secteur|salaire|permis|competences|entreprise)\s*:"
+# a sentence in the company's voice about itself (not "Promouvoir nos offres", which is the job)
+COMPANY_WORDS = r"\b(?:nous|we)\b|\bnotre (?:client|societe|entreprise|groupe|mission|ambition|histoire|vision|objectif|equipe)\s+(?:est|a|:|accompagne|developpe|concoit|propose|evolue|compte|emploie|intervient)|" \
+                r"\b(?:la societe|l'entreprise|le groupe)\s+(?:est|a|evolue|accompagne|developpe|propose|emploie|compte|beneficie|s'appuie|concoit|fabrique|distribue|opere|intervient)\b|\bpresente? dans (?:plus de )?\d+ pays\b|" \
+                r"\bour (?:mission|company|team of|vision|purpose|customers include)\b|^\W*(?:chez|at)\s+[a-z]|" \
+                r"\b(?:leader|fondee?|creee?|founded|implantee?)\s+(?:en|in|mondial|europeen|francais|du|de|des|sur)\b|\bdepuis (?:plus de |pres de )?\d+ ans\b|" \
+                r"\best (?:un|une|le|la|l') ?(?:acteur|actrice|leader|groupe|editeur|cabinet|specialiste|entreprise|societe|reseau|marque|plateforme|" \
+                r"startup|start-up|scale-up|filiale|fabricant|portail|esn|reference)\b|\bis (?:a|an|the) (?:leading|global|world)"
+ABOUT_THE_JOB = r"\b(?:vous|tu|toi|ton|ta|tes|votre|vos|you|your|yours|candidat|candidate|profil|poste|role|position|job|mission|missions|" \
+                r"recherch\w*|recrut\w*|looking for|hiring|seeking|experiences?|maitrise|connaissances?|competences?|diplome|" \
+                r"bac\s*\+|years|knowledge|skills|proficiency|degree|requirements?)\b"
+# a line that starts with what the person will do: "- Négocier les accords-cadres", "· Build and maintain…"
+MISSION_LINE = r"^\W*(?:gestion|suivi|pilotage|animation|prospection|negociation|developpement|developper|negocier|gerer|assurer|piloter|accompagner|prospecter|identifier|suivre|animer|conseiller|" \
+               r"participer|contribuer|representer|fideliser|construire|definir|mettre|preparer|realiser|garantir|coordonner|" \
+               r"organiser|elaborer|promouvoir|detecter|qualifier|recueillir|analyser|proposer|presenter|former|traiter|repondre|" \
+               r"accueillir|effectuer|veiller|travailler|collaborer|concevoir|deployer|optimiser|superviser|manager|encadrer|" \
+               r"vendre|conquerir|entretenir|maintenir|rediger|assister|apporter|tenir|remonter|chiffrer|planifier|relancer|mener|" \
+               r"conduire|ouvrir|signer|build|maintain|manage|drive|develop|own|lead|work|collaborate|partner|deliver|prepare|" \
+               r"identify|ensure|support|handle|grow|create|sell|negotiate|track|monitor|analy[sz]e|coordinate|act|help|" \
+               r"focus|conduct|define|execute|achieve|close|generate|engage|promote|represent|communicate|onboard|train|report|" \
+               r"serve|run|design|implement|participate|articulate|expand|secure|prospect|qualify|follow)\b"
+
+
+def _heading(line):
+    """A short line that reads as a heading, folded and without its markdown, or None."""
+    h = fold(line).strip().strip("*#-_=:|>•·⭐️ ").strip()
+    h = re.sub(r"[\s*_:?!]+$", "", h)
+    return h if 0 < len(h) <= 60 and not re.search(r"[.;,]$", line.strip()) else None
+
+
+def without_company(desc, title=""):
+    """The ad with what it says about the company blanked out (spaces, so it keeps its length): parts under
+    headings such as "L'entreprise" or "Pourquoi nous rejoindre", France Travail's "Entreprise :" field, and
+    sentences in the company's own voice that say nothing about the job or the candidate."""
+    out, in_company = [], False
+    title_words = set(re.findall(r"[a-z]{3,}", fold(title))) - {"h/f", "f/h"}
+    for line in desc.split("\n"):
+        f = fold(line).strip()
+        field = re.match(FIELD, f)
+        if field:
+            in_company = f.startswith("entreprise")
+        else:
+            h = _heading(line)
+            words = set(re.findall(r"[a-z]{3,}", h or ""))
+            if h and (re.fullmatch(JOB_HEADING, h) or (len(words) >= 2 and len(words & title_words) >= 0.6 * len(words))):
+                # a job heading, or the job title repeated ("**Enterprise Account Manager, France**")
+                in_company = False
+            elif h and re.fullmatch(COMPANY_HEADING, h):
+                in_company = True
+        # sentence by sentence: keep the ones about the job or the candidate. Under a company heading every
+        # other sentence goes; elsewhere only the ones in the company's own voice.
+        parts = re.split(r"(?<=[.!?])(\s+)", line)
+        if re.search(MISSION_LINE, f):
+            out.append(line)
+            continue
+        out.append("".join(" " * len(x) if not re.search(ABOUT_THE_JOB, fold(x).strip())
+                           and (in_company or re.search(COMPANY_WORDS, fold(x).strip())) else x for x in parts))
+    return "\n".join(out)
 
 
 def is_optional(text, m):
