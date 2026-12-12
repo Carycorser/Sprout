@@ -1172,6 +1172,8 @@ AI_CHECK = {"running": False, "done": 0, "error": "", "error_at": 0.0, "started"
 _check_lock = threading.Lock()
 AI_CHECK_TIMEOUT = 10 * 60
 AI_CHECK_RETRY = 30 * 60  # after a failed call, wait this long before trying again
+AI_CHECK_PARALLEL = 3     # calls at the same time: ~3x faster, same total usage
+_check_db_lock = threading.Lock()  # the parallel calls save one at a time
 
 
 def ai_check_cmd(tool, exe, out_file):
@@ -1223,7 +1225,7 @@ def _ai_check_batch(cfg, tool, exe, batch, skills_json, have):
     prompt = ai_check.build_prompt(jobs, skills_json)
     tmp = Path(os.environ.get("TEMP") or "/tmp") / "sprout-ai-check"
     tmp.mkdir(exist_ok=True)  # an empty folder: no AGENTS.md or project files for the AI to pick up
-    out_file = tmp / "answer.txt"
+    out_file = tmp / f"answer-{batch[0]['id']}.txt"  # one per call: they run side by side
     out_file.unlink(missing_ok=True)
     p = subprocess.run(ai_check_cmd(tool, exe, out_file), input=prompt, capture_output=True, text=True, encoding="utf-8",
                        errors="replace", cwd=tmp, timeout=AI_CHECK_TIMEOUT, env=_ai_env(),
@@ -1233,7 +1235,14 @@ def _ai_check_batch(cfg, tool, exe, batch, skills_json, have):
     if p.returncode != 0 or answers is None:
         tail = " ".join(((p.stderr or "") + " " + (p.stdout or "")).split())[-300:]
         raise RuntimeError(f"{AI_TOOLS[tool]} didn't give a usable answer (exit {p.returncode}). {tail}")
+    out_file.unlink(missing_ok=True)
     by_id = {str(a["id"]): a for a in answers}
+    with _check_db_lock:
+        _save_checks(cfg, jobs, by_id, names)
+        AI_CHECK["done"] += sum(j["id"] in by_id for j in jobs)
+
+
+def _save_checks(cfg, jobs, by_id, names):
     db = jobsearch.connect(cfg)
     now = datetime.now().isoformat(timespec="seconds")
     for j in jobs:
@@ -1245,7 +1254,6 @@ def _ai_check_batch(cfg, tool, exe, batch, skills_json, have):
     jobsearch.kv_set(db, "ai_check_day", f"{date.today().isoformat()}:{day_n}")
     db.commit()
     db.close()
-    AI_CHECK["done"] += sum(j["id"] in by_id for j in jobs)
 
 
 def _ai_check_loop():
@@ -1263,13 +1271,25 @@ def _ai_check_loop():
             db.close()
             if not todo or room <= 0:
                 return
-            batch = todo[:min(ai_check.BATCH, room)]
-            try:
-                _ai_check_batch(cfg, st["ai_tool"], exe, batch, json.loads(skills_raw)["skills"], cfg["_matcher"].skill_have())
-                AI_CHECK["error"] = ""
-            except (OSError, subprocess.TimeoutExpired, RuntimeError, ValueError) as e:
-                AI_CHECK.update(error=str(e)[:400], error_at=time.time())
+            todo = todo[:room]
+            batches = [todo[i:i + ai_check.BATCH] for i in range(0, len(todo), ai_check.BATCH)][:AI_CHECK_PARALLEL]
+            skills, have, errors = json.loads(skills_raw)["skills"], cfg["_matcher"].skill_have(), []
+
+            def one(batch):
+                try:
+                    _ai_check_batch(cfg, st["ai_tool"], exe, batch, skills, have)
+                except (OSError, subprocess.TimeoutExpired, RuntimeError, ValueError) as e:
+                    errors.append(str(e)[:400])
+
+            threads = [threading.Thread(target=one, args=(b,), daemon=True) for b in batches]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            if errors:
+                AI_CHECK.update(error=errors[0], error_at=time.time())
                 return
+            AI_CHECK["error"] = ""
     finally:
         AI_CHECK["running"] = False
 

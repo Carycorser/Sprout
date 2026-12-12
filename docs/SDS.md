@@ -180,7 +180,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   check into `Matcher.match`'s result (skills only: years, degree and languages stay the matcher's) and recomputes
   `fit`. Only New and Kept jobs are checked, newest first, at most `DAILY_CAP` (150) a day (`kv.ai_check_day`); an ad
   the AI leaves out twice is given up on. Started by `/api/search/jobs` and `/fetch` when there's work
-  (`ai_check_start`, one worker, 30 min pause after a failed call). Commands: `claude -p --model sonnet` with
+  (`ai_check_start`, one worker running up to `AI_CHECK_PARALLEL` (3) calls at once, each with its own answer file, saving under `_check_db_lock`; 30 min pause after a failed call). Commands: `claude -p --model sonnet` with
   every tool disallowed, or `codex exec --sandbox read-only --output-last-message <file>`; cwd is an empty temp
   folder so no AGENTS.md is picked up, timeout 10 min per call. Cards show "AI-checked" (dropped skills in its
   tooltip, each skill's quote in the chip tooltip) or "Keywords".
