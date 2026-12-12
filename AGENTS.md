@@ -48,7 +48,8 @@ For how the app itself works (API, data formats, scripts), read `docs/SDS.md` in
   fill in that folder's files instead of creating a new folder or row.
   Its **Begin with AI** button (and "Tailor with AI" in the popup) does the same, then runs you in
   the background (`claude -p` or `codex exec`, picked in Sprout's Settings) with a prompt naming the
-  tracker row and folder. In that mode nobody can answer: never ask questions, decide sensibly, put
+  tracker row and folder, plus the user's note for that job if they wrote one (what to stress, keep or
+  leave out: follow it, but never add facts that aren't in the master). In that mode nobody can answer: never ask questions, decide sensibly, put
   anything uncertain in `notes.md`, and don't change the row's Status or dates. Sprout shows the run's
   output from `<folder>/.ai-log.txt`.
 - `my-data/jobs/<YYYY-MM-DD>-<company>-<role>/`: one folder per job (lowercase, hyphenated).
@@ -132,7 +133,10 @@ Also run this as part of "set me up", and offer it when the user's field or targ
    - `posting.md`: the original posting text plus links.
    - `resume.md`: a `# Resume - <Company> - <Role>` title, then one `## <Box name>` per
      resume box in `my-data/canva-layout.md` (same names, same order) with only the text that goes in
-     that box under it. No other headings or comments in this file: they would show up as boxes.
+     that box under it, then a last `## Alternatives` section: 2-3 spare Experience bullets per role
+     (the role's title line, then its spare bullets; roles separated by a blank line), true to the
+     master, for the user to swap in. No other headings or comments in this file: they would show up
+     as boxes. Alternatives is not a Canva box: never paste it into Canva.
    - `cover-letter.md`: the same shape, one `## <Box name>` per cover-letter box. The tailored
      letter uses the stories and lines from the master's "Cover letter material" section and is
      addressed to the hiring manager if named.

@@ -371,7 +371,21 @@ def job_docs(row):
     return {"folder": row.get("Folder"), "exists": True,
             "resume": read_doc(folder / DOC_FILES["resume"], layout["resume"]),
             "cover": read_doc(folder / DOC_FILES["cover"], layout["cover"]),
-            "posting": read("posting"), "notes": read("notes")}
+            "posting": read("posting"), "notes": read("notes"),
+            "ai_note": (folder / AI_NOTE_FILE).read_text(encoding="utf-8").strip() if (folder / AI_NOTE_FILE).exists() else ""}
+
+
+AI_NOTE_FILE = ".ai-note.txt"   # the note given with the last "Tailor with AI" run
+ALT_HEADING = "Alternatives"     # spare Experience bullets at the end of resume.md; not a Canva box
+
+
+def _ensure_alternatives(folder):
+    """Older job folders have no Alternatives section: add the empty heading so the AI fills it."""
+    path = folder / DOC_FILES["resume"]
+    if path.exists():
+        text = path.read_text(encoding="utf-8")
+        if not re.search(rf"^## {ALT_HEADING}\s*$", text, re.M):
+            path.write_text(text.rstrip("\n") + f"\n\n## {ALT_HEADING}\n\n", encoding="utf-8", newline="\n")
 
 
 def create_job_folder(row, posting=None):
@@ -393,7 +407,7 @@ def create_job_folder(row, posting=None):
         links.append(f"Company link: {posting['company_link']}")
     write_new("posting.md", "\n".join([f"# {title}", *links, "", (posting or {}).get("text", "")]))
     for kind, label in (("resume", "Resume"), ("cover", "Cover letter")):
-        boxes = "".join(f"\n## {b}\n\n" for b, _ in layout[kind])
+        boxes = "".join(f"\n## {b}\n\n" for b, _ in layout[kind] + ([(ALT_HEADING, "")] if kind == "resume" else []))
         write_new(DOC_FILES[kind], f"# {label} - {title}\n{boxes}")
     write_new("notes.md", f"# Notes - {title}\n\nFit:\n\nMatched keywords:\n\nGaps:\n\nTalking points:\n")
     return "my-data/jobs/" + name
@@ -957,7 +971,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(p) == 4 and p[:2] == ["api", "applications"] and p[3] == "ai":
             if not any(r["ID"] == p[2] for r in read_apps()):
                 return self._json({"error": "not found"}, 404)
-            return self._json(ai_start(p[2]), 202)
+            return self._json(ai_start(p[2], str(data.get("note") or "").strip()[:2000]), 202)
         if p == ["api", "ai", "test"]:
             return self._json(ai_test(data.get("tool") if data.get("tool") in AI_TOOLS else "claude", str(data.get("path") or "").strip().strip('"')))
         if len(p) == 4 and p[:2] == ["api", "applications"] and p[3] == "folder":
@@ -1050,21 +1064,31 @@ def find_cli(tool, override=""):
     return next((str(c) for c in places if c.is_file()), None)
 
 
-def ai_prompt(row, canva):
+def ai_prompt(row, canva, note=""):
     folder = row["Folder"]
     canva_line = ("Also build Canva copies as in AGENTS.md step 5. Nobody can approve a preview: make the copies "
                   "(never edit the template) and put their links in notes.md and the row's Notes."
                   if canva else "Do not touch Canva.")
+    note_block = (f"""
+The user's note for this job (follow it: it overrides the usual choices of what to stress, keep or leave out,
+but never add facts that aren't in the master resume):
+\"\"\"
+{note}
+\"\"\"
+""" if note else "")
     return f"""You were started in the background by Sprout's "Begin with AI" button. Nobody can answer you:
 never ask questions, decide sensibly, and write anything uncertain into notes.md.
 
 Tailor the application for tracker row ID {row['ID']} in my-data/applications.csv: {row.get('Company') or '?'} - {row.get('Role') or '?'}.
 Its folder is {folder}; the posting is in {folder}/posting.md.
-
+{note_block}
 Follow AGENTS.md ("Rules" and "Steps for each job"), my-data/learnings.md if it exists, and my-data/canva-layout.md.
 The facts about the user are in my-data/master-resume.md.
 - Write the tailored text into {folder}/resume.md and {folder}/cover-letter.md: one "## <Box name>" per
   Canva box (keep the headings already there), only the text for that box under each.
+- Under "## Alternatives" at the end of resume.md (not a Canva box), write 2-3 spare Experience bullets per
+  role, true to the master, that the user can swap in: each role's title line, then its spare bullets, roles
+  separated by a blank line.
 - Fill {folder}/notes.md: fit score, matched keywords, gaps, 2-3 interview talking points.
 - Update row {row['ID']} in my-data/applications.csv (Fit (1-5), Location, Salary, Contact, Notes if useful).
   Don't add a row and don't change its Status or dates. Re-read the file right before editing it.
@@ -1116,9 +1140,16 @@ def _ai_run(row_id):
         write_apps(rows)
         folder = job_folder(row)
     canva = st["ai_canva"] and tool == "claude"
+    note = run.get("note", "")
+    note_file = folder / AI_NOTE_FILE
+    if note:  # kept so the next run starts with the same note
+        note_file.write_text(note + "\n", encoding="utf-8", newline="\n")
+    elif note_file.exists():
+        note_file.unlink()
+    _ensure_alternatives(folder)
     log = folder / ".ai-log.txt"
     try:
-        p = subprocess.run(ai_command(tool, exe, canva), input=ai_prompt(row, canva), capture_output=True, text=True,
+        p = subprocess.run(ai_command(tool, exe, canva), input=ai_prompt(row, canva, note), capture_output=True, text=True,
                            encoding="utf-8", errors="replace", cwd=ROOT, timeout=AI_TIMEOUT, env=_ai_env(),
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         out = (p.stdout or "") + ("\n--- errors ---\n" + p.stderr if p.stderr.strip() else "")
@@ -1152,13 +1183,13 @@ def _ai_loop():
             AI_RUNS[row_id].update(state="error", message=f"Sprout error: {e}")
 
 
-def ai_start(row_id):
+def ai_start(row_id, note=""):
     global _ai_worker
     with _ai_lock:
         if AI_RUNS.get(row_id, {}).get("state") in ("queued", "running"):
             return AI_RUNS[row_id]
         tool = read_settings()["ai_tool"]
-        AI_RUNS[row_id] = {"state": "queued", "tool": AI_TOOLS[tool], "queued": datetime.now().isoformat(timespec="seconds")}
+        AI_RUNS[row_id] = {"state": "queued", "tool": AI_TOOLS[tool], "queued": datetime.now().isoformat(timespec="seconds"), "note": note}
         _ai_queue.append(row_id)
         if _ai_worker is None:
             _ai_worker = threading.Thread(target=_ai_loop, daemon=True)

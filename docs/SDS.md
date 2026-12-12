@@ -72,7 +72,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | GET | `/api/applications/<id>/docs` | The folder's boxes (with limits), posting and notes. |
 | PUT | `/api/applications/<id>/docs` | `{file: resume\|cover\|notes, heading, body}`: saves one box. |
 | POST | `/api/applications/<id>/folder` | Creates the job folder if it's missing. |
-| POST | `/api/applications/<id>/ai` | Queues an AI tailoring run (202). |
+| POST | `/api/applications/<id>/ai` | Queues an AI tailoring run (202). Body `{note}` (optional): the user's note for this run. |
 | GET | `/api/ai` | The runs' states, the chosen tool, and whether its CLI was found. |
 | POST | `/api/ai/test` | Runs `<cli> --version`. |
 | GET | `/api/master` | `{preamble, sections:[{heading, body}]}` |
@@ -191,7 +191,8 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 - Insights (hidden for now: `INSIGHTS_ON` and the tab button's `hidden`) (`loadInsights` / `renderInsights`): loads `/api/insights` when the tab opens (and on window focus while it's open) and counts
   everything in the browser. State `IN` (period, month, stage, dimension filters, gap); each chart calls `inPick(<its own key>)`, which
   skips its own filter, so its other options stay visible. Hints need 5+ jobs on each side. Rows open the job popup.
-  A job popup (`openJob`) shows the folder's boxes with character/word counters (`countBox`) and autosave (`queueSave`). Its Details tab (`renderJobDetails`) edits the tracker row in place, saved as you type (`queueDetailSave`); the dialog `#dlg` only creates rows (Add a job, Mark as applied from the Inbox).
+  A job popup (`openJob`) shows the folder's boxes with character/word counters (`countBox`) and autosave (`queueSave`).
+  Boxes are collapsible (`toggleBox`); which are open is kept per heading in localStorage `sproutBoxOpen` (default: only Profile and Experience open on the CV tab). `boxOrder` shows Experience right under Profile without changing the file order, and `stripBullets` hides leading "- " markers and `**bold**` so a box copies cleanly into Canva (Experience bullets are counted per role). `resume.md` ends with an `## Alternatives` section (`ALT_HEADING`, not in canva-layout.md): spare Experience bullets per role, shown right under Experience as a dashed "Not a Canva box" card with no counter or Copy button, closed by default; `_ensure_alternatives` adds the heading to older folders before an AI run. Tailor / Redo with AI first opens `aiNotePanel`: an optional note sent as `{note}` to `POST /api/applications/<id>/ai`, put into the prompt (`ai_prompt`) and kept in `<folder>/.ai-note.txt` (returned as `ai_note` by the docs endpoint) to prefill the next run. Its Details tab (`renderJobDetails`) edits the tracker row in place, saved as you type (`queueDetailSave`); the dialog `#dlg` only creates rows (Add a job, Mark as applied from the Inbox).
 - The status buttons (`nextActions` / `ACTIONS`) set the dates on the client side, as in AGENTS.md
   "Status updates" (e.g. Applied → Date Applied today, Follow-up +7 days). Every step is undoable: `undos` keeps the
   fields it changed per job (in `localStorage` `sproutUndos`), shown in the ⋯ menu until the next step on that job.

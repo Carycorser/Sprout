@@ -870,6 +870,25 @@ dialog.job-dlg[open] { display: flex; flex-direction: column; }
 .box-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .box-head h3 { font-size: 15px; font-weight: 800; }
 .box-head .right { display: flex; align-items: center; gap: 8px; }
+/* Collapsible CV / letter boxes: click the header (or the caret) to fold a box away. */
+.box.collapsible > .box-head { cursor: pointer; user-select: none; }
+.box-head .box-title { display: flex; align-items: center; gap: 6px; }
+.box-toggle { background: none; border: 0; padding: 2px; margin: 0 0 0 -4px; color: var(--muted, inherit); cursor: pointer; border-radius: 6px; display: inline-flex; }
+.box-toggle i { transition: transform .15s ease; }
+.box.collapsed .box-toggle i { transform: rotate(-90deg); }
+.box.collapsed > textarea { display: none; }
+.box.collapsed { gap: 0; }
+/* Alternatives: spare Experience bullets, kept apart from the Canva boxes so nobody pastes the whole box. */
+.box.alt { background: var(--accent-soft); border: 1.5px dashed var(--accent-soft-2); }
+.alt-tag { font-size: 11px; font-weight: 700; color: var(--accent); background: var(--surface); border: 1px solid var(--accent-soft-2); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.alt-help { margin: 0; font-size: 12.5px; color: var(--muted); }
+.box.alt.collapsed > .alt-help { display: none; }
+/* The note given to the AI before a tailoring run. */
+.ai-note { background: var(--surface); border: 1px solid var(--accent-soft-2); border-radius: 16px; padding: 14px 16px; margin-bottom: 12px; display: grid; gap: 8px; }
+.ai-note label { font-weight: 800; font-size: 14px; }
+.ai-note textarea { min-height: 70px; resize: vertical; }
+.ai-note .row-btns { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.ai-note .warn { color: var(--bad); font-size: 12.5px; margin-right: auto; }
 .box textarea { min-height: 60px; resize: vertical; font-size: 14px; line-height: 1.55; overflow: hidden; }
 .counts { display: inline-flex; gap: 4px; }
 .jd-meta a.btn { text-decoration: none; }
@@ -2143,8 +2162,8 @@ async function loadAi() {
   clearTimeout(aiPoll);
   if (Object.keys(aiInfo.runs).some(aiBusy)) aiPoll = setTimeout(loadAi, 3000);
 }
-async function startAi(id) {
-  try { aiInfo.runs[id] = await api(`/api/applications/${id}/ai`, { method: "POST" }); }
+async function startAi(id, note = "") {
+  try { aiInfo.runs[id] = await api(`/api/applications/${id}/ai`, { method: "POST", body: { note } }); }
   catch (e) { return alert("Couldn't start the AI: " + e.message); }
   loadAi();
 }
@@ -2259,14 +2278,21 @@ function queueDetailSave(box) {
 }
 
 // Counts the way the Canva limits are written: characters, words, bullets, lines, characters per line.
-function countBox(body, lim) {
+// Boxes show no "- " markers (they're stripped so text pastes straight into Canva's bulleted boxes), so a line
+// counts as a bullet even without one. In Experience, each role is a block (title line, date line, then bullets)
+// separated by a blank line, and the limit is per role: the busiest role is shown.
+function countBox(body, lim, heading = "") {
   const lines = body.split("\n").filter(l => l.trim());
   const bullet = /^\s*[-•*]\s/;
   const longest = Math.max(0, ...lines.map(l => l.replace(bullet, "").trim().length));
   const words = (body.match(/\S+/g) || []).length;
   const parts = [];
   const add = (n, max, unit) => parts.push({ text: max ? `${n}/${max} ${unit}` : `${n} ${unit}`, over: max && n > max, max });
-  if (lim.bullets) add(lines.filter(l => bullet.test(l)).length, lim.bullets, "bullets");
+  if (lim.bullets && isExperience(heading)) {
+    const roles = body.split(/\n\s*\n/).map(b => b.split("\n").filter(l => l.trim())).filter(b => b.length);
+    const per = roles.map(r => r.filter(l => bullet.test(l)).length || Math.max(0, r.length - 2));
+    add(Math.max(0, ...per), lim.bullets, "bullets/role");
+  } else if (lim.bullets) add(lines.filter(l => bullet.test(l)).length || lines.length, lim.bullets, "bullets");
   if (lim.lines) add(lines.length, lim.lines, "lines");
   if (lim.per_line) add(longest, lim.per_line, "chars/line");
   if (lim.words) add(words, lim.words, "words");
@@ -2275,13 +2301,57 @@ function countBox(body, lim) {
 }
 // A small (i) that shows html (already escaped) as a tooltip on hover or keyboard focus.
 const tipIcon = html => `<span class="tip-i" tabindex="0"><i class="ph ph-info" aria-hidden="true"></i><span class="tip-box" role="tooltip">${html}</span></span>`;
+const isExperience = h => /exp[ée]rience/i.test(h || "");
+const isProfile = h => /^\s*profil/i.test(h || "");
+const isAlt = h => /^\s*alternativ/i.test(h || "");
+// Drops "- " / "• " list markers at the start of lines, so a box copies straight into Canva (its boxes add their own bullets).
+const stripBullets = s => s.replace(/^([ \t]*)[-•*][ \t]+/gm, "$1").replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1");
+// Which boxes are open is remembered per heading ("resume:experience"), across jobs and visits.
+// By default only Profile and Experience are open on the CV tab; cover letter boxes start open.
+let boxOpen = (() => { try { return JSON.parse(localStorage.getItem("sproutBoxOpen")) || {}; } catch { return {}; } })();
+const boxKey = (kind, b) => `${kind}:${(b.heading || "").trim().toLowerCase()}`;
+const isBoxOpen = (kind, b) => { const k = boxKey(kind, b); return k in boxOpen ? boxOpen[k] : kind !== "resume" || (!isAlt(b.heading) && (isProfile(b.heading) || isExperience(b.heading))); };
+function toggleBox(box) {
+  const kind = box.dataset.kind, b = jobDocs[kind].boxes[+box.dataset.i];
+  const open = box.classList.toggle("collapsed") === false;
+  boxOpen[boxKey(kind, b)] = open;
+  try { localStorage.setItem("sproutBoxOpen", JSON.stringify(boxOpen)); } catch {}
+  box.querySelector(".box-toggle").setAttribute("aria-expanded", open);
+  if (open) fitTextarea(box.querySelector("textarea"));
+}
 function boxCard(kind, b, i) {
-  return `<div class="box" data-kind="${kind}" data-i="${i}">
-    <div class="box-head"><h3>${esc(b.heading || (kind === "cover" ? "Cover letter" : "CV"))}${b.limit_text ? tipIcon(`Canva limit: ${esc(b.limit_text)}`) : ""}</h3>
-      <div class="right"><span class="saved-dot"></span><span class="counts">${countBox(b.body, b.limit || {})}</span>
-        <button class="btn tiny" data-copy><i class="ph ph-copy"></i> Copy</button></div></div>
-    <textarea spellcheck="true" aria-label="${esc(b.heading || kind)}">${esc(b.body)}</textarea>
+  const body = stripBullets(b.body), open = isBoxOpen(kind, b), name = b.heading || (kind === "cover" ? "Cover letter" : "CV");
+  const alt = isAlt(b.heading);
+  return `<div class="box collapsible${alt ? " alt" : ""}${open ? "" : " collapsed"}" data-kind="${kind}" data-i="${i}">
+    <div class="box-head"><h3 class="box-title"><button class="box-toggle" type="button" data-toggle aria-expanded="${open}" aria-label="Show or hide ${esc(name)}"><i class="ph ph-caret-down"></i></button>${alt ? `<i class="ph ph-shuffle"></i> Alternatives <span class="alt-tag">Not a Canva box</span>` : esc(name)}${b.limit_text ? tipIcon(`Canva limit: ${esc(b.limit_text)}`) : ""}</h3>
+      <div class="right"><span class="saved-dot"></span>${alt ? "" : `<span class="counts">${countBox(body, b.limit || {}, b.heading)}</span>
+        <button class="btn tiny" data-copy><i class="ph ph-copy"></i> Copy</button>`}</div></div>
+    ${alt ? `<p class="alt-help">Spare bullets for Experience, grouped by role. To swap one in, copy its line and paste it over a bullet in Experience above (or straight into Canva).</p>` : ""}
+    <textarea spellcheck="true" aria-label="${esc(name)}"${alt ? ' placeholder="Empty. Use Redo with AI to get spare bullets for each role."' : ""}>${esc(body)}</textarea>
   </div>`;
+}
+// CV boxes keep their file order (the Canva order), except Experience, the box edited most, which sits right under Profile.
+function boxOrder(kind, boxes) {
+  const order = boxes.map((b, i) => i);
+  if (kind !== "resume") return order;
+  const exp = order.find(i => isExperience(boxes[i].heading)), prof = order.find(i => isProfile(boxes[i].heading));
+  if (exp === undefined || prof === undefined) return order;
+  const alt = order.find(i => isAlt(boxes[i].heading));
+  const rest = order.filter(i => i !== exp && i !== alt);
+  rest.splice(rest.indexOf(prof) + 1, 0, exp, ...(alt === undefined ? [] : [alt]));
+  return rest;
+}
+// Shown when Tailor / Redo with AI is clicked: an optional note for this run (what to stress or leave out).
+// The last note is kept in the job folder and filled in again next time.
+let aiNoteOpen = false;
+function aiNotePanel() {
+  if (!aiNoteOpen || !jobId || aiBusy(jobId)) return "";
+  const filled = ["resume", "cover"].some(k => jobDocs?.[k]?.boxes?.some(b => b.body.trim()));
+  return `<div class="ai-note"><label for="aiNoteText"><i class="ph ph-sparkle"></i> Anything to focus on or leave out for this job?</label>
+    <textarea id="aiNoteText" spellcheck="true" placeholder="Optional. E.g. leave out the oldest role, stress onboarding, keep the letter short and formal.">${esc(jobDocs?.ai_note || "")}</textarea>
+    <div class="row-btns">${filled ? `<span class="warn"><i class="ph ph-warning"></i> This rewrites the CV, letter and notes for this job. Your edits here will be replaced.</span>` : ""}
+      <button class="btn tiny ghost" data-ai-cancel>Cancel</button>
+      <button class="btn tiny primary" data-ai-go><i class="ph ph-sparkle"></i> Start ${esc(aiInfo.name)}</button></div></div>`;
 }
 function renderJobBody() {
   const el = $("#jdBody");
@@ -2293,7 +2363,7 @@ function renderJobBody() {
     el.innerHTML = `<div class="jd-empty"><i class="ph ph-folder-simple-plus"></i><b>No CV or letter for this job yet</b>
       <p>Create the job folder with empty boxes to fill in yourself, or let the AI tailor it.</p>
       <button class="btn primary" id="jdMakeFolder"><i class="ph ph-folder-simple-plus"></i> Create empty files</button>
-      ${aiInfo.found && !aiBusy(jobId) ? `<button class="btn" data-ai-tailor><i class="ph ph-sparkle"></i> Tailor with ${esc(aiInfo.name)}</button>` : ""}</div>`;
+      ${aiInfo.found && !aiBusy(jobId) ? `<button class="btn" data-ai-tailor><i class="ph ph-sparkle"></i> Tailor with ${esc(aiInfo.name)}</button>` : ""}</div>` + aiNotePanel();
     el.insertAdjacentHTML("afterbegin", banner);
     return;
   }
@@ -2309,9 +2379,9 @@ function renderJobBody() {
     const filled = doc.boxes.some(b => b.body.trim());
     el.innerHTML = banner + `<p class="muted small jd-help">${tipIcon(`Edit any box, then Copy it into the same box in your Canva copy. Changes save by themselves.<br>Folder: <code>${esc(jobDocs.folder)}</code>`)}
       ${aiBusy(jobId) || filled ? "" : "Nothing written yet. Fill the boxes yourself, or let the AI tailor this job: it writes straight into these boxes."}
-      ${aiInfo.found && !aiBusy(jobId) ? `<button class="btn tiny" data-ai-tailor><i class="ph ph-sparkle"></i> ${filled ? "Redo" : "Tailor"} with ${esc(aiInfo.name)}</button>` : ""}</p>` + doc.boxes.map((b, i) => boxCard(jobTab, b, i)).join("");
+      ${aiInfo.found && !aiBusy(jobId) ? `<button class="btn tiny" data-ai-tailor><i class="ph ph-sparkle"></i> ${filled ? "Redo" : "Tailor"} with ${esc(aiInfo.name)}</button>` : ""}</p>` + aiNotePanel() + boxOrder(jobTab, doc.boxes).map(i => boxCard(jobTab, doc.boxes[i], i)).join("");
   }
-  el.querySelectorAll("textarea").forEach(ta => { fitTextarea(ta); if (aiBusy(jobId)) ta.readOnly = true; });
+  el.querySelectorAll(".box textarea").forEach(ta => { fitTextarea(ta); if (aiBusy(jobId)) ta.readOnly = true; });
 }
 const fitTextarea = ta => { ta.style.height = "auto"; ta.style.height = Math.max(60, ta.scrollHeight + 2) + "px"; };
 
@@ -2347,7 +2417,8 @@ $("#jdBody").addEventListener("input", e => {
   fitTextarea(e.target);
   if (box.dataset.kind !== "notes") {
     const b = jobDocs[box.dataset.kind].boxes[+box.dataset.i];
-    box.querySelector(".counts").innerHTML = countBox(e.target.value, b.limit || {});
+    const counts = box.querySelector(".counts");
+    if (counts) counts.innerHTML = countBox(e.target.value, b.limit || {}, b.heading);
   }
   queueSave(box);
 });
@@ -2376,9 +2447,16 @@ $("#jdBody").addEventListener("click", async e => {
     return loadJobDocs();
   }
   if (e.target.closest("[data-ai-tailor]")) {
-    const filled = ["resume", "cover"].some(k => jobDocs?.[k]?.boxes?.some(b => b.body.trim()));
-    if (filled && !confirm(`${aiInfo.name} will rewrite the CV, letter and notes for this job. Edits you made here will be replaced. Go ahead?`)) return;
-    await startAi(jobId);
+    aiNoteOpen = true; renderJobBody();
+    const ta = $("#aiNoteText"); ta?.focus(); ta?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return;
+  }
+  if (e.target.closest("[data-ai-cancel]")) { aiNoteOpen = false; return renderJobBody(); }
+  if (e.target.closest("[data-ai-go]")) {
+    const note = $("#aiNoteText")?.value.trim() || "";
+    aiNoteOpen = false;
+    if (jobDocs) jobDocs.ai_note = note;
+    await startAi(jobId, note);
     return renderJobBody();
   }
   const copy = e.target.closest("[data-copy]");
@@ -2386,14 +2464,18 @@ $("#jdBody").addEventListener("click", async e => {
     await navigator.clipboard.writeText(copy.closest(".box").querySelector("textarea").value);
     copy.innerHTML = '<i class="ph ph-check"></i> Copied'; bump(copy);
     setTimeout(() => copy.innerHTML = '<i class="ph ph-copy"></i> Copy', 1400);
+    return;
   }
+  // Fold / unfold a box: its caret, or anywhere on its header except the Copy button and the (i) tip.
+  const head = e.target.closest(".box.collapsible > .box-head");
+  if (head && (e.target.closest("[data-toggle]") || !e.target.closest("button, a, .tip-i"))) toggleBox(head.closest(".box"));
 });
 $("#jdTabs").onclick = e => {
   const b = e.target.closest("[data-jt]"); if (!b) return;
   jobTab = b.dataset.jt; renderJobHead(); renderJobBody();
 };
 $("#jdClose").onclick = closeJob;
-$("#jobDlg").addEventListener("close", () => { jobId = null; });
+$("#jobDlg").addEventListener("close", () => { jobId = null; aiNoteOpen = false; });
 
 // Inbox "Begin": the posting becomes a tracker row (To Apply) with its own folder, then the popup opens.
 async function beginPost(p, withAi = false, card = null) {
