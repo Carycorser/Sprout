@@ -1484,7 +1484,13 @@ let goal = +(localStorage.getItem("sproutGoal") || 5);
 
 async function api(path, opts = {}) {
   const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined });
-  if (!res.ok) throw new Error(`${res.status} on ${path}`);
+  if (!res.ok) {
+    let why = "";
+    try { why = (await res.json()).error || ""; } catch {}
+    const err = new Error(why || `${res.status} on ${path}`);
+    err.status = res.status;
+    throw err;
+  }
   return res.json();
 }
 let firstLoad = true;
@@ -2724,7 +2730,7 @@ async function loadSearch() {
     [searchMeta, searchJobs] = await Promise.all([api("/api/search/meta"), api("/api/search/jobs?status=" + searchStatus)]);
     setTimeout(watchAiCheck, 1500);  // the list request may just have started a check
   } catch (e) {
-    $("#searchInfo").innerHTML = `<span class="muted small">Job search isn't available. Check that the collector folder is next to server.py.</span>`;
+    $("#searchInfo").innerHTML = `<span class="muted small">Job search couldn't load: ${esc(e.message)}</span>`;
     return;
   }
   renderSearch();

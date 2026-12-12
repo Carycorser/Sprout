@@ -510,9 +510,13 @@ def insights():
 sys.path.insert(0, str(ROOT / "collector"))
 try:
     import collector as jobsearch
-    import ai_check
 except Exception as e:  # Sprout still works without the collector folder
-    jobsearch, JOBSEARCH_ERROR = None, str(e)
+    jobsearch, JOBSEARCH_ERROR = None, f"{type(e).__name__}: {e}"
+AI_CHECK_IMPORT_ERROR = ""
+try:
+    import ai_check
+except Exception as e:  # Search still works without the AI check: keyword match only
+    ai_check, AI_CHECK_IMPORT_ERROR = None, f"{type(e).__name__}: {e}"
 
 
 def search_cfg():
@@ -693,7 +697,10 @@ def search_jobs(cfg, status):
         j["match"] = cfg["_matcher"].match(j["title"], j["description"])
         j["groups"] = jobsearch.groups_for_title(cfg, j["title"])
     apply_ai_checks(cfg, jobs)
-    ai_check_start()
+    try:
+        ai_check_start()
+    except Exception as e:
+        print(f"AI check not started: {type(e).__name__}: {e}", file=sys.stderr)
     jobs.sort(key=lambda j: (not j["applied"], not j["tracked"], j["match"]["fit"] is not None, j["match"]["fit"] or 0, j["posted"] or ""), reverse=True)
     return jobs
 
@@ -734,6 +741,20 @@ def search_set_status(cfg, job_id, status):
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+    def _search_get(self, p):
+        cfg = search_cfg()
+        q = parse_qs(urlparse(self.path).query)
+        if p == ["api", "search", "jobs"]:
+            self._json(search_jobs(cfg, q.get("status", ["new"])[0]))
+        elif p == ["api", "search", "ai"]:
+            self._json(ai_check_status())
+        elif p == ["api", "search", "meta"]:
+            self._json(search_meta(cfg))
+        elif p == ["api", "search", "settings"]:
+            self._json(jobsearch.get_settings(cfg))
+        else:
+            self._json({"error": "not found"}, 404)
 
     def _json(self, data, status=200):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -778,18 +799,12 @@ class Handler(BaseHTTPRequestHandler):
         elif p[:2] == ["api", "search"]:
             if not jobsearch:
                 return self._json({"error": f"Job search isn't available: {JOBSEARCH_ERROR}"}, 500)
-            cfg = search_cfg()
-            q = parse_qs(urlparse(self.path).query)
-            if p == ["api", "search", "jobs"]:
-                self._json(search_jobs(cfg, q.get("status", ["new"])[0]))
-            elif p == ["api", "search", "ai"]:
-                self._json(ai_check_status())
-            elif p == ["api", "search", "meta"]:
-                self._json(search_meta(cfg))
-            elif p == ["api", "search", "settings"]:
-                self._json(jobsearch.get_settings(cfg))
-            else:
-                self._json({"error": "not found"}, 404)
+            try:
+                self._search_get(p)
+            except Exception as e:  # say what went wrong: the page shows it
+                import traceback
+                where = traceback.extract_tb(e.__traceback__)[-1]
+                self._json({"error": f"{type(e).__name__}: {e} ({Path(where.filename).name}, line {where.lineno})"}, 500)
         elif len(p) == 4 and p[:2] == ["api", "applications"] and p[3] == "docs":
             row = next((r for r in read_apps() if r["ID"] == p[2]), None)
             self._json(job_docs(row) if row else {"error": "not found"}, 200 if row else 404)
@@ -1204,6 +1219,8 @@ def _checked_today(db):
 
 
 def ai_check_status():
+    if not ai_check:
+        return {"on": False, "found": False, "running": False, "done": 0, "pending": 0, "capped": False, "error": AI_CHECK_IMPORT_ERROR}
     st = read_settings()
     out = {"on": st["ai_match"], "tool": AI_TOOLS[st["ai_tool"]], "found": bool(find_cli(st["ai_tool"], st["ai_path"])),
            "running": AI_CHECK["running"], "done": AI_CHECK["done"], "error": AI_CHECK["error"], "pending": 0, "capped": False}
@@ -1296,7 +1313,7 @@ def _ai_check_loop():
 
 def ai_check_start(force=False):
     """Start the background check if it's on, an AI is installed, and there's work. Cheap to call often."""
-    if not jobsearch:
+    if not jobsearch or not ai_check:
         return
     with _check_lock:
         if AI_CHECK["running"]:
@@ -1311,9 +1328,16 @@ def ai_check_start(force=False):
 
 
 def apply_ai_checks(cfg, jobs):
-    """Merge stored AI checks into each job's match (j["match"] from the keyword matcher)."""
-    if not jobs:
+    """Merge stored AI checks into each job's match (j["match"] from the keyword matcher). Never breaks the list."""
+    if not jobs or not ai_check:
         return
+    try:
+        _apply_ai_checks(cfg, jobs)
+    except Exception as e:  # a bad stored check, a locked database...: show the keyword match
+        print(f"AI check results not applied: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def _apply_ai_checks(cfg, jobs):
     have = cfg["_matcher"].skill_have()
     skills_raw = ai_check.skills_text()
     db = jobsearch.connect(cfg)
