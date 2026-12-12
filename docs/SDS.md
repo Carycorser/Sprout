@@ -81,6 +81,8 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | GET/PUT | `/api/settings` | Backup, AI and API key settings. The keys are written to `secrets.json` and never returned. Source switches: `theirstack_enabled`, `techmap_enabled`, `pi_enabled` (write `sources.<name>.enabled` in config.json; the UI saves them as soon as they're flipped). Pi: `pi_url`, `pi_key`, `remove_pi`. GET returns `on` for `theirstack` and `techmap`, and `pi: {url, has_key, on, ready}`. |
 | POST | `/api/pi/test` | Asks the Pi for `/health`: `{ok, message, health}`. |
 | POST | `/api/backup/now`, `/api/backup/open` | Back up now / open the backup folder in Explorer. |
+| GET | `/api/data/export` | `sprout-data-<date>.zip`: all of `my-data/` (plus a `sprout-export.json` marker), without `secrets.json`. |
+| PUT | `/api/data/import` | Raw zip bytes (1 GB max): replaces `my-data/` (see Export / import). 400 not an export, 409 while an AI run is going. Returns `{ok, backup}`. |
 | GET | `/api/version[?refresh]` | The local commit (`version.json` or `git log`) against the GitHub `main` commit (cached for 1 h). |
 | POST | `/api/update` | Starts `scripts/update.ps1 -NoOpen` as a detached process. Refused in a git checkout or while an AI run is going. |
 | GET | `/api/search/jobs?status=all\|new\|kept\|skipped\|applied` | Jobs with `match`, `site`, `groups`, `tracked`, `applied`, `in_inbox`, `in_tracker`. |
@@ -195,6 +197,14 @@ first at server start (after the port is bound, before anything writes):
 `<backup_dir>/<YYYY-MM-DD>/my-data/` (`jobs.db` with SQLite's backup API, safe while in use). To restore,
 copy that `my-data/` back. The default folder is `%OneDrive%\Sprout backups` (or `./backups` if the repo itself is in OneDrive).
 It keeps the newest `backup_keep` days.
+
+## Export / import
+Settings > Move your data. `export_zip()` copies `my-data/` (via `copy_data()`, like the backup) without
+`secrets.json` into a zip with `my-data/...` paths. `import_zip()` checks every path stays inside `my-data/`
+and that a CV or tracker is there, unpacks to `.import-tmp/`, keeps this computer's `secrets.json` and
+settings `backup_*`, `ai_tool`, `ai_path`, backs the current data up to `<backup_dir>/before-import-<date-time>/`
+(not the dated daily folder: a second import the same day would overwrite it, and pruning leaves these alone),
+then swaps the folders by renaming (`my-data` -> `.my-data-old`, new -> `my-data`). Refused while an AI run is going.
 
 ## Conventions
 - Standard library only. Keep it that way (it runs on a fresh Python install, and the collector also runs on a Raspberry Pi).

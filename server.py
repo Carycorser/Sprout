@@ -806,6 +806,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif p == ["api", "data", "export"]:
+            try:
+                name, body = export_zip()
+            except OSError as e:
+                return self._json({"error": f"Export failed: {e.strerror or e}"}, 500)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/zip")
+            self.send_header("Content-Disposition", f'attachment; filename="{name}"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif p == ["api", "master"]:
             text = MASTER.read_text(encoding="utf-8") if MASTER.exists() else ""
             pre, sections = split_master(text)
@@ -824,6 +835,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "That file isn't a PDF."}, 400)
             LINKEDIN_PDF.write_bytes(body)
             return self._json(linkedin_view())
+        if p == ["api", "data", "import"]:  # raw zip bytes, not JSON
+            n = int(self.headers.get("Content-Length") or 0)
+            if not n or n > IMPORT_MAX:
+                return self._json({"error": "The file is empty or too big (1 GB max)."}, 400)
+            try:
+                return self._json({"ok": True, "backup": import_zip(self.rfile.read(n))})
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            except RuntimeError as e:
+                return self._json({"error": str(e)}, 409)
+            except OSError as e:
+                return self._json({"error": f"Import failed: {e.strerror or e}"}, 500)
         data = self._body()
         if p == ["api", "linkedin"]:
             try:
@@ -1279,6 +1302,23 @@ def backup_dir():
     return Path(chosen) if chosen else auto_backup_dir()
 
 
+def copy_data(dest, ignore=()):
+    """Copy my-data/ to dest (which must not exist yet). jobs.db goes through SQLite's own backup,
+    which is safe while it's in use. ignore: extra file-name patterns to leave out."""
+    dest.mkdir(parents=True)
+    if DATA.is_dir():
+        shutil.copytree(DATA, dest, ignore=shutil.ignore_patterns("jobs.db", "jobs.db-*", *ignore), dirs_exist_ok=True)
+    db = DATA / "search" / "jobs.db"
+    if db.exists():
+        (dest / "search").mkdir(parents=True, exist_ok=True)
+        src, out = sqlite3.connect(db), sqlite3.connect(dest / "search" / "jobs.db")
+        try:
+            src.backup(out)
+        finally:
+            src.close()
+            out.close()
+
+
 def backup_today(force=False):
     """Once a day (or now, when forced): copy all of my-data/ (tracker, inbox, CV, job folders, settings,
     search data) into <backup dir>/<date>/my-data/. Keeps the newest backup_keep days."""
@@ -1296,17 +1336,7 @@ def backup_today(force=False):
         shutil.rmtree(dest)  # "Back up now" replaces today's copy with a fresh one
     try:
         dest.mkdir(parents=True)
-        if DATA.is_dir():  # the database is copied below with SQLite's own backup, safe while it's in use
-            shutil.copytree(DATA, dest / "my-data", ignore=shutil.ignore_patterns("jobs.db", "jobs.db-*"))
-        db = DATA / "search" / "jobs.db"
-        if db.exists():
-            (dest / "my-data" / "search").mkdir(parents=True, exist_ok=True)
-            src, out = sqlite3.connect(db), sqlite3.connect(dest / "my-data" / "search" / "jobs.db")
-            try:
-                src.backup(out)
-            finally:
-                src.close()
-                out.close()
+        copy_data(dest / "my-data")
         old = sorted(d for d in base.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.name))
         for d in old[:-int(st["backup_keep"])]:
             shutil.rmtree(d, ignore_errors=True)
@@ -1317,6 +1347,108 @@ def backup_today(force=False):
         if force:
             raise
         return None
+
+
+# ---------- export / import (Settings > Move your data) ----------
+# Export: all of my-data/ as one zip, without secrets.json (API keys stay on this computer).
+# Import: replaces my-data/ with an export, after a full backup of the current data in its own
+# "before-import-..." folder (the daily date folders would be overwritten by a second import that day).
+# This computer's API keys and its own settings (backup folder, AI tool) are kept.
+EXPORT_MARKER = "sprout-export.json"
+IMPORT_MAX = 1024 * 1024 * 1024        # 1 GB upload, and at most that much unpacked
+KEEP_ON_IMPORT = ("backup_enabled", "backup_dir", "backup_keep", "ai_tool", "ai_path")  # this computer's, not the person's
+_import_lock = threading.Lock()
+
+
+def export_zip():
+    """(file name, zip bytes) of my-data/, without secrets.json."""
+    import tempfile
+    import zipfile
+    today = date.today().isoformat()
+    buf = io.BytesIO()
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_data(Path(tmp) / "my-data", ignore=("secrets.json",))
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr(EXPORT_MARKER, json.dumps({"app": "Sprout", "exported": today}) + "\n")
+            for f in sorted((Path(tmp) / "my-data").rglob("*")):
+                if f.is_file():
+                    z.write(f, f.relative_to(tmp).as_posix())
+    return f"sprout-data-{today}.zip", buf.getvalue()
+
+
+def import_zip(body):
+    """Replace my-data/ with the export in body. Returns the folder the old data was backed up to.
+    ValueError for a file that isn't a Sprout export, RuntimeError when it can't run right now."""
+    import zipfile
+    if any(r.get("state") in ("queued", "running") for r in AI_RUNS.values()):
+        raise RuntimeError("An AI run is still working on a job. Wait for it to finish, then import.")
+    try:
+        z = zipfile.ZipFile(io.BytesIO(body))
+    except zipfile.BadZipFile:
+        raise ValueError("That file isn't a zip. Pick a sprout-data-….zip made with Export my data.")
+    members, total = [], 0
+    for info in z.infolist():
+        name = info.filename.replace("\\", "/")
+        if info.is_dir() or name == EXPORT_MARKER:
+            continue
+        parts = name.split("/")
+        if parts[0] != "my-data" or len(parts) < 2 or ".." in parts or ":" in name or name.startswith("/"):
+            raise ValueError("That zip isn't a Sprout export (it has files outside my-data).")
+        if parts[-1] in ("secrets.json", "jobs.db-wal", "jobs.db-shm"):
+            continue  # API keys never come in; a half-written database journal is useless
+        total += info.file_size
+        members.append((info, parts[1:]))
+    names = {"/".join(p) for _, p in members}
+    if not names & {"master-resume.md", "applications.csv"}:
+        raise ValueError("That zip has no CV or tracker in it, so it isn't a Sprout export.")
+    if total > IMPORT_MAX:
+        raise ValueError("That export is too big to import (over 1 GB unpacked).")
+
+    with _import_lock:
+        tmp, old = ROOT / ".import-tmp", ROOT / ".my-data-old"
+        for d in (tmp, old):
+            shutil.rmtree(d, ignore_errors=True)
+        new = tmp / "my-data"
+        try:
+            for info, parts in members:
+                target = new.joinpath(*parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(info) as src, open(target, "wb") as out:
+                    shutil.copyfileobj(src, out)
+            # This computer's settings and API keys stay
+            current = read_settings()
+            try:
+                incoming = json.loads((new / "settings.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                incoming = {}
+            incoming.update({k: current[k] for k in KEEP_ON_IMPORT})
+            (new / "settings.json").write_text(json.dumps(incoming, indent=2) + "\n", encoding="utf-8")
+            keys = secrets_path()
+            if keys.exists():
+                (new / "search").mkdir(exist_ok=True)
+                shutil.copy2(keys, new / "search" / "secrets.json")
+            # Back up what's here now, then swap the folders
+            stamp, n = datetime.now().strftime('%Y-%m-%d-%H%M%S'), 1
+            saved = backup_dir() / f"before-import-{stamp}"
+            while saved.exists():  # two imports in the same second
+                n += 1
+                saved = backup_dir() / f"before-import-{stamp}-{n}"
+            copy_data(saved / "my-data")
+            try:
+                DATA.rename(old)
+            except OSError as e:
+                raise RuntimeError(f"Couldn't move the current data aside (is a file in my-data open in another program?): {e.strerror or e}")
+            try:
+                new.rename(DATA)
+            except OSError:
+                old.rename(DATA)
+                raise
+            AI_RUNS.clear()  # finished runs belonged to the old tracker's rows
+            print(f"Imported data; the previous data is backed up in {saved}")
+            return str(saved)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+            shutil.rmtree(old, ignore_errors=True)
 
 
 # ---------- updates (Settings > Updates) ----------

@@ -1176,6 +1176,17 @@ tbody tr.clickable { cursor: pointer; }
         <p class="muted small">To restore: open a backup folder and copy the files you need back into your job-search folder, with Sprout closed.</p>
       </form>
 
+      <div class="card set-card" id="dataCard">
+        <h2><i class="ph-fill ph-arrows-left-right"></i> Move your data</h2>
+        <p class="muted small">Export saves your CV, tracker, inbox, job folders, settings and saved search jobs as one zip file. Import it on another computer to carry on there. API keys are never exported.</p>
+        <div class="set-actions">
+          <a class="btn" id="dataExport" href="/api/data/export" download><i class="ph ph-download-simple"></i> Export my data</a>
+          <button class="btn ghost" type="button" id="dataImport"><i class="ph ph-upload-simple"></i> Import data…</button>
+          <input type="file" id="dataFile" accept=".zip,application/zip" hidden>
+        </div>
+        <p class="muted small">Import <b>replaces</b> all the data on this computer. Sprout backs it up first, in a folder named before-import-… in your backups folder. This computer's API keys, backup folder and AI tool stay as they are.</p>
+      </div>
+
       <div class="card set-card" id="upCard">
         <h2><i class="ph-fill ph-arrow-circle-up"></i> Updates</h2>
         <p class="muted small">Gets the newest version of Sprout. Only the app itself changes: your CV, tracker, inbox, notes and job folders are never touched, and Sprout backs them up first.</p>
@@ -3234,6 +3245,21 @@ $("#bkNow").onclick = async () => {
 $("#bkOpen").onclick = async () => {
   const res = await fetch("/api/backup/open", { method: "POST" });
   if (!res.ok) alert((await res.json()).error);
+};
+
+$("#dataImport").onclick = () => $("#dataFile").click();
+$("#dataFile").onchange = async e => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  if (!confirm(`Import "${file.name}"?\n\nThis replaces the CV, tracker, inbox, job folders and saved search jobs on this computer. Your current data is backed up first.`)) return;
+  const b = $("#dataImport"); b.disabled = true;
+  try {
+    const res = await fetch("/api/data/import", { method: "PUT", headers: { "Content-Type": "application/zip" }, body: file });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.status);
+    alert(`Imported.\n\nYour previous data was backed up to:\n${data.backup}`);
+    location.reload();
+  } catch (err) { alert(err.message); } finally { b.disabled = false; }
 };
 
 /* ---------- find in these jobs ---------- */

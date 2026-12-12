@@ -231,6 +231,10 @@ it, tell Codex and it will add it to your master resume.
 | `my-data/learnings.md` | Rules Codex learned from your feedback | No, Codex updates it |
 | `my-data/canva-layout.md` | Description of your Canva boxes | No, Codex updates it |
 | `my-data/` | **All your own files** (the ones above, plus your settings, LinkedIn PDF and saved searches). Copy this folder to keep everything | Back it up if you like |
+
+To move to a new computer (or try someone else's data), use **Settings > Move your data**:
+**Export my data** saves everything as one zip (without your API keys), and **Import data…** on the
+other computer loads it. Import replaces what's there, but backs it up first.
 | `AGENTS.md` | Instructions for the AI | No |
 | `server.py`, `ui/`, `collector/`, `scripts/`, `docs/` | Sprout's code | No |
 
