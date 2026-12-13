@@ -850,7 +850,7 @@ dialog.job-dlg[open] { display: flex; flex-direction: column; }
   border-bottom: 3px solid transparent; display: flex; gap: 6px; align-items: center; }
 .jd-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
 .jd-bar .actions { padding-bottom: 8px; }
-.jd-body { flex: 1; overflow: auto; padding: 18px 24px 24px; background: var(--bg); }
+.jd-body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 18px 24px 24px; background: var(--bg); }
 /* Shrinks while the body is scrolled: smaller title, status/links row folded away */
 .jd-head, .jd-title h2, .jd-title .sub { transition: padding .2s, gap .2s, font-size .2s; }
 .jd-meta { max-height: 120px; transition: max-height .2s, opacity .15s, margin .2s; }
@@ -908,6 +908,51 @@ tbody tr.clickable { cursor: pointer; }
 .ai-banner.bad > i { color: var(--bad); }
 .ai-banner pre { white-space: pre-wrap; font: 400 12px/1.5 ui-monospace, monospace; margin: 6px 0; max-height: 140px; overflow: auto; }
 .pill.ai-pill { background: var(--accent-soft); color: var(--accent); }
+/* CV Review tab: drop the exported PDF, review it, apply the suggestions, repeat. */
+.rv-flow { margin: 0; padding-left: 20px; color: var(--muted); font-size: 13.5px; display: grid; gap: 2px; }
+.rv-flow b { color: var(--text); }
+.rv-drops { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+@media (max-width: 700px) { .rv-drops { grid-template-columns: 1fr; } }
+.rv-drop { margin-top: 0; cursor: pointer; justify-content: flex-start; text-align: left; padding: 14px 16px; }
+.rv-drop .small { font-weight: 600; }
+.rv-stale { display: flex; gap: 8px; align-items: flex-start; padding: 10px 14px; border-radius: 12px; background: var(--warn-soft); color: var(--warn); font-weight: 700; font-size: 13.5px; }
+.rv-bar { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.rv-bar .muted { margin-right: auto; font-size: 13px; }
+.pill.verdict { font-weight: 800; }
+.pill.verdict.good { background: var(--good-soft); color: var(--good); }
+.pill.verdict.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.verdict.bad { background: var(--bad-soft); color: var(--bad); }
+.pill.verdict.info { background: var(--accent-soft); color: var(--accent); }
+.rv-md p { margin: 0 0 8px; } .rv-md p:last-child { margin-bottom: 0; }
+.rv-md ul, .rv-md ol { margin: 0 0 8px; padding-left: 20px; }
+.rv-md h4 { font-size: 14px; margin: 10px 0 6px; }
+.rv-md code { font-size: 12.5px; background: var(--surface-2); border-radius: 6px; padding: 1px 5px; }
+.rv-table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-bottom: 8px; }
+.rv-table th, .rv-table td { text-align: left; padding: 6px 8px; border-top: 0; border-bottom: 1px solid var(--line); vertical-align: top;
+  white-space: normal; overflow-wrap: anywhere; }
+.rv-table td:nth-child(2), .rv-table th:nth-child(2) { white-space: nowrap; }
+.rv-md, .rv-sug, .rv-diff pre { overflow-wrap: anywhere; min-width: 0; }
+.rv-table th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+.rv-table td.good { color: var(--good); font-weight: 800; } .rv-table td.warn { color: var(--warn); font-weight: 800; } .rv-table td.bad { color: var(--bad); font-weight: 800; }
+.rv-sug { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; margin-bottom: 10px; }
+.rv-sug.done { opacity: .6; }
+.rv-sug-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.rv-check { display: flex; gap: 8px; align-items: flex-start; font-weight: 800; cursor: pointer; }
+.rv-check input { width: auto; flex: none; margin-top: 3px; accent-color: var(--accent); }
+.rv-why { margin: 0; color: var(--muted); font-size: 13.5px; }
+.rv-diff { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 700px) { .rv-diff { grid-template-columns: 1fr; } }
+.rv-diff > div { border-radius: 10px; padding: 8px 10px; font-size: 13.5px; }
+.rv-diff > div > span { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 3px; }
+.rv-now { background: var(--bad-soft); } .rv-now > span { color: var(--bad); }
+.rv-new { background: var(--good-soft); } .rv-new > span { color: var(--good); }
+.rv-diff pre { white-space: pre-wrap; font: inherit; margin: 0; }
+details.rv-sec > summary { cursor: pointer; font-weight: 800; font-size: 15px; list-style: none; display: flex; gap: 6px; align-items: center; }
+details.rv-sec > summary::-webkit-details-marker { display: none; }
+details.rv-sec > summary i { transition: transform .15s ease; color: var(--muted); }
+details.rv-sec:not([open]) > summary i { transform: rotate(-90deg); }
+details.rv-sec:not([open]) { gap: 0; }
+.rv-h { font-size: 15px; font-weight: 800; margin: 18px 0 8px; display: flex; align-items: center; gap: 8px; }
 .pill.ai-pill.bad { background: var(--bad-soft); color: var(--bad); }
 @media (prefers-reduced-motion: no-preference) { .spin { animation: spin 2.4s linear infinite; display: inline-block; } }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -1330,6 +1375,7 @@ tbody tr.clickable { cursor: pointer; }
     <div class="jd-bar">
       <div class="jd-tabs" role="tablist" id="jdTabs">
         <button role="tab" data-jt="resume"><i class="ph ph-identification-card"></i> CV</button>
+        <button role="tab" data-jt="review"><i class="ph ph-seal-check"></i> CV Review</button>
         <button role="tab" data-jt="cover"><i class="ph ph-envelope-simple"></i> Cover letter</button>
         <button role="tab" data-jt="posting"><i class="ph ph-file-text"></i> Posting</button>
         <button role="tab" data-jt="notes"><i class="ph ph-note-pencil"></i> Notes</button>
@@ -1995,7 +2041,7 @@ function renderTracker() {
     const job = a.Link ? `<a href="${esc(a.Link)}" target="_blank" rel="noopener" class="co">${esc(a.Company)}</a>` : `<span class="co">${esc(a.Company)}</span>`;
     return `<tr class="clickable" data-open="${esc(a.ID)}">
       <td>${job}<div class="role">${esc(a.Role)}${a.Location ? " · " + esc(a.Location) : ""}</div></td>
-      <td><span class="pill s-${slug(a.Status || "")}">${esc(a.Status || "?")}</span>${aiBusy(a.ID) ? ` <span class="pill ai-pill"><i class="ph ph-sparkle spin"></i> Tailoring</span>` : aiInfo.runs[a.ID]?.state === "error" ? ` <span class="pill ai-pill bad" title="Open the job for details"><i class="ph ph-warning"></i> AI failed</span>` : ""}</td>
+      <td><span class="pill s-${slug(a.Status || "")}">${esc(a.Status || "?")}</span>${aiBusy(a.ID) ? ` <span class="pill ai-pill"><i class="ph ph-sparkle spin"></i> ${{ review: "Reviewing", apply: "Updating CV" }[aiInfo.runs[a.ID].mode] || "Tailoring"}</span>` : aiInfo.runs[a.ID]?.state === "error" ? ` <span class="pill ai-pill bad" title="Open the job for details"><i class="ph ph-warning"></i> AI failed</span>` : ""}</td>
       <td>${fmt(a["Date Applied"]) || `<span class="muted">-</span>`}</td>
       <td>${fu ? `<span class="pill ${due ? "due" : ""}">${due ? '<i class="ph-fill ph-bell-ringing"></i>' : ""}${fmt(fu)}</span>` : `<span class="muted">-</span>`}</td>
       <td>${fmt(a["Interview Date"]) || `<span class="muted">-</span>`}</td>
@@ -2153,7 +2199,10 @@ async function loadAi() {
   try { aiInfo = await api("/api/ai"); } catch { return; }
   for (const [id, r] of Object.entries(aiInfo.runs)) {   // a run just finished: refresh what it changed
     if (["queued", "running"].includes(before[id]?.state) && !aiBusy(id)) {
-      toastText(r.state === "done" ? `${r.tool} finished tailoring. Have a look!` : `${r.tool} couldn't finish. Details in the job.`, r.state === "done" ? "ph-sparkle" : "ph-warning");
+      const doneText = { tailor: "finished tailoring. Have a look!", review: "finished the review. See CV Review.",
+        apply: "made the changes. Copy them into Canva and export a new PDF.",
+        canva: "updated your Canva copy. Open it from the CV tab." }[r.mode || "tailor"];
+      toastText(r.state === "done" ? `${r.tool} ${doneText}` : `${r.tool} couldn't finish. Details in the job.`, r.state === "done" ? "ph-sparkle" : "ph-warning");
       apps = await api("/api/applications");
       if (jobId === id) { jobDocs = null; loadJobDocs(); }
     }
@@ -2162,8 +2211,8 @@ async function loadAi() {
   clearTimeout(aiPoll);
   if (Object.keys(aiInfo.runs).some(aiBusy)) aiPoll = setTimeout(loadAi, 3000);
 }
-async function startAi(id, note = "") {
-  try { aiInfo.runs[id] = await api(`/api/applications/${id}/ai`, { method: "POST", body: { note } }); }
+async function startAi(id, note = "", mode = "tailor", pick = []) {
+  try { aiInfo.runs[id] = await api(`/api/applications/${id}/ai`, { method: "POST", body: { note, mode, pick } }); }
   catch (e) { return alert("Couldn't start the AI: " + e.message); }
   loadAi();
 }
@@ -2172,7 +2221,9 @@ function aiBanner(id) {
   if (!r) return "";
   const at = t => t ? new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "";
   if (r.state === "queued") return `<div class="ai-banner"><i class="ph ph-hourglass"></i> Waiting for ${esc(r.tool)} to finish another job…</div>`;
-  if (r.state === "running") return `<div class="ai-banner"><i class="ph ph-sparkle spin"></i> <span>${esc(r.tool)} is tailoring this job (started ${at(r.started)}). It usually takes a few minutes; you can close this and come back.</span></div>`;
+  const doing = { tailor: "tailoring this job", review: "reviewing the CV PDF", apply: "making the review's changes",
+    canva: "putting the CV into your Canva copy" }[r.mode || "tailor"];
+  if (r.state === "running") return `<div class="ai-banner"><i class="ph ph-sparkle spin"></i> <span>${esc(r.tool)} is ${doing} (started ${at(r.started)}). It usually takes a few minutes; you can close this and come back.</span></div>`;
   if (r.state === "error") return `<div class="ai-banner bad"><i class="ph-fill ph-warning"></i><div><b>${esc(r.tool)} couldn't finish.</b>
     <pre>${esc(r.message || "")}</pre><span class="small">Full log: ${esc(jobDocs?.folder || "the job folder")}/.ai-log.txt</span></div></div>`;
   return "";
@@ -2353,6 +2404,17 @@ function aiNotePanel() {
       <button class="btn tiny ghost" data-ai-cancel>Cancel</button>
       <button class="btn tiny primary" data-ai-go><i class="ph ph-sparkle"></i> Start ${esc(aiInfo.name)}</button></div></div>`;
 }
+// "Build in Canva": Claude puts the CV boxes, as they are now, into this job's copy of the Canva template
+// (made on the first run, updated after that). Claude Code only: Codex has no Canva connector.
+function canvaButtons(filled) {
+  if (jobTab !== "resume") return "";
+  const link = jobDocs?.canva;
+  const open = link ? `<a class="btn tiny ghost" href="${esc(link.edit_url)}" target="_blank" rel="noopener"
+    title="Last updated ${esc(link.updated || "")}"><i class="ph ph-arrow-square-out"></i> Open in Canva</a>` : "";
+  const build = filled && aiInfo.found && aiInfo.tool === "claude" && !aiBusy(jobId)
+    ? `<button class="btn tiny" data-canva-build title="Claude copies your Canva template (or updates this job's copy) and puts these boxes in it."><i class="ph ph-paint-brush"></i> ${link ? "Update" : "Build"} in Canva</button>` : "";
+  return build + open;
+}
 function renderJobBody() {
   const el = $("#jdBody");
   if (jobTab === "details") return renderJobDetails(el);
@@ -2367,7 +2429,9 @@ function renderJobBody() {
     el.insertAdjacentHTML("afterbegin", banner);
     return;
   }
-  if (jobTab === "posting") {
+  if (jobTab === "review") {
+    renderReview(el, banner);
+  } else if (jobTab === "posting") {
     el.innerHTML = jobDocs.posting.trim() ? `<div class="box"><pre>${linkify(jobDocs.posting)}</pre></div>`
       : `<div class="jd-empty"><i class="ph ph-file-dashed"></i><b>No posting saved</b></div>`;
   } else if (jobTab === "notes") {
@@ -2379,10 +2443,163 @@ function renderJobBody() {
     const filled = doc.boxes.some(b => b.body.trim());
     el.innerHTML = banner + `<p class="muted small jd-help">${tipIcon(`Edit any box, then Copy it into the same box in your Canva copy. Changes save by themselves.<br>Folder: <code>${esc(jobDocs.folder)}</code>`)}
       ${aiBusy(jobId) || filled ? "" : "Nothing written yet. Fill the boxes yourself, or let the AI tailor this job: it writes straight into these boxes."}
-      ${aiInfo.found && !aiBusy(jobId) ? `<button class="btn tiny" data-ai-tailor><i class="ph ph-sparkle"></i> ${filled ? "Redo" : "Tailor"} with ${esc(aiInfo.name)}</button>` : ""}</p>` + aiNotePanel() + boxOrder(jobTab, doc.boxes).map(i => boxCard(jobTab, doc.boxes[i], i)).join("");
+      ${aiInfo.found && !aiBusy(jobId) ? `<button class="btn tiny" data-ai-tailor><i class="ph ph-sparkle"></i> ${filled ? "Redo" : "Tailor"} with ${esc(aiInfo.name)}</button>` : ""}
+      ${canvaButtons(filled)}</p>` + aiNotePanel() + boxOrder(jobTab, doc.boxes).map(i => boxCard(jobTab, doc.boxes[i], i)).join("");
   }
   el.querySelectorAll(".box textarea").forEach(ta => { fitTextarea(ta); if (aiBusy(jobId)) ta.readOnly = true; });
 }
+/* ---------- CV Review tab ---------- */
+// The cycle: the CV text goes into Canva, the user exports a PDF and drops it here, the AI reviews the PDF
+// (Sprout first runs scripts/ats_check.py on it) and writes review.md, the user ticks the suggestions to keep
+// and clicks "Make these changes" (optional note), then copies the changed boxes into Canva and goes again.
+let applyNoteOpen = false;
+const when = s => s ? new Date(s).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+// review.md in the shape AGENTS.md gives: title, Verdict:, Round:, a summary, then "## " sections;
+// under "## Suggestions" each "### N. <box>: <title>" has Why: / Now: / Proposed: / Status: lines.
+function parseReview(md) {
+  const r = { verdict: "", round: "", summary: [], suggestions: [], sections: [] };
+  let sec = null, sug = null, field = null, m;
+  for (const l of md.replace(/\r/g, "").split("\n")) {
+    if (!sec && /^# /.test(l)) continue;
+    if (!sec && (m = l.match(/^\**Verdict\**:\**\s*(.+)/i))) { r.verdict = m[1].replace(/\*\*/g, "").trim(); continue; }
+    if (!sec && (m = l.match(/^\**Round\**:\**\s*(.+)/i))) { r.round = m[1].replace(/\*\*/g, "").trim(); continue; }
+    if ((m = l.match(/^## (.+)/))) { sec = { heading: m[1].trim(), lines: [], sug: /^suggestions?\b/i.test(m[1].trim()) }; sug = null; r.sections.push(sec); continue; }
+    if (!sec) { r.summary.push(l); continue; }
+    if (sec.sug && (m = l.match(/^### (\d+)[.)]\s*(.+)/))) { sug = { n: +m[1], title: m[2].trim(), why: "", now: "", proposed: "", status: "open" }; field = null; r.suggestions.push(sug); continue; }
+    if (sec.sug && sug) {
+      if ((m = l.match(/^\**(Why|Now|Proposed|Status)\**:\**\s*(.*)/i))) { field = m[1].toLowerCase(); sug[field] = m[2]; }
+      else if (field && field !== "status") sug[field] += "\n" + l;
+      continue;
+    }
+    sec.lines.push(l);
+  }
+  r.suggestions.forEach(x => { for (const k of ["why", "now", "proposed"]) x[k] = x[k].trim(); x.status = x.status.trim() || "open"; });
+  return r;
+}
+const resultCls = c => /^(pass|ok|ready)\b/i.test(c) ? "good" : /^(fail|needs work)\b/i.test(c) ? "bad" : /^(fix|fixed|suggest|check)\b/i.test(c) ? "warn" : "";
+const verdictCls = v => /changes applied/i.test(v) ? "info" : /needs work/i.test(v) ? "bad" : /after/i.test(v) ? "warn" : /ready/i.test(v) ? "good" : "";
+// Just enough Markdown for review.md: paragraphs, lists, tables, ### headings, **bold**, `code`.
+function mdLite(text) {
+  const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+  const cells = r => r.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+  const ls = text.split("\n"), out = [];
+  for (let i = 0; i < ls.length;) {
+    const l = ls[i];
+    if (!l.trim()) { i++; continue; }
+    if (/^\s*\|/.test(l)) {
+      const rows = [];
+      while (i < ls.length && /^\s*\|/.test(ls[i])) rows.push(ls[i++]);
+      const body = rows.filter(r => !/^\s*\|[\s:|-]+\|?\s*$/.test(r));
+      if (!body.length) continue;
+      out.push(`<table class="rv-table"><thead><tr>${cells(body[0]).map(c => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${
+        body.slice(1).map(r => `<tr>${cells(r).map(c => `<td class="${resultCls(c)}">${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`);
+      continue;
+    }
+    if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
+      const ordered = /^\s*\d+\./.test(l), items = [];
+      while (i < ls.length && ls[i].trim() && (/^\s*([-*]|\d+\.)\s+/.test(ls[i]) || /^\s{2,}\S/.test(ls[i]))) {
+        if (/^\s*([-*]|\d+\.)\s+/.test(ls[i])) items.push(ls[i].replace(/^\s*([-*]|\d+\.)\s+/, "")); else items[items.length - 1] += " " + ls[i].trim();
+        i++;
+      }
+      out.push(`<${ordered ? "ol" : "ul"}>${items.map(x => `<li>${inline(x)}</li>`).join("")}</${ordered ? "ol" : "ul"}>`);
+      continue;
+    }
+    if (/^#{3,}\s/.test(l)) { out.push(`<h4>${inline(l.replace(/^#+\s*/, ""))}</h4>`); i++; continue; }
+    const para = [];
+    while (i < ls.length && ls[i].trim() && !/^\s*(\||[-*]\s|\d+\.\s|#)/.test(ls[i])) para.push(ls[i++]);
+    if (!para.length) { out.push(`<p>${inline(ls[i++])}</p>`); continue; }
+    out.push(`<p>${para.map(inline).join("<br>")}</p>`);
+  }
+  return `<div class="rv-md">${out.join("")}</div>`;
+}
+function renderReview(el, banner) {
+  const d = jobDocs, busy = aiBusy(jobId), pdf = d.pdfs || {}, name = esc(aiInfo.name);
+  // ISO local times compare as strings; a minute of slack for the save that comes with a paste
+  const newer = (a, b) => a && b && new Date(a) - new Date(b) > 60000;
+  const stale = pdf.resume && newer(d.resume_updated, pdf.resume);
+  const drop = (kind, label, opt) => `<label class="drop rv-drop${pdf[kind] ? " done" : ""}" data-pdf-drop="${kind}">
+      <input type="file" accept="application/pdf,.pdf" hidden data-pdf-file="${kind}">
+      <i class="ph ${pdf[kind] ? "ph-file-pdf" : "ph-upload-simple"}"></i>
+      <span><b>${label}</b>${opt ? " <span class='small'>(optional)</span>" : ""}<br><span class="small">${pdf[kind]
+        ? `Exported ${esc(when(pdf[kind]))} · <a href="/api/applications/${esc(jobId)}/pdf/${kind}" target="_blank" rel="noopener">View</a> · drop a new one to replace it`
+        : "Drop the PDF from Canva here, or click to choose it"}</span></span></label>`;
+  const reviewBtn = !aiInfo.found ? `<span class="muted">Set up an AI assistant in Settings to review.</span>`
+    : busy ? "" : `<span class="muted">${pdf.resume ? (d.review ? "Exported a new version? Drop it above and review again." : "Ready when you are.") : "Drop the CV PDF first."}</span>
+      <button class="btn primary" data-review-go${pdf.resume ? "" : " disabled"}><i class="ph ph-seal-check"></i> ${d.review ? "Review again" : "Review"} with ${name}</button>`;
+  let html = banner + `<div class="box">
+      <div class="box-head"><h3 class="box-title">Check the CV you'll send${tipIcon("The AI reads the PDF the way an applicant tracking system (ATS) does, checks it against the job ad and the resume standard, and suggests changes. Nothing changes until you click Make these changes.")}</h3></div>
+      <ol class="rv-flow"><li>Copy the <b>CV</b> tab's boxes into your Canva copy.</li>
+        <li>In Canva: <b>Share › Download › PDF Standard</b>.</li>
+        <li><b>Drop the PDF here</b> and click <b>Review</b>. Tick the suggestions you want, then <b>Make these changes</b>, and go round again.</li></ol>
+      <div class="rv-drops">${drop("resume", "CV PDF")}${drop("cover", "Cover letter PDF", true)}</div>
+      ${stale ? `<div class="rv-stale"><i class="ph-fill ph-warning"></i><span>The CV text changed after this PDF was exported. Copy the changed boxes into Canva and export a new PDF before reviewing.</span></div>` : ""}
+      <div class="rv-bar">${reviewBtn}</div>
+    </div>`;
+  if (!d.review.trim()) { el.innerHTML = html; return; }
+
+  const r = parseReview(d.review);
+  const open = r.suggestions.filter(x => /^open/i.test(x.status));
+  html += `<div class="box">
+      <div class="box-head"><h3>Review${r.round ? ` <span class="muted small">· ${esc(r.round)}</span>` : ""}</h3>
+        ${r.verdict ? `<span class="pill verdict ${verdictCls(r.verdict)}">${esc(r.verdict)}</span>` : ""}</div>
+      ${r.summary.join("\n").trim() ? mdLite(r.summary.join("\n")) : ""}
+      ${/changes applied/i.test(r.verdict) ? `<div class="rv-stale" style="background:var(--accent-soft);color:var(--text)"><i class="ph ph-arrows-clockwise"></i><span>Next: copy the changed boxes from the CV tab into Canva, export a new PDF, drop it above and review again.</span></div>` : ""}
+    </div>`;
+  if (r.suggestions.length) {
+    html += `<div class="rv-h"><i class="ph ph-lightbulb"></i> Suggestions <span class="cnt">${open.length} open</span></div>`;
+    html += r.suggestions.map(x => {
+      const isOpen = /^open/i.test(x.status);
+      return `<div class="rv-sug${isOpen ? "" : " done"}">
+        <div class="rv-sug-head"><label class="rv-check"><input type="checkbox" data-sug="${x.n}"${isOpen ? " checked" : " disabled"}${busy ? " disabled" : ""}> <span>${x.n}. ${esc(x.title)}</span></label>
+          <span class="pill">${esc(x.status)}</span></div>
+        ${isOpen && x.why ? `<p class="rv-why">${esc(x.why)}</p>` : ""}
+        ${isOpen && (x.now || x.proposed) ? `<div class="rv-diff">${x.now ? `<div class="rv-now"><span>Now</span><pre>${esc(x.now)}</pre></div>` : "<div></div>"}${x.proposed ? `<div class="rv-new"><span>Proposed</span><pre>${esc(x.proposed)}</pre></div>` : ""}</div>` : ""}
+      </div>`;
+    }).join("");
+    if (open.length && aiInfo.found && !busy) {
+      html += applyNoteOpen ? `<div class="ai-note"><label for="applyNote"><i class="ph ph-sparkle"></i> Anything to add or change? (optional)</label>
+          <textarea id="applyNote" spellcheck="true" placeholder="E.g. for 2, keep the word onboarding; skip the change to the dates; keep Profile under 280 characters."></textarea>
+          <div class="row-btns"><span class="warn"><i class="ph ph-warning"></i> This rewrites the ticked boxes in the CV tab.</span>
+            <button class="btn tiny ghost" data-apply-cancel>Cancel</button>
+            <button class="btn tiny primary" data-apply-go><i class="ph ph-sparkle"></i> Start ${name}</button></div></div>`
+        : `<div class="rv-bar"><button class="btn primary" data-apply-open><i class="ph ph-magic-wand"></i> Make these changes</button></div>`;
+    }
+  }
+  html += r.sections.filter(sec => !sec.sug && sec.lines.join("").trim()).map(sec => {
+    const shut = /history|fixed|pdf|ats/i.test(sec.heading);
+    return `<details class="box rv-sec"${shut ? "" : " open"}><summary><i class="ph ph-caret-down"></i>${esc(sec.heading)}</summary>${mdLite(sec.lines.join("\n"))}</details>`;
+  }).join("");
+  el.innerHTML = html;
+}
+async function uploadJobPdf(kind, file) {
+  if (!file) return;
+  if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return alert("Please choose the PDF you exported from Canva.");
+  const id = jobId;
+  const res = await fetch(`/api/applications/${id}/pdf/${kind}`, { method: "PUT", headers: { "Content-Type": "application/pdf" }, body: file });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) return alert(out.error || "Couldn't save the PDF.");
+  if (jobId === id) { jobDocs = out; renderJobBody(); }
+  toastText(kind === "resume" ? "CV PDF saved. Click Review when you're ready." : "Cover letter PDF saved.", "ph-file-pdf");
+}
+// Drag and drop onto the PDF zones; a file dropped anywhere else in the popup is ignored (not opened by the browser).
+$("#jobDlg").addEventListener("dragover", e => {
+  if (![...(e.dataTransfer?.types || [])].includes("Files")) return;
+  e.preventDefault();
+  document.querySelectorAll("[data-pdf-drop]").forEach(z => z.classList.toggle("over", z.contains(e.target)));
+});
+$("#jobDlg").addEventListener("dragleave", e => { if (!e.relatedTarget || !$("#jobDlg").contains(e.relatedTarget)) document.querySelectorAll("[data-pdf-drop]").forEach(z => z.classList.remove("over")); });
+$("#jobDlg").addEventListener("drop", e => {
+  if (![...(e.dataTransfer?.types || [])].includes("Files")) return;
+  e.preventDefault();
+  document.querySelectorAll("[data-pdf-drop]").forEach(z => z.classList.remove("over"));
+  const zone = e.target.closest("[data-pdf-drop]");
+  if (zone) uploadJobPdf(zone.dataset.pdfDrop, e.dataTransfer.files[0]);
+});
+$("#jdBody").addEventListener("change", e => {
+  const f = e.target.closest("[data-pdf-file]");
+  if (f) { uploadJobPdf(f.dataset.pdfFile, f.files[0]); f.value = ""; }
+});
+
 const fitTextarea = ta => { ta.style.height = "auto"; ta.style.height = Math.max(60, ta.scrollHeight + 2) + "px"; };
 
 const saveTimers = {};
@@ -2452,6 +2669,30 @@ $("#jdBody").addEventListener("click", async e => {
     return;
   }
   if (e.target.closest("[data-ai-cancel]")) { aiNoteOpen = false; return renderJobBody(); }
+  if (e.target.closest("[data-canva-build]")) { await startAi(jobId, "", "canva"); return renderJobBody(); }
+  if (e.target.closest("[data-review-go]")) { await startAi(jobId, "", "review"); return renderJobBody(); }
+  if (e.target.closest("[data-apply-open]")) {
+    applyNoteOpen = true;
+    const picked = [...document.querySelectorAll("[data-sug]:checked")].map(c => c.dataset.sug);
+    renderJobBody();
+    document.querySelectorAll("[data-sug]").forEach(c => { if (!c.disabled) c.checked = picked.includes(c.dataset.sug); });
+    const ta = $("#applyNote"); ta?.focus(); ta?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    return;
+  }
+  if (e.target.closest("[data-apply-cancel]")) {
+    const picked = [...document.querySelectorAll("[data-sug]:checked")].map(c => c.dataset.sug);
+    applyNoteOpen = false; renderJobBody();
+    document.querySelectorAll("[data-sug]").forEach(c => { if (!c.disabled) c.checked = picked.includes(c.dataset.sug); });
+    return;
+  }
+  if (e.target.closest("[data-apply-go]")) {
+    const pick = [...document.querySelectorAll("[data-sug]:checked")].map(c => +c.dataset.sug);
+    if (!pick.length) return alert("Tick at least one suggestion to apply.");
+    const note = $("#applyNote")?.value.trim() || "";
+    applyNoteOpen = false;
+    await startAi(jobId, note, "apply", pick);
+    return renderJobBody();
+  }
   if (e.target.closest("[data-ai-go]")) {
     const note = $("#aiNoteText")?.value.trim() || "";
     aiNoteOpen = false;
@@ -2461,7 +2702,21 @@ $("#jdBody").addEventListener("click", async e => {
   }
   const copy = e.target.closest("[data-copy]");
   if (copy) {
-    await navigator.clipboard.writeText(copy.closest(".box").querySelector("textarea").value);
+    const boxEl = copy.closest(".box"), text = boxEl.querySelector("textarea").value;
+    const info = jobDocs?.[boxEl.dataset.kind]?.boxes?.[+boxEl.dataset.i];
+    // Boxes laid out as "Label: item, item" (canva-layout.md says "label") also go on the clipboard as formatted
+    // text with the label in bold, so Canva keeps the bold label. Other boxes stay plain text.
+    // The rest of the line is marked normal weight explicitly: left unstyled, Canva gives it the box's own
+    // style, which is bold in some templates, and the whole line pastes bold.
+    if (info && /\blabels?\b/i.test(info.limit_text || "") && window.ClipboardItem) {
+      const B = '<span style="font-weight:700">', N = '<span style="font-weight:400">';
+      const html = text.split("\n").map(l => {
+        const m = l.match(/^([^:]{1,40}?\s?:)(.*)$/);
+        return `<p style="font-weight:400">${m ? `${B}${esc(m[1])}</span>${N}${esc(m[2])}</span>` : l ? `${N}${esc(l)}</span>` : "<br>"}</p>`;
+      }).join("");
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/plain": new Blob([text], { type: "text/plain" }), "text/html": new Blob([html], { type: "text/html" }) })]);
+    } else await navigator.clipboard.writeText(text);
     copy.innerHTML = '<i class="ph ph-check"></i> Copied'; bump(copy);
     setTimeout(() => copy.innerHTML = '<i class="ph ph-copy"></i> Copy', 1400);
     return;
@@ -2475,7 +2730,7 @@ $("#jdTabs").onclick = e => {
   jobTab = b.dataset.jt; renderJobHead(); renderJobBody();
 };
 $("#jdClose").onclick = closeJob;
-$("#jobDlg").addEventListener("close", () => { jobId = null; aiNoteOpen = false; });
+$("#jobDlg").addEventListener("close", () => { jobId = null; aiNoteOpen = false; applyNoteOpen = false; });
 
 // Inbox "Begin": the posting becomes a tracker row (To Apply) with its own folder, then the popup opens.
 async function beginPost(p, withAi = false, card = null) {

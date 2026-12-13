@@ -42,9 +42,9 @@ A technical map of the code, so you don't have to scan it. For the AI's job-tail
 | `my-data/history.csv` | user data, Sprout only | Stage history for Insights: `When, ID, Company, Role, Status, Via`. One line per status change. `sync_history` runs on every `write_apps` (Via `app`, When = now) and `read_apps` (Via `file`: a change made outside Sprout, When = its Last Update or now). Going back to the previous status the same day is an undo and removes the last line. Missing file: rebuilt from the tracker's dates (Via `backfill`, approximate). Company/Role are copied so history outlives a deleted row. |
 | `my-data/inbox.md` | user data | Header, then entries split on `^---$`. Entry: `<!-- id:<hex8> added:<date> -->`, optional `## title`, `Link:`, `Company link:`, blank line, text. |
 | `my-data/master-resume.md` | user data | Split on `## ` (level 2) headings. `split_master`/`join_master` round-trip the text exactly. |
-| `my-data/canva-layout.md` | user data | `## Resume` / `## Cover letter` sections, one `### Box` each, with the limit text under it. Parsed by `read_layout` + `parse_limit`. |
+| `my-data/canva-layout.md` | user data | `## Resume` / `## Cover letter` sections, one `### Box` each, with the limit text under it. Parsed by `read_layout` + `parse_limit`. A box whose text starts with `Fixed` (already in the template, same for every job) is skipped: no card, no heading in new job files. |
 | `my-data/learnings.md` | user data | Only the AI reads it. It can be missing. |
-| `my-data/jobs/<date>-<company>-<role>/` | user data | `posting.md`, `resume.md`, `cover-letter.md` (one `## Box` per Canva box), `notes.md`, `.ai-log.txt`. The CSV Folder column holds `my-data/jobs/<name>` (relative to the root; an old `jobs/<name>` still resolves). |
+| `my-data/jobs/<date>-<company>-<role>/` | user data | `posting.md`, `resume.md`, `cover-letter.md` (one `## Box` per Canva box), `notes.md`, `.ai-log.txt`, and from CV Review `review.md`, the user's exported `resume.pdf` / `cover-letter.pdf`, `ats-report.md` and `<name>.ats.txt` (the PDF's extracted text). The CSV Folder column holds `my-data/jobs/<name>` (relative to the root; an old `jobs/<name>` still resolves). |
 | `my-data/settings.json` | user data | `backup_*`, `linkedin_url`, `ai_tool` (`claude`/`codex`), `ai_path`, `ai_canva`. Unknown keys are dropped. |
 | `my-data/linkedin.pdf` | user data | Uploaded through the My CV tab (PUT, max 25 MB, must start with `%PDF`). |
 | `my-data/search/config.json` | user data | Copied from `collector/config.default.json` on the first run. Search criteria, sources, profile (`profile.resume` is ignored: the CV is always `my-data/master-resume.md`). |
@@ -72,7 +72,8 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | GET | `/api/applications/<id>/docs` | The folder's boxes (with limits), posting and notes. |
 | PUT | `/api/applications/<id>/docs` | `{file: resume\|cover\|notes, heading, body}`: saves one box. |
 | POST | `/api/applications/<id>/folder` | Creates the job folder if it's missing. |
-| POST | `/api/applications/<id>/ai` | Queues an AI tailoring run (202). Body `{note}` (optional): the user's note for this run. |
+| POST | `/api/applications/<id>/ai` | Queues an AI run (202). Body `{note, mode: tailor\|review\|apply\|canva, pick}` (all optional). |
+| GET/PUT | `/api/applications/<id>/pdf/resume\|cover` | The exported PDF for CV Review (raw bytes). |
 | GET | `/api/ai` | The runs' states, the chosen tool, and whether its CLI was found. |
 | POST | `/api/ai/test` | Runs `<cli> --version`. |
 | GET | `/api/master` | `{preamble, sections:[{heading, body}]}` |
@@ -107,7 +108,8 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   (`job_folder`).
 
 ## AI tailoring (Begin with AI)
-- `ai_command`: `claude -p --permission-mode acceptEdits --allowedTools Read,Edit,Write,Glob,Grep,WebFetch[,mcp__claude_ai_Canva] --no-session-persistence`,
+- `ai_command`: `claude -p --permission-mode acceptEdits --allowedTools Read,Edit,Write,Glob,Grep,WebFetch[,ToolSearch,mcp__claude_ai_Canva] --no-session-persistence`
+  (Canva's connector tools are deferred in `-p` runs, so ToolSearch must be allowed for them to load),
   or `codex exec --sandbox workspace-write --skip-git-repo-check -` (newer Codex versions refuse the old `--full-auto`). The prompt goes in on stdin, cwd = the repo root, timeout 15 min.
 - `ai_prompt` names the row and folder and says: follow AGENTS.md, don't ask questions, don't
   change the Status or dates, don't touch inbox.md or master-resume.md.
@@ -192,7 +194,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   everything in the browser. State `IN` (period, month, stage, dimension filters, gap); each chart calls `inPick(<its own key>)`, which
   skips its own filter, so its other options stay visible. Hints need 5+ jobs on each side. Rows open the job popup.
   A job popup (`openJob`) shows the folder's boxes with character/word counters (`countBox`) and autosave (`queueSave`).
-  Boxes are collapsible (`toggleBox`); which are open is kept per heading in localStorage `sproutBoxOpen` (default: only Profile and Experience open on the CV tab). `boxOrder` shows Experience right under Profile without changing the file order, and `stripBullets` hides leading "- " markers and `**bold**` so a box copies cleanly into Canva (Experience bullets are counted per role). `resume.md` ends with an `## Alternatives` section (`ALT_HEADING`, not in canva-layout.md): spare Experience bullets per role, shown right under Experience as a dashed "Not a Canva box" card with no counter or Copy button, closed by default; `_ensure_alternatives` adds the heading to older folders before an AI run. Tailor / Redo with AI first opens `aiNotePanel`: an optional note sent as `{note}` to `POST /api/applications/<id>/ai`, put into the prompt (`ai_prompt`) and kept in `<folder>/.ai-note.txt` (returned as `ai_note` by the docs endpoint) to prefill the next run. Its Details tab (`renderJobDetails`) edits the tracker row in place, saved as you type (`queueDetailSave`); the dialog `#dlg` only creates rows (Add a job, Mark as applied from the Inbox).
+  Boxes are collapsible (`toggleBox`); which are open is kept per heading in localStorage `sproutBoxOpen` (default: only Profile and Experience open on the CV tab). `boxOrder` shows Experience right under Profile without changing the file order, and `stripBullets` hides leading "- " markers and `**bold**` so a box copies cleanly into Canva (Experience bullets are counted per role). For a box whose canva-layout.md limit text mentions a "label" (e.g. Tools, "Label: tool, tool"), Copy also writes `text/html` with one `<p>` per line and the part up to the first colon in `<b>`, so Canva pastes the label bold. `resume.md` ends with an `## Alternatives` section (`ALT_HEADING`, not in canva-layout.md): spare Experience bullets per role, shown right under Experience as a dashed "Not a Canva box" card with no counter or Copy button, closed by default; `_ensure_alternatives` adds the heading to older folders before an AI run. Tailor / Redo with AI first opens `aiNotePanel`: an optional note sent as `{note}` to `POST /api/applications/<id>/ai`, put into the prompt (`ai_prompt`) and kept in `<folder>/.ai-note.txt` (returned as `ai_note` by the docs endpoint) to prefill the next run. Its Details tab (`renderJobDetails`) edits the tracker row in place, saved as you type (`queueDetailSave`); the dialog `#dlg` only creates rows (Add a job, Mark as applied from the Inbox).
 - The status buttons (`nextActions` / `ACTIONS`) set the dates on the client side, as in AGENTS.md
   "Status updates" (e.g. Applied → Date Applied today, Follow-up +7 days). Every step is undoable: `undos` keeps the
   fields it changed per job (in `localStorage` `sproutUndos`), shown in the ⋯ menu until the next step on that job.
@@ -200,6 +202,33 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   `sproutTheme` (`system`/`light`/`dark`, applied as `data-theme` on `<html>` by a script in `<head>`; dark CSS keys off
   `:root[data-theme="dark"]`, never the media query).
 - `render()` redraws every view from the `apps` / `posts` / `master` state.
+
+## CV Review (job popup tab)
+- The tab after CV. Drop zones `PUT /api/applications/<id>/pdf/resume|cover` (raw PDF, 25 MB max, must start with
+  `%PDF`; saved as `resume.pdf` / `cover-letter.pdf` in the job folder, returns the docs); `GET` the same path serves it.
+- `GET .../docs` also returns `review` (review.md text), `review_updated`, `resume_updated`, `cover_updated` and
+  `pdfs: {resume, cover}` (local ISO mtimes or null). The tab warns when resume.md is newer than resume.pdf.
+- AI runs have a `mode` (`AI_MODES`): `tailor` (Begin / Tailor with AI), `review` and `apply`. `POST .../ai` takes
+  `{note, mode, pick:[suggestion numbers]}`. `review` first runs `ats_report(folder)` (`scripts/ats_check.py` with
+  `sys.executable` for each PDF present, saved as `ats-report.md`), then `review_prompt`; `apply` uses `apply_prompt`.
+  Both succeed only if exit 0 **and** review.md changed. The tracker pill and banner name the mode.
+- `canva` ("Build / Update in Canva" in the CV tab, Claude Code only): `canva_prompt` has Claude copy the template
+  (`canva_template()`: the `design DA…` ID in canva-layout.md) or update the job's existing copy, put resume.md's
+  boxes in with `find_and_replace_text` line by line (Canva styles whole elements only, so this keeps bold labels and
+  per-line styles), commit, and write `canva.json` (`design_id`, `edit_url`) plus a `Canva:` line in notes.md. It
+  succeeds only if exit 0 and canva.json changed; Sprout then stamps `updated`. `GET .../docs` returns it as `canva`,
+  shown as an "Open in Canva" link. The button's click is the user's approval to save the copy (never the template).
+- Copy on a box whose canva-layout limit mentions labels puts HTML on the clipboard: label in a `font-weight:700`
+  span, the rest in an explicit `font-weight:400` span, so a bold Canva box doesn't turn the whole line bold.
+- `review.md`'s shape is fixed in AGENTS.md ("review.md format"); `parseReview` in the UI reads `Verdict:`, `Round:`,
+  the summary, `### N. title` + `Why:/Now:/Proposed:/Status:` under `## Suggestions`, and shows the other `## `
+  sections with `mdLite` (paragraphs, lists, tables, bold, code).
+- `docs/resume-standard.md`: the review checklist (not read by the code).
+- `scripts/ats_check.py <job folder> [--doc resume|cover-letter] [--pdf f] [--keywords "a, b"]`: extracts the PDF's
+  text layer (pypdf if installed, else pdftotext, also found in Git for Windows' folders), saves it as `<pdf>.ats.txt`,
+  and prints a Markdown report: text layer, pages, size, bad characters, contact, section headings, each `## Box`
+  line of the .md found / cut / changed / missing (normalized: case, accents, dashes, whitespace), box reading order
+  and interleaving, and the `Matched keywords` line of `notes.md` found literally ("a / b" = either).
 
 ## Lifecycle scripts (Windows)
 | Script | What it does |

@@ -16,6 +16,11 @@ For how the app itself works (API, data formats, scripts), read `docs/SDS.md` in
   in the order they appear in the design, and the box's limit on the lines below it, e.g.
   `Max 350 characters.` or `4 bullets, ~90 characters per line.` Use the words characters,
   words, bullets, lines or "characters per line" with a number, so Sprout can count them.
+  A box whose description starts with `Fixed` (e.g. Education) is already in the Canva template and the same
+  for every job: leave it out of `resume.md` / `cover-letter.md`, don't tailor it, and don't suggest changes
+  to it in reviews unless there's a real typo. Its agreed text is written under it.
+- `docs/resume-standard.md`: the checklist every tailored resume and cover letter is reviewed against
+  (step 5), including the exported-PDF/ATS checks (step 6). `my-data/learnings.md` wins where they disagree.
 - `my-data/applications.csv`: the tracker. One row per job.
 - `my-data/history.csv`: every status change, logged by Sprout for its Insights tab. Sprout writes it
   itself (it notices your tracker edits too), so never edit it.
@@ -51,7 +56,8 @@ For how the app itself works (API, data formats, scripts), read `docs/SDS.md` in
   tracker row and folder, plus the user's note for that job if they wrote one (what to stress, keep or
   leave out: follow it, but never add facts that aren't in the master). In that mode nobody can answer: never ask questions, decide sensibly, put
   anything uncertain in `notes.md`, and don't change the row's Status or dates. Sprout shows the run's
-  output from `<folder>/.ai-log.txt`.
+  output from `<folder>/.ai-log.txt`. Do the review (step 5) in this mode too; the PDF check needs the
+  user's export, so it waits for them.
 - `my-data/jobs/<YYYY-MM-DD>-<company>-<role>/`: one folder per job (lowercase, hyphenated).
 - Sprout's Search tab (`collector/`): finds job ads through TheirStack (and Techmap, if it has a key) and compares each with
   `my-data/master-resume.md`. Jobs the user keeps there are added to `my-data/inbox.md` like any other posting. Their
@@ -132,33 +138,111 @@ Also run this as part of "set me up", and offer it when the user's field or targ
 3. **Create the job folder** with:
    - `posting.md`: the original posting text plus links.
    - `resume.md`: a `# Resume - <Company> - <Role>` title, then one `## <Box name>` per
-     resume box in `my-data/canva-layout.md` (same names, same order) with only the text that goes in
+     resume box in `my-data/canva-layout.md` (same names, same order; skip `Fixed` boxes) with only the text that goes in
      that box under it, then a last `## Alternatives` section: 2-3 spare Experience bullets per role
      (the role's title line, then its spare bullets; roles separated by a blank line), true to the
      master, for the user to swap in. No other headings or comments in this file: they would show up
      as boxes. Alternatives is not a Canva box: never paste it into Canva.
    - `cover-letter.md`: the same shape, one `## <Box name>` per cover-letter box. The tailored
-     letter uses the stories and lines from the master's "Cover letter material" section and is
-     addressed to the hiring manager if named.
+     letter follows the three-paragraph me / you / us format in `docs/resume-standard.md` (section 6),
+     draws on the master's "Cover letter material" section, and is addressed to the hiring manager if named.
    - `notes.md`: fit score, matched keywords, gaps, and 2-3 talking points for an interview.
 4. **Update `my-data/applications.csv`**: add a row (next ID, today's date, Status `To Apply`,
    Folder = the job folder path, e.g. `my-data/jobs/2026-12-02-acme-marketing-assistant`). Columns, in order: ID, Date Added, Company, Role, Location,
    Link, Source, Status, Date Applied, Last Update, Follow-up Date, Interview Date, Fit (1-5),
    Salary, Contact, Folder, Notes. Dates are YYYY-MM-DD. If the company + role already exists,
    update it instead of adding a duplicate. Quote any field that contains a comma.
-5. **Canva: only when the user asks** (e.g. "build Acme in Canva"). By default the user reviews
+5. **Review the draft.** Re-read `resume.md` and `cover-letter.md` as the recruiter for this ad would, and
+   grade them against `docs/resume-standard.md` (and `my-data/learnings.md`). Count every box against
+   `my-data/canva-layout.md`; don't estimate.
+   - Fix mechanical problems in the files straight away: over or far under a box limit, wrong bullet
+     count, markers or markdown, inconsistent dates, tense or punctuation, spelling.
+   - Only suggest changes to what a claim says or which facts are used: the user decides those.
+   - Write `review.md` in the job folder in the "review.md format" below, with `Round: 0 · <date> · draft text`.
+   - Anything you had to fix goes into `my-data/learnings.md` (see Feedback loop) so the first draft
+     gets it right next time.
+6. **CV review of the exported PDF** (see "CV review" below): when the user has exported the PDF.
+7. **Building in Canva: only when the user asks** (e.g. "build Acme in Canva"). By default the user reviews
    the text in Sprout's job popup and pastes it into Canva themselves, so do not touch Canva.
    When asked, and a Canva tool/connector is available: copy the template design (never edit the
    template itself), rename the copy `Resume - <Company> - <Role>`, swap in the text from
    `resume.md` box by box (re-read it first: the user may have edited it in Sprout), show the
    user a preview, and save only after they approve. Do the same for the cover letter. Write the
    Canva links into `notes.md` and the tracker's Notes.
-6. **Report back** briefly: fit score, top gaps, folder path, and that the text is ready to
+   Sprout's **Build in Canva** button (CV tab) does this in the background for the resume: there the click is
+   the approval, so the copy is saved without a preview, and the link goes into `<folder>/canva.json` too.
+8. **Report back** briefly: fit score, review verdict and top suggestions, top gaps, folder path, and that the text is ready to
    review in Sprout (Tracker, click the job). Add Canva links if you made any.
+
+## CV review (Sprout's CV Review tab)
+The cycle: Begin with AI (tailor + draft review) -> the user edits in the CV tab if needed -> pastes the boxes
+into Canva and exports the PDF -> drops it in the job popup's **CV Review** tab (saved as `resume.pdf`, and
+optionally `cover-letter.pdf`, in the job folder) -> **Review** -> ticks the suggestions to keep ->
+**Make these changes** (with an optional note) -> pastes the changed boxes into Canva, exports again -> Review again.
+Both buttons start you in the background (nobody can answer: never ask questions). Outside Sprout, "check Acme"
+means the same as Review.
+
+**Review** (the prompt names the folder):
+- Before starting you, Sprout runs `scripts/ats_check.py` and saves its report as `ats-report.md`, and the text an
+  ATS reads as `resume.ats.txt`. Outside Sprout, run `python scripts/ats_check.py <folder>` yourself (and
+  `--doc cover-letter` if that PDF exists). If it says it can't read PDFs, say so (`pip install pypdf`).
+- Open the PDF and look at the page: text overflowing or overlapping, empty space, leftover template text, alignment.
+- Grade it against `docs/resume-standard.md` (all sections, including 7, the PDF/ATS checks), the posting, the
+  master and the box limits. Every ATS or page problem the user must act on becomes a suggestion, in plain words
+  with its fix (in the text, or in the Canva template, which the user changes).
+- **Keep it short: the user reads every review.** Report only what needs action. Leave out what passes, script
+  false alarms (a keyword that is there in other words, spacing like "Produit / Tech") and anything already covered
+  by a suggestion. The full script report stays in `ats-report.md`; don't copy it into `review.md`.
+- Write `review.md` in the format below. Keep the earlier History lines and add this round; don't repeat
+  suggestions that are now done. Change no other file: the user decides what to apply. If the PDF's text differs
+  from `resume.md` (edited in Canva), make that a suggestion and say which is which.
+
+**Make these changes** (the prompt lists the suggestion numbers, and maybe a note):
+- Re-read `resume.md` / `cover-letter.md` (the user may have edited them), apply only the listed suggestions,
+  following the note (it can change or skip a suggestion, never add facts that aren't in the master), keep every
+  box within its limit, and keep every `## ` heading.
+- In `review.md`, set each listed suggestion's Status to `applied` or `skipped (<reason>)`, set the Verdict to
+  `Changes applied`, add a History line. Lasting rules go into `my-data/learnings.md` (Feedback loop).
+
+**review.md format** (Sprout reads it; keep these exact labels):
+```
+# Review - <Company> - <Role>
+Verdict: Ready | Ready after suggestions | Needs work | Changes applied
+Round: <n> · <YYYY-MM-DD> · <draft text | resume.pdf | resume.pdf + cover-letter.pdf>
+
+<2-3 sentences: overall impression and the most important thing to change.>
+
+## Suggestions
+### 1. <Box name>: <short title>
+Why: <one or two short sentences: the problem, and what to do if it isn't a text change>
+Now: <the current text, exactly as in resume.md / cover-letter.md; can span lines>
+Proposed: <the new text, ready to paste; can span lines>
+Status: open
+
+## Checks
+| Check | Result | Why |
+|---|---|---|
+| Truth | pass | |
+(one row per section of docs/resume-standard.md; Result is pass, fix, suggest or fail. Why stays empty for a pass;
+otherwise a few words, e.g. "see suggestion 2")
+
+## PDF / ATS check
+- <only problems the user must act on that have no suggestion, one short line each; else "Nothing else to fix".
+  Leave this section out for the draft review.>
+
+## Fixed by the AI
+- <what you corrected yourself, or "Nothing">
+
+## History
+- <YYYY-MM-DD> · Round <n> · <what was reviewed> · <verdict> · <n> suggestions (<n> applied)
+```
+Number suggestions from 1 in each round, most important first. A suggestion without a text change (e.g. a Canva
+template fix) has no Now/Proposed lines and says what to do in Why.
 
 ## Batch mode ("process the inbox")
 - Split `my-data/inbox.md` on `---` and run the steps above for each posting.
 - At the end, show one summary table (company, role, fit, top gap, folder), sorted best fit first.
+- Include the review (step 5) for each job; add its verdict to the summary table.
 - Then clear the processed postings from `my-data/inbox.md`, leaving its header text.
 - Do not build anything in Canva. If the user then asks for some jobs in Canva, do those one at a time.
 

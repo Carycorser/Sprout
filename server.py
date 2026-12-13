@@ -302,7 +302,9 @@ def parse_limit(text):
 
 def read_layout():
     """{'resume': [(box, limit_text)], 'cover': [...]} from canva-layout.md:
-    '## Resume' / '## Cover letter' sections with one '### Box name' per text box."""
+    '## Resume' / '## Cover letter' sections with one '### Box name' per text box.
+    A box whose text starts with 'Fixed' is already in the Canva template and the same for every job,
+    so it is left out: no card, and no heading in new resume.md / cover-letter.md files."""
     out = {"resume": [], "cover": []}
     if not LAYOUT.exists():
         return out
@@ -318,7 +320,8 @@ def read_layout():
                 boxes.append([line[4:].strip(), []])
             elif boxes and line.strip():
                 boxes[-1][1].append(line.strip().lstrip("-* ").strip())
-        out[kind] += [(name, " ".join(lines)) for name, lines in boxes]
+        out[kind] += [(name, " ".join(lines)) for name, lines in boxes
+                      if not (lines and lines[0].lower().startswith("fixed"))]
     return out
 
 
@@ -372,10 +375,35 @@ def job_docs(row):
             "resume": read_doc(folder / DOC_FILES["resume"], layout["resume"]),
             "cover": read_doc(folder / DOC_FILES["cover"], layout["cover"]),
             "posting": read("posting"), "notes": read("notes"),
-            "ai_note": (folder / AI_NOTE_FILE).read_text(encoding="utf-8").strip() if (folder / AI_NOTE_FILE).exists() else ""}
+            "ai_note": (folder / AI_NOTE_FILE).read_text(encoding="utf-8").strip() if (folder / AI_NOTE_FILE).exists() else "",
+            "review": (folder / REVIEW_FILE).read_text(encoding="utf-8") if (folder / REVIEW_FILE).exists() else "",
+            "review_updated": _mtime(folder / REVIEW_FILE),
+            "resume_updated": _mtime(folder / DOC_FILES["resume"]),
+            "cover_updated": _mtime(folder / DOC_FILES["cover"]),
+            "pdfs": {k: _mtime(folder / f) for k, f in PDF_FILES.items()},
+            "canva": read_canva_link(folder)}
+
+
+def read_canva_link(folder):
+    """{'design_id', 'edit_url', 'updated'} written by the last "Build in Canva" run, or None."""
+    try:
+        d = json.loads((folder / CANVA_FILE).read_text(encoding="utf-8"))
+        return {k: str(d.get(k) or "") for k in ("design_id", "edit_url", "updated")} if d.get("edit_url") else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _mtime(path):
+    """A file's last change as local ISO time, or None if it doesn't exist."""
+    return datetime.fromtimestamp(path.stat().st_mtime).isoformat(timespec="seconds") if path.exists() else None
 
 
 AI_NOTE_FILE = ".ai-note.txt"   # the note given with the last "Tailor with AI" run
+CANVA_FILE = "canva.json"        # this job's Canva copy of the template, written by "Build in Canva"
+REVIEW_FILE = "review.md"        # the AI's review of the CV (CV Review tab), shape in AGENTS.md
+ATS_REPORT = "ats-report.md"     # scripts/ats_check.py's report, made by Sprout before a review run
+PDF_FILES = {"resume": "resume.pdf", "cover": "cover-letter.pdf"}  # exported from Canva, dropped in CV Review
+PDF_MAX = 25 * 1024 * 1024
 ALT_HEADING = "Alternatives"     # spare Experience bullets at the end of resume.md; not a Canva box
 
 
@@ -822,6 +850,19 @@ class Handler(BaseHTTPRequestHandler):
         elif len(p) == 4 and p[:2] == ["api", "applications"] and p[3] == "docs":
             row = next((r for r in read_apps() if r["ID"] == p[2]), None)
             self._json(job_docs(row) if row else {"error": "not found"}, 200 if row else 404)
+        elif len(p) == 5 and p[:2] == ["api", "applications"] and p[3] == "pdf" and p[4] in PDF_FILES:
+            row = next((r for r in read_apps() if r["ID"] == p[2]), None)
+            folder = job_folder(row) if row else None
+            path = folder / PDF_FILES[p[4]] if folder else None
+            if not path or not path.exists():
+                return self._json({"error": "No PDF yet."}, 404)
+            body = path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(body)
         elif p == ["api", "settings"]:
             self._json(settings_view())
         elif p == ["api", "version"]:
@@ -870,6 +911,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "That file isn't a PDF."}, 400)
             LINKEDIN_PDF.write_bytes(body)
             return self._json(linkedin_view())
+        if len(p) == 5 and p[:2] == ["api", "applications"] and p[3] == "pdf" and p[4] in PDF_FILES:  # raw PDF bytes
+            row = next((r for r in read_apps() if r["ID"] == p[2]), None)
+            folder = job_folder(row) if row else None
+            if not folder or not folder.is_dir():
+                return self._json({"error": "This job has no folder yet."}, 404)
+            n = int(self.headers.get("Content-Length") or 0)
+            if not n or n > PDF_MAX:
+                return self._json({"error": "The PDF is empty or too big (25 MB max)."}, 400)
+            body = self.rfile.read(n)
+            if not body.startswith(b"%PDF"):
+                return self._json({"error": "That file isn't a PDF."}, 400)
+            (folder / PDF_FILES[p[4]]).write_bytes(body)
+            return self._json(job_docs(row))
         if p == ["api", "data", "import"]:  # raw zip bytes, not JSON
             n = int(self.headers.get("Content-Length") or 0)
             if not n or n > IMPORT_MAX:
@@ -971,7 +1025,9 @@ class Handler(BaseHTTPRequestHandler):
         if len(p) == 4 and p[:2] == ["api", "applications"] and p[3] == "ai":
             if not any(r["ID"] == p[2] for r in read_apps()):
                 return self._json({"error": "not found"}, 404)
-            return self._json(ai_start(p[2], str(data.get("note") or "").strip()[:2000]), 202)
+            mode = data.get("mode") if data.get("mode") in AI_MODES else "tailor"
+            pick = [int(x) for x in data.get("pick") or [] if str(x).isdigit()][:50]
+            return self._json(ai_start(p[2], str(data.get("note") or "").strip()[:2000], mode, pick), 202)
         if p == ["api", "ai", "test"]:
             return self._json(ai_test(data.get("tool") if data.get("tool") in AI_TOOLS else "claude", str(data.get("path") or "").strip().strip('"')))
         if len(p) == 4 and p[:2] == ["api", "applications"] and p[3] == "folder":
@@ -1090,6 +1146,8 @@ The facts about the user are in my-data/master-resume.md.
   role, true to the master, that the user can swap in: each role's title line, then its spare bullets, roles
   separated by a blank line.
 - Fill {folder}/notes.md: fit score, matched keywords, gaps, 2-3 interview talking points.
+- Then review your draft (AGENTS.md step 5): fix mechanical problems and write {folder}/review.md in the
+  "review.md format" (Round 0, draft text). The user exports the PDF later for the CV Review.
 - Update row {row['ID']} in my-data/applications.csv (Fit (1-5), Location, Salary, Contact, Notes if useful).
   Don't add a row and don't change its Status or dates. Re-read the file right before editing it.
 - Don't edit my-data/inbox.md or my-data/master-resume.md, or files outside the folder except
@@ -1099,9 +1157,129 @@ The facts about the user are in my-data/master-resume.md.
 End with a 3-line summary: fit score, top gaps, anything the user should check."""
 
 
+def review_prompt(row, note=""):
+    """'Review' in the CV Review tab: grade the exported PDF and write review.md. Changes nothing else."""
+    folder = row["Folder"]
+    cover = (f"\n- The cover letter PDF is {folder}/cover-letter.pdf; its ATS report is in the same file."
+             if (job_folder(row) / PDF_FILES["cover"]).exists() else "")
+    note_block = f'\nThe user\'s note for this review (follow it):\n"""\n{note}\n"""\n' if note else ""
+    return f"""You were started in the background by the "Review" button in Sprout's CV Review tab. Nobody can
+answer you: never ask questions, decide sensibly.
+
+Review the exported CV for tracker row ID {row['ID']}: {row.get('Company') or '?'} - {row.get('Role') or '?'}.
+Its folder is {folder}. Follow AGENTS.md ("CV review"), docs/resume-standard.md and my-data/learnings.md.
+{note_block}
+- The user pasted {folder}/resume.md into Canva and exported {folder}/resume.pdf. Open the PDF and look at the page.
+- Sprout already ran scripts/ats_check.py: the report is in {folder}/{ATS_REPORT}, and the text an ATS reads from
+  the PDF is in {folder}/resume.ats.txt.{cover}
+- Check against {folder}/posting.md, {folder}/notes.md, my-data/master-resume.md and my-data/canva-layout.md.
+- Keep it short: report only what the user must act on. No passes, no script false alarms, nothing a suggestion
+  already covers, and don't copy the script report into {REVIEW_FILE} (it stays in {ATS_REPORT}).
+- Write {folder}/{REVIEW_FILE} in the exact shape of "review.md format" in AGENTS.md. If it already exists, keep
+  its History lines and add this round; suggestions from earlier rounds that are now done are not repeated.
+- Only write {REVIEW_FILE}. Don't change resume.md, cover-letter.md, notes.md, the tracker or any other file.
+
+End with one line: the verdict and the number of suggestions."""
+
+
+def apply_prompt(row, note="", pick=None):
+    """'Make these changes' in the CV Review tab: apply review.md's suggestions to the text."""
+    folder = row["Folder"]
+    which = (f"suggestions {', '.join(map(str, pick))}" if pick else "all suggestions with Status: open")
+    note_block = (f'\nThe user\'s note (follow it: it can change or skip a suggestion, but never add facts that '
+                  f'aren\'t in the master resume):\n"""\n{note}\n"""\n' if note else "")
+    return f"""You were started in the background by "Make these changes" in Sprout's CV Review tab. Nobody can
+answer you: never ask questions, decide sensibly.
+
+For tracker row ID {row['ID']} ({row.get('Company') or '?'} - {row.get('Role') or '?'}), folder {folder}:
+apply {which} from "## Suggestions" in {folder}/{REVIEW_FILE} to {folder}/resume.md and {folder}/cover-letter.md.
+Follow AGENTS.md ("CV review"), docs/resume-standard.md, my-data/learnings.md and my-data/canva-layout.md.
+{note_block}
+- Re-read resume.md and cover-letter.md first: the user may have edited them. Keep every "## " heading.
+- Keep each box within its limit (count it). Never add facts that aren't in my-data/master-resume.md.
+- In {REVIEW_FILE}, set each suggestion's Status to "applied" or "skipped (reason)", set the Verdict line to
+  "Changes applied", and add a History line. Leave suggestions you weren't asked to apply as they are.
+- If a change is a lasting rule (not only for this job), record it in my-data/learnings.md (Feedback loop).
+- Don't change the tracker, notes.md, the master resume or any other file.
+
+End with a 2-line summary: what changed, and which boxes to copy into Canva again."""
+
+
+def canva_template():
+    """The Canva template's design ID, as written in canva-layout.md ("design DAxxxx")."""
+    m = re.search(r"\bdesign\s+(DA[\w-]{6,})", LAYOUT.read_text(encoding="utf-8")) if LAYOUT.exists() else None
+    return m.group(1) if m else ""
+
+
+def canva_prompt(row, note=""):
+    """'Build in Canva' in the job popup: put resume.md's boxes into this job's copy of the Canva template."""
+    folder = row["Folder"]
+    link = read_canva_link(job_folder(row))
+    template = canva_template()
+    target = (f"This job already has a Canva copy: design {link['design_id']} ({link['edit_url']}). Update that "
+              f"design; don't make a new copy. If it can't be opened (deleted), make a new copy as below instead."
+              if link else
+              f"Make a copy of the template design {template or '(see my-data/canva-layout.md)'} with copy-design "
+              f"(never edit the template itself) and give the copy the title "
+              f"\"Resume - {row.get('Company') or '?'} - {row.get('Role') or '?'}\".")
+    note_block = f'\nThe user\'s note for this run (follow it):\n"""\n{note}\n"""\n' if note else ""
+    return f"""You were started in the background by the "Build in Canva" button in Sprout's job popup. Nobody can
+answer you: never ask questions, decide sensibly. The user clicked the button to have this done: that click is their
+approval to edit and save the copy (never the template), so commit the edits without waiting for a preview approval.
+
+Job: tracker row ID {row['ID']}, {row.get('Company') or '?'} - {row.get('Role') or '?'}, folder {folder}.
+{note_block}
+The Canva tools are deferred: load them first with ToolSearch (query "canva", max_results 40).
+1. {target}
+2. Read the copy with read-design (open_transaction: true, fields design_content and thumbnails) and match each
+   "## <Box name>" in {folder}/resume.md to its text element, using my-data/canva-layout.md (box names, order, limits).
+   Skip "## Alternatives" (not a Canva box) and boxes marked Fixed in canva-layout.md (e.g. Education): leave them as
+   they are in the design. Re-read resume.md right before: the user edits it in Sprout. Put its text in exactly, word
+   for word; don't rewrite, shorten or add anything.
+3. Keep the template's look. Canva can only style a whole text element, so don't restyle: change text in a way that
+   keeps each run's existing style.
+   - Tools ("Label: tool, tool"): the label stays bold and the tools stay normal. For each line, use
+     find_and_replace_text on the part after the label (and on the label only if it changed), so the bold run and
+     the normal run each keep their own style. Don't replace the whole element.
+   - Experience: role title lines, date lines and bullets have different styles. Change them line by line with
+     find_and_replace_text inside the existing element(s) so each line keeps its style. If a role has more or fewer
+     lines than the design, fit them as well as you can and say so in the summary.
+   - Other boxes (Name & title, Contact, Profile, Key skills): replace_text is fine when the element has one style;
+     otherwise go line by line with find_and_replace_text.
+   - Lines in resume.md have no "- " markers; the design's bullet formatting stays as it is.
+4. Read the copy again with thumbnails (same transaction), check every box: text matches resume.md, nothing overflows
+   or overlaps, no leftover template text. Fix what you can, then commit the transaction.
+5. Write {folder}/{CANVA_FILE} as JSON: {{"design_id": "...", "edit_url": "<the copy's edit link>",
+   "updated": ""}} (Sprout fills in the time). Also put the edit link in {folder}/notes.md under a "Canva:" line (replace an older
+   one). Don't change resume.md, cover-letter.md, review.md, the tracker or any other file.
+The cover letter has no measured Canva template yet: leave it out.
+
+End with 3 short lines: the Canva link, what was updated, and anything the user must fix by hand (e.g. a line
+that overflows or a style that couldn't be kept)."""
+
+
+def ats_report(folder):
+    """Run scripts/ats_check.py on the job's PDFs and save the report for the AI. Returns the report text."""
+    parts = []
+    for doc, pdf in (("resume", "resume.pdf"), ("cover-letter", "cover-letter.pdf")):
+        if not (folder / pdf).exists():
+            continue
+        try:
+            p = subprocess.run([sys.executable, str(ROOT / "scripts" / "ats_check.py"), str(folder), "--doc", doc],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+                               cwd=ROOT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            parts.append(p.stdout.strip() or p.stderr.strip() or f"ats_check.py gave no output (exit {p.returncode}).")
+        except (OSError, subprocess.TimeoutExpired) as e:
+            parts.append(f"## PDF / ATS check: {pdf}\nCouldn't run scripts/ats_check.py: {e}")
+    text = "\n\n".join(parts)
+    (folder / ATS_REPORT).write_text(text + "\n", encoding="utf-8", newline="\n")
+    return text
+
+
 def ai_command(tool, exe, canva):
     if tool == "claude":
-        tools = "Read,Edit,Write,Glob,Grep,WebFetch" + (",mcp__claude_ai_Canva" if canva else "")
+        # Canva's tools are deferred in background runs: ToolSearch is needed to load them.
+        tools = "Read,Edit,Write,Glob,Grep,WebFetch" + (",ToolSearch,mcp__claude_ai_Canva" if canva else "")
         return [exe, "-p", "--permission-mode", "acceptEdits", "--allowedTools", tools,
                 "--no-session-persistence", "--output-format", "text"]
     return [exe, "exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "-"]  # prompt from stdin; may edit files under the repo only (--full-auto is gone in new versions)
@@ -1139,17 +1317,38 @@ def _ai_run(row_id):
         row["Folder"] = create_job_folder(row)
         write_apps(rows)
         folder = job_folder(row)
-    canva = st["ai_canva"] and tool == "claude"
+    mode = run.get("mode", "tailor")
+    canva = tool == "claude" and ((st["ai_canva"] and mode == "tailor") or mode == "canva")
     note = run.get("note", "")
-    note_file = folder / AI_NOTE_FILE
-    if note:  # kept so the next run starts with the same note
-        note_file.write_text(note + "\n", encoding="utf-8", newline="\n")
-    elif note_file.exists():
-        note_file.unlink()
-    _ensure_alternatives(folder)
+    review_before = (folder / REVIEW_FILE).stat().st_mtime if (folder / REVIEW_FILE).exists() else 0
+    canva_before = (folder / CANVA_FILE).stat().st_mtime if (folder / CANVA_FILE).exists() else 0
+    if mode == "review":
+        if not (folder / PDF_FILES["resume"]).exists():
+            return run.update(state="error", message="Drop the CV's PDF in the CV Review tab first.")
+        ats_report(folder)
+        prompt = review_prompt(row, note)
+    elif mode == "canva":
+        if tool != "claude":
+            return run.update(state="error", message="Build in Canva needs Claude Code (Settings > AI assistant): "
+                                                      "Codex has no Canva connector.")
+        if not _boxes_filled(folder):
+            return run.update(state="error", message="The CV boxes are empty: tailor the CV first.")
+        prompt = canva_prompt(row, note)
+    elif mode == "apply":
+        if not review_before:
+            return run.update(state="error", message="There's no review to apply yet.")
+        prompt = apply_prompt(row, note, run.get("pick"))
+    else:
+        note_file = folder / AI_NOTE_FILE
+        if note:  # kept so the next run starts with the same note
+            note_file.write_text(note + "\n", encoding="utf-8", newline="\n")
+        elif note_file.exists():
+            note_file.unlink()
+        _ensure_alternatives(folder)
+        prompt = ai_prompt(row, canva, note)
     log = folder / ".ai-log.txt"
     try:
-        p = subprocess.run(ai_command(tool, exe, canva), input=ai_prompt(row, canva, note), capture_output=True, text=True,
+        p = subprocess.run(ai_command(tool, exe, canva), input=prompt, capture_output=True, text=True,
                            encoding="utf-8", errors="replace", cwd=ROOT, timeout=AI_TIMEOUT, env=_ai_env(),
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         out = (p.stdout or "") + ("\n--- errors ---\n" + p.stderr if p.stderr.strip() else "")
@@ -1158,10 +1357,29 @@ def _ai_run(row_id):
         out, code = f"Stopped after {AI_TIMEOUT // 60} minutes.\n{e.stdout or ''}", -1
     except OSError as e:
         out, code = f"Couldn't start {exe}: {e}", -1
-    log.write_text(f"{datetime.now():%Y-%m-%d %H:%M} {AI_TOOLS[tool]} (exit {code})\n\n{out}", encoding="utf-8")
+    log.write_text(f"{datetime.now():%Y-%m-%d %H:%M} {AI_TOOLS[tool]} {mode} (exit {code})\n\n{out}", encoding="utf-8")
     tail = "\n".join(l for l in out.strip().splitlines()[-6:])
     run["finished"] = datetime.now().isoformat(timespec="seconds")
-    if code == 0 and _boxes_filled(folder):
+    review_now = (folder / REVIEW_FILE).stat().st_mtime if (folder / REVIEW_FILE).exists() else 0
+    if mode == "canva":
+        canva_now = (folder / CANVA_FILE).stat().st_mtime if (folder / CANVA_FILE).exists() else 0
+        link = read_canva_link(folder) if code == 0 and canva_now > canva_before else None
+        if link:  # the AI doesn't know the time reliably: Sprout stamps it
+            link["updated"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+            (folder / CANVA_FILE).write_text(json.dumps(link, ensure_ascii=False) + "\n", encoding="utf-8")
+            run.update(state="done", message=tail)
+        elif code == 0:
+            run.update(state="error", message=f"The AI finished but didn't record a Canva link ({CANVA_FILE}).\n" + tail)
+        else:
+            run.update(state="error", message=tail or f"{AI_TOOLS[tool]} stopped with exit code {code}.")
+    elif mode in ("review", "apply"):
+        if code == 0 and review_now > review_before:
+            run.update(state="done", message=tail)
+        elif code == 0:
+            run.update(state="error", message=f"The AI finished but didn't update {REVIEW_FILE}.\n" + tail)
+        else:
+            run.update(state="error", message=tail or f"{AI_TOOLS[tool]} stopped with exit code {code}.")
+    elif code == 0 and _boxes_filled(folder):
         run.update(state="done", message=tail)
     elif code == 0:
         run.update(state="error", message="The AI finished but left the CV boxes empty.\n" + tail)
@@ -1183,13 +1401,17 @@ def _ai_loop():
             AI_RUNS[row_id].update(state="error", message=f"Sprout error: {e}")
 
 
-def ai_start(row_id, note=""):
+AI_MODES = ("tailor", "review", "apply", "canva")  # Begin/Tailor with AI, CV Review's Review, its Make these changes, Build in Canva
+
+
+def ai_start(row_id, note="", mode="tailor", pick=None):
     global _ai_worker
     with _ai_lock:
         if AI_RUNS.get(row_id, {}).get("state") in ("queued", "running"):
             return AI_RUNS[row_id]
         tool = read_settings()["ai_tool"]
-        AI_RUNS[row_id] = {"state": "queued", "tool": AI_TOOLS[tool], "queued": datetime.now().isoformat(timespec="seconds"), "note": note}
+        AI_RUNS[row_id] = {"state": "queued", "tool": AI_TOOLS[tool], "queued": datetime.now().isoformat(timespec="seconds"),
+                           "note": note, "mode": mode, "pick": pick or []}
         _ai_queue.append(row_id)
         if _ai_worker is None:
             _ai_worker = threading.Thread(target=_ai_loop, daemon=True)
