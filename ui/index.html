@@ -1210,7 +1210,7 @@ details.rv-sec:not([open]) { gap: 0; }
         <label class="big-toggle">
           <input type="checkbox" name="ai_canva" role="switch">
           <span class="track" aria-hidden="true"><span class="knob"></span></span>
-          <span><b>Also build a Canva copy</b><span class="help">Claude only, and only if its Canva connector works in the background. Off: you paste the text yourself.</span></span>
+          <span><b>Also build a Canva copy</b><span class="help">Only if the AI's Canva connector works in its background runs (Claude Code: your claude.ai Canva connector; Codex: a Canva MCP server in its config). Off: you paste the text yourself.</span></span>
         </label>
         <label class="big-toggle">
           <input type="checkbox" name="ai_match" role="switch">
@@ -2405,13 +2405,13 @@ function aiNotePanel() {
       <button class="btn tiny primary" data-ai-go><i class="ph ph-sparkle"></i> Start ${esc(aiInfo.name)}</button></div></div>`;
 }
 // "Build in Canva": Claude puts the CV boxes, as they are now, into this job's copy of the Canva template
-// (made on the first run, updated after that). Claude Code only: Codex has no Canva connector.
+// (made on the first run, updated after that). Works with Claude Code or Codex, if that AI has a Canva connector.
 function canvaButtons(filled) {
   if (jobTab !== "resume") return "";
   const link = jobDocs?.canva;
   const open = link ? `<a class="btn tiny ghost" href="${esc(link.edit_url)}" target="_blank" rel="noopener"
     title="Last updated ${esc(link.updated || "")}"><i class="ph ph-arrow-square-out"></i> Open in Canva</a>` : "";
-  const build = filled && aiInfo.found && aiInfo.tool === "claude" && !aiBusy(jobId)
+  const build = filled && aiInfo.found && !aiBusy(jobId)
     ? `<button class="btn tiny" data-canva-build title="Claude copies your Canva template (or updates this job's copy) and puts these boxes in it."><i class="ph ph-paint-brush"></i> ${link ? "Update" : "Build"} in Canva</button>` : "";
   return build + open;
 }

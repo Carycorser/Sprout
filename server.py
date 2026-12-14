@@ -1229,7 +1229,9 @@ approval to edit and save the copy (never the template), so commit the edits wit
 
 Job: tracker row ID {row['ID']}, {row.get('Company') or '?'} - {row.get('Role') or '?'}, folder {folder}.
 {note_block}
-The Canva tools are deferred: load them first with ToolSearch (query "canva", max_results 40).
+Use your Canva tools (Canva connector / MCP server). If they're deferred, load them first (in Claude Code: ToolSearch
+with the query "canva", max_results 40). If you have no Canva tools at all, change nothing, don't write {CANVA_FILE},
+and end with the line "NO CANVA TOOLS: connect Canva to this AI's command-line tool".
 1. {target}
 2. Read the copy with read-design (open_transaction: true, fields design_content and thumbnails) and match each
    "## <Box name>" in {folder}/resume.md to its text element, using my-data/canva-layout.md (box names, order, limits).
@@ -1318,7 +1320,7 @@ def _ai_run(row_id):
         write_apps(rows)
         folder = job_folder(row)
     mode = run.get("mode", "tailor")
-    canva = tool == "claude" and ((st["ai_canva"] and mode == "tailor") or mode == "canva")
+    canva = (st["ai_canva"] and mode == "tailor") or mode == "canva"  # Codex gets its Canva tools from its own config
     note = run.get("note", "")
     review_before = (folder / REVIEW_FILE).stat().st_mtime if (folder / REVIEW_FILE).exists() else 0
     canva_before = (folder / CANVA_FILE).stat().st_mtime if (folder / CANVA_FILE).exists() else 0
@@ -1328,9 +1330,6 @@ def _ai_run(row_id):
         ats_report(folder)
         prompt = review_prompt(row, note)
     elif mode == "canva":
-        if tool != "claude":
-            return run.update(state="error", message="Build in Canva needs Claude Code (Settings > AI assistant): "
-                                                      "Codex has no Canva connector.")
         if not _boxes_filled(folder):
             return run.update(state="error", message="The CV boxes are empty: tailor the CV first.")
         prompt = canva_prompt(row, note)
@@ -1369,7 +1368,10 @@ def _ai_run(row_id):
             (folder / CANVA_FILE).write_text(json.dumps(link, ensure_ascii=False) + "\n", encoding="utf-8")
             run.update(state="done", message=tail)
         elif code == 0:
-            run.update(state="error", message=f"The AI finished but didn't record a Canva link ({CANVA_FILE}).\n" + tail)
+            hint = (f"{AI_TOOLS[tool]} has no Canva tools in background runs. Connect Canva to its command-line tool "
+                    "(for Codex: an MCP server in ~/.codex/config.toml), or switch to Claude Code in Settings.\n"
+                    if "NO CANVA TOOLS" in out else f"The AI finished but didn't record a Canva link ({CANVA_FILE}).\n")
+            run.update(state="error", message=hint + tail)
         else:
             run.update(state="error", message=tail or f"{AI_TOOLS[tool]} stopped with exit code {code}.")
     elif mode in ("review", "apply"):

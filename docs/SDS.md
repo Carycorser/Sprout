@@ -212,12 +212,13 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   `{note, mode, pick:[suggestion numbers]}`. `review` first runs `ats_report(folder)` (`scripts/ats_check.py` with
   `sys.executable` for each PDF present, saved as `ats-report.md`), then `review_prompt`; `apply` uses `apply_prompt`.
   Both succeed only if exit 0 **and** review.md changed. The tracker pill and banner name the mode.
-- `canva` ("Build / Update in Canva" in the CV tab, Claude Code only): `canva_prompt` has Claude copy the template
+- `canva` ("Build / Update in Canva" in the CV tab; Claude Code or Codex, whichever has a Canva connector): `canva_prompt` has Claude copy the template
   (`canva_template()`: the `design DA…` ID in canva-layout.md) or update the job's existing copy, put resume.md's
   boxes in with `find_and_replace_text` line by line (Canva styles whole elements only, so this keeps bold labels and
   per-line styles), commit, and write `canva.json` (`design_id`, `edit_url`) plus a `Canva:` line in notes.md. It
   succeeds only if exit 0 and canva.json changed; Sprout then stamps `updated`. `GET .../docs` returns it as `canva`,
-  shown as an "Open in Canva" link. The button's click is the user's approval to save the copy (never the template).
+  shown as an "Open in Canva" link. If the AI has no Canva tools it ends with "NO CANVA TOOLS" and the error says how
+  to connect them (Codex: an MCP server in `~/.codex/config.toml`; Claude: the claude.ai Canva connector). The button's click is the user's approval to save the copy (never the template).
 - Copy on a box whose canva-layout limit mentions labels puts HTML on the clipboard: label in a `font-weight:700`
   span, the rest in an explicit `font-weight:400` span, so a bold Canva box doesn't turn the whole line bold.
 - `review.md`'s shape is fixed in AGENTS.md ("review.md format"); `parseReview` in the UI reads `Verdict:`, `Round:`,
