@@ -1250,8 +1250,9 @@ def canva_prompt(row, note=""):
               + ("" if link["archived"] else _file_line())
               if link else
               f"Make a copy of the template design {template or '(see my-data/canva-layout.md)'} with copy-design "
-              f"(never edit the template itself) and give the copy the title "
-              f"\"Resume - {row.get('Company') or '?'} - {row.get('Role') or '?'}\"." + _file_line())
+              f"(never edit the template itself). copy-design keeps the template's title: the title is set in step 2."
+              + _file_line())
+    title = f"Resume - {row.get('Company') or '?'} - {row.get('Role') or '?'}"
     note_block = f'\nThe user\'s note for this run (follow it):\n"""\n{note}\n"""\n' if note else ""
     return f"""You were started in the background by the "Build in Canva" button in Sprout's job popup. Nobody can
 answer you: never ask questions, decide sensibly. The user clicked the button to have this done: that click is their
@@ -1268,6 +1269,9 @@ and end with the line "NO CANVA TOOLS: connect Canva to this AI's command-line t
    Skip "## Alternatives" (not a Canva box) and boxes marked Fixed in canva-layout.md (e.g. Education): leave them as
    they are in the design. Re-read resume.md right before: the user edits it in Sprout. Put its text in exactly, word
    for word; don't rewrite, shorten or add anything.
+   In the same transaction, set the design's title with an edit-design operation
+   {{"type": "update_title", "title": "{title}"}} (also when updating an existing copy whose title differs,
+   e.g. still the template's "CSM general - base").
 3. Keep the template's look. Canva can only style a whole text element, so don't restyle: change text in a way that
    keeps each run's existing style.
    - Tools ("Label: tool, tool"): the label stays bold and the tools stay normal. For each line, use
@@ -1279,7 +1283,7 @@ and end with the line "NO CANVA TOOLS: connect Canva to this AI's command-line t
    - Other boxes (Name & title, Contact, Profile, Key skills): replace_text is fine when the element has one style;
      otherwise go line by line with find_and_replace_text.
    - Lines in resume.md have no "- " markers; the design's bullet formatting stays as it is.
-4. Read the copy again with thumbnails (same transaction), check every box: text matches resume.md, nothing overflows
+4. Read the copy again with thumbnails (same transaction), check the title is "{title}" and check every box: text matches resume.md, nothing overflows
    or overlaps, no leftover template text. Fix what you can, then commit the transaction.
 5. Write {folder}/{CANVA_FILE} as JSON: {{"design_id": "...", "edit_url": "<the copy's edit link>",
    "updated": ""}} (Sprout fills in the time). Also put the edit link in {folder}/notes.md under a "Canva:" line (replace an older
