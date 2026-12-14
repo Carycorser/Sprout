@@ -219,6 +219,8 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   succeeds only if exit 0 and canva.json changed; Sprout then stamps `updated`. `GET .../docs` returns it as `canva`,
   shown as an "Open in Canva" link. If the AI has no Canva tools it ends with "NO CANVA TOOLS" and the error says how
   to connect them (Codex: an MCP server in `~/.codex/config.toml`; Claude: the claude.ai Canva connector).
+- Canva template: setting `canva_template` (a design link or ID, Settings > AI assistant; `canva_design_id()`
+  checks it on save). Empty: the `design DA…` ID in canva-layout.md. `canva_template()` returns the ID.
 - Canva folders: settings `canva_folder` / `canva_archive` (Settings > AI assistant; `canva_folders()`).
   A `canva` run files the copy in the folder (new copies, and existing ones not yet archived; prompt line from
   `_file_line()`); "FOLDER NOT FOUND" in the output becomes the error hint. `archive` mode (`archive_prompt`) moves a

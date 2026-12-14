@@ -1214,8 +1214,18 @@ Follow AGENTS.md ("CV review"), docs/resume-standard.md, my-data/learnings.md an
 End with a 2-line summary: what changed, and which boxes to copy into Canva again."""
 
 
+def canva_design_id(text):
+    """'DAxxxx' from a Canva design link (canva.com/design/DAxxxx/...) or a bare ID, else ""."""
+    m = re.search(r"(?:/design/|^)(DA[\w-]{6,}?)(?:/|\?|#|$)", (text or "").strip())
+    return m.group(1) if m else ""
+
+
 def canva_template():
-    """The Canva template's design ID, as written in canva-layout.md ("design DAxxxx")."""
+    """The Canva template's design ID: Settings > AI assistant's template link, else canva-layout.md
+    ("design DAxxxx", where it was written when the template was measured)."""
+    own = canva_design_id(read_settings().get("canva_template", ""))
+    if own:
+        return own
     m = re.search(r"\bdesign\s+(DA[\w-]{6,})", LAYOUT.read_text(encoding="utf-8")) if LAYOUT.exists() else None
     return m.group(1) if m else ""
 
@@ -1686,7 +1696,7 @@ def _apply_ai_checks(cfg, jobs):
 SETTINGS_PATH = DATA / "settings.json"  # personal: backup choices for this computer
 SETTINGS_DEFAULTS = {"backup_enabled": True, "backup_dir": "", "backup_keep": 30, "linkedin_url": "",
                      "ai_tool": "claude", "ai_path": "", "ai_canva": False, "ai_match": True,
-                     "canva_folder": "", "canva_archive": ""}
+                     "canva_folder": "", "canva_archive": "", "canva_template": ""}
 LINKEDIN_PDF = DATA / "linkedin.pdf"  # her profile, saved with LinkedIn's More > Save to PDF
 
 
@@ -1758,6 +1768,7 @@ def settings_view():
         "pi": pi or {"url": "", "has_key": False, "on": False, "ready": False},
         "ai": {"tool": st["ai_tool"], "path": st["ai_path"], "canva": st["ai_canva"], "match": st["ai_match"],
                "canva_folder": st["canva_folder"], "canva_archive": st["canva_archive"],
+               "canva_template": st["canva_template"], "canva_template_id": canva_template(),
                "found": {t: find_cli(t, st["ai_path"] if st["ai_tool"] == t else "") for t in AI_TOOLS}},
     }
 
@@ -1784,6 +1795,13 @@ def save_settings(data):
         st["ai_canva"] = bool(data["ai_canva"])
     if "ai_match" in data:
         st["ai_match"] = bool(data["ai_match"])
+    if "canva_template" in data:  # the template's link (or ID): empty = the one in canva-layout.md
+        t = str(data["canva_template"] or "").strip()
+        if t and not canva_design_id(t):
+            raise ValueError("That isn't a Canva design link. Open the template in Canva and copy the address "
+                             "from the browser (it looks like https://www.canva.com/design/DA…/edit). "
+                             "Short links (canva.com/d/…) don't show the design.")
+        st["canva_template"] = t
     for k in ("canva_folder", "canva_archive"):  # Canva folder names, as the user typed them in Settings
         if k in data:
             st[k] = re.sub(r"\s+", " ", str(data[k] or "")).strip()[:100]

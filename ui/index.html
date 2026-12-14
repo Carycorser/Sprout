@@ -1213,6 +1213,10 @@ details.rv-sec:not([open]) { gap: 0; }
           <span class="track" aria-hidden="true"><span class="knob"></span></span>
           <span><b>Also build a Canva copy</b><span class="help">Only if the AI's Canva connector works in its background runs (Claude Code: your claude.ai Canva connector; Codex: a Canva MCP server in its config). Off: you paste the text yourself.</span></span>
         </label>
+        <label class="field">Canva template link
+          <input name="canva_template" placeholder="https://www.canva.com/design/DA…/edit" autocomplete="off">
+          <span class="help" id="canvaTemplateHelp">The CV design Build in Canva copies for each job. Open your template in Canva and paste the address from the browser. Changed the boxes' sizes? Ask the AI to re-measure the template (canva-layout.md).</span>
+        </label>
         <label class="field">Canva folder for your CVs
           <input name="canva_folder" placeholder="e.g. CVs" autocomplete="off">
           <span class="help">Build in Canva puts each new copy here. Leave empty to leave copies at the top of your Canva projects. Type the name exactly as in Canva.</span>
@@ -3470,6 +3474,8 @@ async function loadSettings() {
   const ai = settingsData.ai, af = $("#aiForm");
   af.ai_tool.value = ai.tool; af.ai_path.value = ai.path || ""; af.ai_canva.checked = !!ai.canva; af.ai_match.checked = ai.match !== false;
   af.canva_folder.value = ai.canva_folder || ""; af.canva_archive.value = ai.canva_archive || "";
+  af.canva_template.value = ai.canva_template || "";
+  af.canva_template.placeholder = ai.canva_template_id ? `Using design ${ai.canva_template_id} (from canva-layout.md)` : "https://www.canva.com/design/DA…/edit";
   for (const t of ["claude", "codex"]) $("#aiFound-" + t).textContent = ai.found[t] ? `· found: ${ai.found[t]}` : "· not found on this computer";
   const as = $("#aiStatus");
   as.className = "set-status " + (ai.found[ai.tool] ? "good" : "warn");
@@ -3580,7 +3586,7 @@ $("#aiForm").onsubmit = async e => {
   e.preventDefault();
   const f = e.target;
   await putSettings({ ai_tool: f.ai_tool.value, ai_path: f.ai_path.value, ai_canva: f.ai_canva.checked, ai_match: f.ai_match.checked,
-    canva_folder: f.canva_folder.value, canva_archive: f.canva_archive.value }, "AI settings saved.");
+    canva_folder: f.canva_folder.value, canva_archive: f.canva_archive.value, canva_template: f.canva_template.value }, "AI settings saved.");
   loadAi();
 };
 $("#aiTest").onclick = async () => {
