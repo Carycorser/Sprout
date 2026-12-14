@@ -37,9 +37,11 @@ def fold(text):
 
 
 def _pattern(alias):
+    """(regex, case-sensitive?, literal). The literal must appear in the text for the regex to match, so a plain
+    substring test (fast) can skip the regex (slow) for the many aliases an ad never mentions."""
     cs = alias.startswith("=")  # case-sensitive, e.g. =MES
     a = alias[1:] if cs else fold(alias)
-    return re.compile(r"(?<![A-Za-z0-9])" + re.escape(a) + r"(?![A-Za-z0-9])"), cs
+    return re.compile(r"(?<![A-Za-z0-9])" + re.escape(a) + r"(?![A-Za-z0-9])"), cs, a
 
 
 class Matcher:
@@ -68,7 +70,7 @@ class Matcher:
         self.skills = []
         for s in skills:
             pats = [_pattern(a) for a in s["aliases"]]
-            have = any(rx.search(resume if cs else folded) for rx, cs in pats)
+            have = any(lit in (resume if cs else folded) and rx.search(resume if cs else folded) for rx, cs, lit in pats)
             self.skills.append({"name": s["name"], "group": s["group"], "pats": pats, "have": have})
 
     def languages_from_cv(self):
@@ -111,7 +113,8 @@ class Matcher:
         text_ask = fold(raw_ask)
         met, missing, check = [], [], []
         for s in self.skills:
-            hits = [m for rx, cs in s["pats"] for m in rx.finditer(raw_ask if cs else text_ask)]
+            hits = [m for rx, cs, lit in s["pats"] if lit in (raw_ask if cs else text_ask)
+                    for m in rx.finditer(raw_ask if cs else text_ask)]
             if not hits:
                 continue
             if s["have"]:
