@@ -224,7 +224,14 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   `_file_line()`); "FOLDER NOT FOUND" in the output becomes the error hint. `archive` mode (`archive_prompt`) moves a
   job's copy into the archive folder and sets `archived` in canva.json (Sprout stamps the date; success needs it set).
   `POST /api/canva/archive` (Tracker's "Archive finished CVs") queues an `archive` run for every Rejected / Ghosted /
-  Withdrawn row (`FINISHED`) with a canva.json not yet archived, and returns `{queued}`. The button's click is the user's approval to save the copy (never the template).
+  Withdrawn row (`FINISHED`) with a canva.json not yet archived, and returns `{queued}`.
+- Codex and Canva approvals: in Codex, Canva is a ChatGPT app (connector), not an MCP server, and its edit tools ask
+  for approval, which `codex exec` can't show (the call is cancelled). For `canva` / `archive` runs `ai_command` adds
+  `-c apps._default.default_tools_approval_mode=approve -c apps._default.destructive_enabled=true` (this run only;
+  sandbox unchanged). If her Codex version ignores that, the same keys can go in `~/.codex/config.toml` under
+  `[apps.<canva id>]` (`default_tools_approval_mode = "approve"`), and as a last resort Canva runs could use
+  `--dangerously-bypass-approvals-and-sandbox` (not done: it lifts the sandbox too). A cancelled-approval output
+  becomes the error hint pointing here. The button's click is the user's approval to save the copy (never the template).
 - Copy on a box whose canva-layout limit mentions labels puts HTML on the clipboard: label in a `font-weight:700`
   span, the rest in an explicit `font-weight:400` span, so a bold Canva box doesn't turn the whole line bold.
 - `review.md`'s shape is fixed in AGENTS.md ("review.md format"); `parseReview` in the UI reads `Verdict:`, `Round:`,

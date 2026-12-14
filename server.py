@@ -1336,7 +1336,13 @@ def ai_command(tool, exe, canva):
         tools = "Read,Edit,Write,Glob,Grep,WebFetch" + (",ToolSearch,mcp__claude_ai_Canva" if canva else "")
         return [exe, "-p", "--permission-mode", "acceptEdits", "--allowedTools", tools,
                 "--no-session-persistence", "--output-format", "text"]
-    return [exe, "exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "-"]  # prompt from stdin; may edit files under the repo only (--full-auto is gone in new versions)
+    # Codex: a Canva connector is a ChatGPT "app"; editing a design asks for approval, which a background run
+    # can't answer (the call is cancelled). For Canva runs only, pre-approve app tools for this one run (-c overrides
+    # don't touch the user's config.toml). The sandbox stays on: files can still only change under the repo.
+    # "approve" unquoted isn't valid TOML, so Codex takes it as the string: no quotes to lose on Windows
+    approve = ["-c", "apps._default.default_tools_approval_mode=approve",
+               "-c", "apps._default.destructive_enabled=true"] if canva else []
+    return [exe, "exec", *approve, "--sandbox", "workspace-write", "--skip-git-repo-check", "-"]  # prompt from stdin (--full-auto is gone in new versions)
 
 
 def _boxes_filled(folder):
@@ -1432,6 +1438,9 @@ def _ai_run(row_id):
             hint = (f"{AI_TOOLS[tool]} has no Canva tools in background runs. Connect Canva to its command-line tool "
                     "(for Codex: an MCP server in ~/.codex/config.toml), or switch to Claude Code in Settings.\n"
                     if "NO CANVA TOOLS" in out else
+                    (f"{AI_TOOLS[tool]} cancelled a Canva edit that needed approval (background runs can't ask). "
+                     "See \"Codex and Canva approvals\" in docs/SDS.md.\n")
+                    if re.search(r"cancel+ed (?:mcp|app|tool)|approval", out, re.I) and tool == "codex" else
                     next((f"{w.title()}: check the name in Settings > AI assistant and in Canva.\n"
                           for w in ("FOLDER NOT FOUND", "DESIGN NOT FOUND") if w in out),
                          f"The AI finished but didn't record the Canva result ({CANVA_FILE}).\n"))
