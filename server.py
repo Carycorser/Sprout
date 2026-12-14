@@ -385,10 +385,11 @@ def job_docs(row):
 
 
 def read_canva_link(folder):
-    """{'design_id', 'edit_url', 'updated'} written by the last "Build in Canva" run, or None."""
+    """{'design_id', 'edit_url', 'updated', 'archived'} written by "Build in Canva" (and "archived", the date it was
+    moved to the archive folder, by an archive run), or None."""
     try:
         d = json.loads((folder / CANVA_FILE).read_text(encoding="utf-8"))
-        return {k: str(d.get(k) or "") for k in ("design_id", "edit_url", "updated")} if d.get("edit_url") else None
+        return {k: str(d.get(k) or "") for k in ("design_id", "edit_url", "updated", "archived")} if d.get("edit_url") else None
     except (OSError, ValueError, AttributeError):
         return None
 
@@ -1022,6 +1023,14 @@ class Handler(BaseHTTPRequestHandler):
         if len(p) == 4 and p[:2] == ["api", "inbox"] and p[3] == "begin":
             row = begin_from_inbox(p[2], data)
             return self._json(row if row else {"error": "That posting is no longer in the inbox."}, 201 if row else 404)
+        if p == ["api", "canva", "archive"]:  # Tracker: archive the Canva copies of finished jobs
+            if not canva_folders()[1]:
+                return self._json({"error": "Name your Canva archive folder in Settings > AI assistant first."}, 400)
+            todo = [r["ID"] for r in read_apps() if r.get("Status") in FINISHED and job_folder(r)
+                    and (lambda l: l and not l["archived"])(read_canva_link(job_folder(r)))]
+            for rid in todo:
+                ai_start(rid, mode="archive")
+            return self._json({"queued": len(todo)})
         if len(p) == 4 and p[:2] == ["api", "applications"] and p[3] == "ai":
             if not any(r["ID"] == p[2] for r in read_apps()):
                 return self._json({"error": "not found"}, 404)
@@ -1211,6 +1220,26 @@ def canva_template():
     return m.group(1) if m else ""
 
 
+def canva_folders():
+    """(folder, archive folder) names from Settings > AI assistant. The folder holds the active copies; the archive
+    folder sits inside it. Either may be "" (then copies stay at the top level / there's nothing to archive into)."""
+    st = read_settings()
+    return st.get("canva_folder", ""), st.get("canva_archive", "")
+
+
+FINISHED = ("Rejected", "Ghosted", "Withdrawn")  # their Canva copies go to the archive folder
+
+
+def _file_line():
+    home, _ = canva_folders()
+    if not home:
+        return ""
+    return (f" Then file the copy in the Canva folder named \"{home}\": find it with search-folders (query \"{home}\", "
+            f"ownership any; use the folder whose name is exactly \"{home}\", preferring one you own) and move the copy "
+            f"there with move-item-to-folder. If there's no such folder, leave the copy where it is and add the line "
+            f"\"FOLDER NOT FOUND: {home}\" to your summary.")
+
+
 def canva_prompt(row, note=""):
     """'Build in Canva' in the job popup: put resume.md's boxes into this job's copy of the Canva template."""
     folder = row["Folder"]
@@ -1218,10 +1247,11 @@ def canva_prompt(row, note=""):
     template = canva_template()
     target = (f"This job already has a Canva copy: design {link['design_id']} ({link['edit_url']}). Update that "
               f"design; don't make a new copy. If it can't be opened (deleted), make a new copy as below instead."
+              + ("" if link["archived"] else _file_line())
               if link else
               f"Make a copy of the template design {template or '(see my-data/canva-layout.md)'} with copy-design "
               f"(never edit the template itself) and give the copy the title "
-              f"\"Resume - {row.get('Company') or '?'} - {row.get('Role') or '?'}\".")
+              f"\"Resume - {row.get('Company') or '?'} - {row.get('Role') or '?'}\"." + _file_line())
     note_block = f'\nThe user\'s note for this run (follow it):\n"""\n{note}\n"""\n' if note else ""
     return f"""You were started in the background by the "Build in Canva" button in Sprout's job popup. Nobody can
 answer you: never ask questions, decide sensibly. The user clicked the button to have this done: that click is their
@@ -1258,6 +1288,28 @@ The cover letter has no measured Canva template yet: leave it out.
 
 End with 3 short lines: the Canva link, what was updated, and anything the user must fix by hand (e.g. a line
 that overflows or a style that couldn't be kept)."""
+
+
+def archive_prompt(row):
+    """Move a finished job's Canva copy into the archive folder (queued by "Archive finished CVs" in the Tracker)."""
+    folder, link = row["Folder"], read_canva_link(job_folder(row))
+    home, archive = canva_folders()
+    return f"""You were started in the background by Sprout's "Archive finished CVs" button. Nobody can answer you: never
+ask questions, decide sensibly. Only move the design below; don't edit it or anything else in Canva.
+
+Job: tracker row ID {row['ID']}, {row.get('Company') or '?'} - {row.get('Role') or '?'} (Status {row.get('Status')}), folder {folder}.
+Its Canva copy is design {link['design_id'] if link else '?'} ({link['edit_url'] if link else '?'}).
+
+Use your Canva tools (Canva connector / MCP server). If they're deferred, load them first (in Claude Code: ToolSearch
+with the query "canva", max_results 40). If you have no Canva tools at all, change nothing and end with the line
+"NO CANVA TOOLS: connect Canva to this AI's command-line tool".
+1. Find the folder named exactly "{archive}"{f' inside the folder "{home}"' if home else ''}: use search-folders (query
+   "{archive}", ownership any){f', and if several match, list-folder-items on "{home}" to pick the one inside it' if home else ''}.
+   If it doesn't exist, change nothing and end with the line "FOLDER NOT FOUND: {archive}".
+2. Move the design there with move-item-to-folder. If the design no longer exists, end with "DESIGN NOT FOUND".
+3. Then, in {folder}/{CANVA_FILE}, set "archived" to "yes" (keep the other fields). Change no other file.
+
+End with one line: what was moved where."""
 
 
 def ats_report(folder):
@@ -1320,7 +1372,7 @@ def _ai_run(row_id):
         write_apps(rows)
         folder = job_folder(row)
     mode = run.get("mode", "tailor")
-    canva = (st["ai_canva"] and mode == "tailor") or mode == "canva"  # Codex gets its Canva tools from its own config
+    canva = (st["ai_canva"] and mode == "tailor") or mode in ("canva", "archive")  # Codex gets its Canva tools from its own config
     note = run.get("note", "")
     review_before = (folder / REVIEW_FILE).stat().st_mtime if (folder / REVIEW_FILE).exists() else 0
     canva_before = (folder / CANVA_FILE).stat().st_mtime if (folder / CANVA_FILE).exists() else 0
@@ -1333,6 +1385,12 @@ def _ai_run(row_id):
         if not _boxes_filled(folder):
             return run.update(state="error", message="The CV boxes are empty: tailor the CV first.")
         prompt = canva_prompt(row, note)
+    elif mode == "archive":
+        if not read_canva_link(folder):
+            return run.update(state="error", message="This job has no Canva copy to archive.")
+        if not canva_folders()[1]:
+            return run.update(state="error", message="No archive folder set: name it in Settings > AI assistant.")
+        prompt = archive_prompt(row)
     elif mode == "apply":
         if not review_before:
             return run.update(state="error", message="There's no review to apply yet.")
@@ -1360,17 +1418,23 @@ def _ai_run(row_id):
     tail = "\n".join(l for l in out.strip().splitlines()[-6:])
     run["finished"] = datetime.now().isoformat(timespec="seconds")
     review_now = (folder / REVIEW_FILE).stat().st_mtime if (folder / REVIEW_FILE).exists() else 0
-    if mode == "canva":
+    if mode in ("canva", "archive"):
         canva_now = (folder / CANVA_FILE).stat().st_mtime if (folder / CANVA_FILE).exists() else 0
         link = read_canva_link(folder) if code == 0 and canva_now > canva_before else None
+        if mode == "archive" and link and not link["archived"]:
+            link = None
         if link:  # the AI doesn't know the time reliably: Sprout stamps it
-            link["updated"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+            stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+            link["archived" if mode == "archive" else "updated"] = stamp
             (folder / CANVA_FILE).write_text(json.dumps(link, ensure_ascii=False) + "\n", encoding="utf-8")
             run.update(state="done", message=tail)
         elif code == 0:
             hint = (f"{AI_TOOLS[tool]} has no Canva tools in background runs. Connect Canva to its command-line tool "
                     "(for Codex: an MCP server in ~/.codex/config.toml), or switch to Claude Code in Settings.\n"
-                    if "NO CANVA TOOLS" in out else f"The AI finished but didn't record a Canva link ({CANVA_FILE}).\n")
+                    if "NO CANVA TOOLS" in out else
+                    next((f"{w.title()}: check the name in Settings > AI assistant and in Canva.\n"
+                          for w in ("FOLDER NOT FOUND", "DESIGN NOT FOUND") if w in out),
+                         f"The AI finished but didn't record the Canva result ({CANVA_FILE}).\n"))
             run.update(state="error", message=hint + tail)
         else:
             run.update(state="error", message=tail or f"{AI_TOOLS[tool]} stopped with exit code {code}.")
@@ -1403,7 +1467,7 @@ def _ai_loop():
             AI_RUNS[row_id].update(state="error", message=f"Sprout error: {e}")
 
 
-AI_MODES = ("tailor", "review", "apply", "canva")  # Begin/Tailor with AI, CV Review's Review, its Make these changes, Build in Canva
+AI_MODES = ("tailor", "review", "apply", "canva", "archive")  # Begin/Tailor with AI, CV Review's Review, its Make these changes, Build in Canva
 
 
 def ai_start(row_id, note="", mode="tailor", pick=None):
@@ -1608,7 +1672,8 @@ def _apply_ai_checks(cfg, jobs):
 # ---------- settings (Settings tab) ----------
 SETTINGS_PATH = DATA / "settings.json"  # personal: backup choices for this computer
 SETTINGS_DEFAULTS = {"backup_enabled": True, "backup_dir": "", "backup_keep": 30, "linkedin_url": "",
-                     "ai_tool": "claude", "ai_path": "", "ai_canva": False, "ai_match": True}
+                     "ai_tool": "claude", "ai_path": "", "ai_canva": False, "ai_match": True,
+                     "canva_folder": "", "canva_archive": ""}
 LINKEDIN_PDF = DATA / "linkedin.pdf"  # her profile, saved with LinkedIn's More > Save to PDF
 
 
@@ -1679,6 +1744,7 @@ def settings_view():
         "techmap": {"has_key": bool(read_secrets().get("TECHMAP_RAPIDAPI_KEY")), **(techmap or {}), "on": on["techmap"]},
         "pi": pi or {"url": "", "has_key": False, "on": False, "ready": False},
         "ai": {"tool": st["ai_tool"], "path": st["ai_path"], "canva": st["ai_canva"], "match": st["ai_match"],
+               "canva_folder": st["canva_folder"], "canva_archive": st["canva_archive"],
                "found": {t: find_cli(t, st["ai_path"] if st["ai_tool"] == t else "") for t in AI_TOOLS}},
     }
 
@@ -1705,6 +1771,9 @@ def save_settings(data):
         st["ai_canva"] = bool(data["ai_canva"])
     if "ai_match" in data:
         st["ai_match"] = bool(data["ai_match"])
+    for k in ("canva_folder", "canva_archive"):  # Canva folder names, as the user typed them in Settings
+        if k in data:
+            st[k] = re.sub(r"\s+", " ", str(data[k] or "")).strip()[:100]
     write_settings(st)
     for field, name in (("theirstack", "THEIRSTACK_API_KEY"), ("techmap", "TECHMAP_RAPIDAPI_KEY")):
         key = str(data.get(f"{field}_api_key") or "").strip()

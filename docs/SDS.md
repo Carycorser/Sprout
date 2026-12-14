@@ -72,7 +72,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | GET | `/api/applications/<id>/docs` | The folder's boxes (with limits), posting and notes. |
 | PUT | `/api/applications/<id>/docs` | `{file: resume\|cover\|notes, heading, body}`: saves one box. |
 | POST | `/api/applications/<id>/folder` | Creates the job folder if it's missing. |
-| POST | `/api/applications/<id>/ai` | Queues an AI run (202). Body `{note, mode: tailor\|review\|apply\|canva, pick}` (all optional). |
+| POST | `/api/applications/<id>/ai` | Queues an AI run (202). Body `{note, mode: tailor\|review\|apply\|canva\|archive, pick}` (all optional). |
 | GET/PUT | `/api/applications/<id>/pdf/resume\|cover` | The exported PDF for CV Review (raw bytes). |
 | GET | `/api/ai` | The runs' states, the chosen tool, and whether its CLI was found. |
 | POST | `/api/ai/test` | Runs `<cli> --version`. |
@@ -218,7 +218,13 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   per-line styles), commit, and write `canva.json` (`design_id`, `edit_url`) plus a `Canva:` line in notes.md. It
   succeeds only if exit 0 and canva.json changed; Sprout then stamps `updated`. `GET .../docs` returns it as `canva`,
   shown as an "Open in Canva" link. If the AI has no Canva tools it ends with "NO CANVA TOOLS" and the error says how
-  to connect them (Codex: an MCP server in `~/.codex/config.toml`; Claude: the claude.ai Canva connector). The button's click is the user's approval to save the copy (never the template).
+  to connect them (Codex: an MCP server in `~/.codex/config.toml`; Claude: the claude.ai Canva connector).
+- Canva folders: settings `canva_folder` / `canva_archive` (Settings > AI assistant; `canva_folders()`).
+  A `canva` run files the copy in the folder (new copies, and existing ones not yet archived; prompt line from
+  `_file_line()`); "FOLDER NOT FOUND" in the output becomes the error hint. `archive` mode (`archive_prompt`) moves a
+  job's copy into the archive folder and sets `archived` in canva.json (Sprout stamps the date; success needs it set).
+  `POST /api/canva/archive` (Tracker's "Archive finished CVs") queues an `archive` run for every Rejected / Ghosted /
+  Withdrawn row (`FINISHED`) with a canva.json not yet archived, and returns `{queued}`. The button's click is the user's approval to save the copy (never the template).
 - Copy on a box whose canva-layout limit mentions labels puts HTML on the clipboard: label in a `font-weight:700`
   span, the rest in an explicit `font-weight:400` span, so a bold Canva box doesn't turn the whole line bold.
 - `review.md`'s shape is fixed in AGENTS.md ("review.md format"); `parseReview` in the UI reads `Verdict:`, `Round:`,

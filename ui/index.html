@@ -1079,6 +1079,7 @@ details.rv-sec:not([open]) { gap: 0; }
       <div class="filters" id="filters"></div>
       <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
         <div class="search"><i class="ph ph-magnifying-glass"></i><input id="q" placeholder="Search company or role" aria-label="Search"></div>
+        <button class="btn" id="archiveCanva" hidden title="Moves the Canva copies of Rejected, Ghosted and Withdrawn jobs into your Canva archive folder (Settings > AI assistant)."><i class="ph ph-archive"></i> Archive finished CVs</button>
         <button class="btn primary" id="newApp"><i class="ph ph-plus"></i> Add job</button>
       </div>
     </div>
@@ -1211,6 +1212,14 @@ details.rv-sec:not([open]) { gap: 0; }
           <input type="checkbox" name="ai_canva" role="switch">
           <span class="track" aria-hidden="true"><span class="knob"></span></span>
           <span><b>Also build a Canva copy</b><span class="help">Only if the AI's Canva connector works in its background runs (Claude Code: your claude.ai Canva connector; Codex: a Canva MCP server in its config). Off: you paste the text yourself.</span></span>
+        </label>
+        <label class="field">Canva folder for your CVs
+          <input name="canva_folder" placeholder="e.g. CVs" autocomplete="off">
+          <span class="help">Build in Canva puts each new copy here. Leave empty to leave copies at the top of your Canva projects. Type the name exactly as in Canva.</span>
+        </label>
+        <label class="field">Archive folder (inside that folder)
+          <input name="canva_archive" placeholder="e.g. Archive" autocomplete="off">
+          <span class="help">"Archive finished CVs" in the Tracker moves the copies of Rejected, Ghosted and Withdrawn jobs here.</span>
         </label>
         <label class="big-toggle">
           <input type="checkbox" name="ai_match" role="switch">
@@ -2071,6 +2080,15 @@ function openEdit(id, prefill = null, inboxId = null) {
   dlg.returnValue = ""; dlg.showModal();
 }
 $("#newApp").onclick = () => openEdit(null);
+// Queues one small AI run per finished job whose Canva copy isn't archived yet (server: POST /api/canva/archive).
+$("#archiveCanva").onclick = async () => {
+  let r;
+  try { r = await api("/api/canva/archive", { method: "POST", body: {} }); }
+  catch (e) { return alert("Couldn't start: " + e.message); }
+  toastText(r.queued ? `Archiving ${r.queued} CV${r.queued > 1 ? "s" : ""} in Canva…` : "No finished jobs with a Canva copy left to archive.",
+    r.queued ? "ph-archive" : "ph-check");
+  loadAi();
+};
 dlg.onclose = async () => {
   if (dlg.returnValue !== "save") return;
   const data = {};
@@ -2197,11 +2215,12 @@ const aiBusy = id => ["queued", "running"].includes(aiInfo.runs[id]?.state);
 async function loadAi() {
   const before = aiInfo.runs;
   try { aiInfo = await api("/api/ai"); } catch { return; }
+  $("#archiveCanva").hidden = !aiInfo.found;
   for (const [id, r] of Object.entries(aiInfo.runs)) {   // a run just finished: refresh what it changed
     if (["queued", "running"].includes(before[id]?.state) && !aiBusy(id)) {
       const doneText = { tailor: "finished tailoring. Have a look!", review: "finished the review. See CV Review.",
         apply: "made the changes. Copy them into Canva and export a new PDF.",
-        canva: "updated your Canva copy. Open it from the CV tab." }[r.mode || "tailor"];
+        canva: "updated your Canva copy. Open it from the CV tab.", archive: "moved a CV to your Canva archive." }[r.mode || "tailor"];
       toastText(r.state === "done" ? `${r.tool} ${doneText}` : `${r.tool} couldn't finish. Details in the job.`, r.state === "done" ? "ph-sparkle" : "ph-warning");
       apps = await api("/api/applications");
       if (jobId === id) { jobDocs = null; loadJobDocs(); }
@@ -2222,7 +2241,7 @@ function aiBanner(id) {
   const at = t => t ? new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : "";
   if (r.state === "queued") return `<div class="ai-banner"><i class="ph ph-hourglass"></i> Waiting for ${esc(r.tool)} to finish another job…</div>`;
   const doing = { tailor: "tailoring this job", review: "reviewing the CV PDF", apply: "making the review's changes",
-    canva: "putting the CV into your Canva copy" }[r.mode || "tailor"];
+    canva: "putting the CV into your Canva copy", archive: "moving the Canva copy to your archive folder" }[r.mode || "tailor"];
   if (r.state === "running") return `<div class="ai-banner"><i class="ph ph-sparkle spin"></i> <span>${esc(r.tool)} is ${doing} (started ${at(r.started)}). It usually takes a few minutes; you can close this and come back.</span></div>`;
   if (r.state === "error") return `<div class="ai-banner bad"><i class="ph-fill ph-warning"></i><div><b>${esc(r.tool)} couldn't finish.</b>
     <pre>${esc(r.message || "")}</pre><span class="small">Full log: ${esc(jobDocs?.folder || "the job folder")}/.ai-log.txt</span></div></div>`;
@@ -2410,7 +2429,8 @@ function canvaButtons(filled) {
   if (jobTab !== "resume") return "";
   const link = jobDocs?.canva;
   const open = link ? `<a class="btn tiny ghost" href="${esc(link.edit_url)}" target="_blank" rel="noopener"
-    title="Last updated ${esc(link.updated || "")}"><i class="ph ph-arrow-square-out"></i> Open in Canva</a>` : "";
+    title="Last updated ${esc(link.updated || "")}"><i class="ph ph-arrow-square-out"></i> Open in Canva</a>${link.archived
+    ? ` <span class="pill" title="Moved to the Canva archive folder ${esc(link.archived)}"><i class="ph ph-archive"></i> Archived</span>` : ""}` : "";
   const build = filled && aiInfo.found && !aiBusy(jobId)
     ? `<button class="btn tiny" data-canva-build title="Claude copies your Canva template (or updates this job's copy) and puts these boxes in it."><i class="ph ph-paint-brush"></i> ${link ? "Update" : "Build"} in Canva</button>` : "";
   return build + open;
@@ -3449,6 +3469,7 @@ async function loadSettings() {
 
   const ai = settingsData.ai, af = $("#aiForm");
   af.ai_tool.value = ai.tool; af.ai_path.value = ai.path || ""; af.ai_canva.checked = !!ai.canva; af.ai_match.checked = ai.match !== false;
+  af.canva_folder.value = ai.canva_folder || ""; af.canva_archive.value = ai.canva_archive || "";
   for (const t of ["claude", "codex"]) $("#aiFound-" + t).textContent = ai.found[t] ? `· found: ${ai.found[t]}` : "· not found on this computer";
   const as = $("#aiStatus");
   as.className = "set-status " + (ai.found[ai.tool] ? "good" : "warn");
@@ -3558,7 +3579,8 @@ function toastText(text, icon) {
 $("#aiForm").onsubmit = async e => {
   e.preventDefault();
   const f = e.target;
-  await putSettings({ ai_tool: f.ai_tool.value, ai_path: f.ai_path.value, ai_canva: f.ai_canva.checked, ai_match: f.ai_match.checked }, "AI settings saved.");
+  await putSettings({ ai_tool: f.ai_tool.value, ai_path: f.ai_path.value, ai_canva: f.ai_canva.checked, ai_match: f.ai_match.checked,
+    canva_folder: f.canva_folder.value, canva_archive: f.canva_archive.value }, "AI settings saved.");
   loadAi();
 };
 $("#aiTest").onclick = async () => {
