@@ -61,7 +61,8 @@ def load_config():
     cfg["_matcher"] = shared_matcher(cfg.get("profile"))
     crit = cfg.setdefault("criteria", {})
     crit["keyword_groups"] = keyword_groups(crit)
-    crit["keywords"] = group_keywords(crit["keyword_groups"])  # what every source searches for
+    crit["keywords"] = group_keywords(crit["keyword_groups"])  # what the French sources search for
+    crit["remote_keywords"] = group_keywords(crit["keyword_groups"], "remote")  # titles kept from the Pi's remote ads
     return cfg
 
 
@@ -77,20 +78,37 @@ def shared_matcher(profile):
     return _matcher
 
 
+FEEDS = ("french", "remote")  # Search tabs: French (TheirStack, Techmap, the Pi's French sites) and Remote (the Pi's remote boards)
+GROUP_FEEDS = FEEDS + ("both",)
+
+
+def feed_of(job):
+    """The Search tab a job belongs in. No feed (every job saved before feeds existed) = French."""
+    return job.get("feed") if job.get("feed") in FEEDS else "french"
+
+
 def keyword_groups(crit):
-    """Job titles in named groups that can be switched on and off. A config from before groups
-    existed has a flat 'keywords' list: that becomes one group."""
+    """Job titles in named groups that can be switched on and off, each for the French tab, the Remote tab or
+    both (`feed`; French when missing). A config from before groups existed has a flat 'keywords' list: that
+    becomes one group."""
     groups = crit.get("keyword_groups")
     if not isinstance(groups, list):
         groups = [{"name": "My titles", "on": True, "keywords": crit.get("keywords", [])}]
     return [{"name": str(g.get("name") or "Untitled").strip(), "on": g.get("on", True) is not False,
+             "feed": g.get("feed") if g.get("feed") in GROUP_FEEDS else "french",
              "keywords": [str(k).strip() for k in g.get("keywords", []) if str(k).strip()]} for g in groups]
 
 
-def group_keywords(groups):
+def for_feed(group, feed):
+    return feed is None or group.get("feed", "french") in (feed, "both")
+
+
+def group_keywords(groups, feed="french"):
+    """The titles of the switched-on groups for one tab. TheirStack and Techmap search the French ones, so a
+    Remote group never costs credits, and adding one doesn't restart their search."""
     out, seen = [], set()
     for g in groups:
-        if g["on"]:
+        if g["on"] and for_feed(g, feed):
             for k in g["keywords"]:
                 if fold(k) not in seen:
                     seen.add(fold(k))
@@ -98,11 +116,12 @@ def group_keywords(groups):
     return out
 
 
-def groups_for_title(cfg, title):
-    """Names of the groups with a title that this job title contains (all its words, any order)."""
+def groups_for_title(cfg, title, feed=None):
+    """Names of the groups with a title that this job title contains (all its words, any order).
+    With a feed: only that tab's groups (switched off ones included, so a card keeps its group label)."""
     words = set(re.findall(r"[a-z0-9+#]+", fold(title)))
     return [g["name"] for g in cfg["criteria"]["keyword_groups"]
-            if any(set(re.findall(r"[a-z0-9+#]+", fold(k))) <= words for k in g["keywords"])]
+            if for_feed(g, feed) and any(set(re.findall(r"[a-z0-9+#]+", fold(k))) <= words for k in g["keywords"])]
 
 
 def fold(text):
@@ -148,6 +167,11 @@ def connect(cfg):
         db.execute("ALTER TABLE jobs ADD COLUMN auto_skipped INTEGER NOT NULL DEFAULT 0")
     if "board" not in cols:  # the board or hiring tool a Pi ad really comes from (e.g. APEC via France Travail)
         db.execute("ALTER TABLE jobs ADD COLUMN board TEXT")
+    for col in ("feed", "open_to", "salary_text", "contract_text"):
+        # feed: the Search tab ('remote'; NULL = French). Remote ads also say where the employer hires from
+        # (open_to), the salary in its own currency (salary_text) and the ad's contract wording (contract_text)
+        if col not in cols:
+            db.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT")
     if "seen" not in cols:  # 1 once the job has been opened, kept or skipped in Sprout
         db.execute("ALTER TABLE jobs ADD COLUMN seen INTEGER NOT NULL DEFAULT 0")
         db.execute("UPDATE jobs SET seen=1 WHERE status != 'new'")
@@ -666,9 +690,13 @@ def source_pi(cfg):
             if not isinstance(j, dict) or not j.get("id") or not j.get("title"):
                 continue
             job = {k: j.get(k) for k in ("id", "title", "company", "location", "remote", "contract", "salary_min",
-                                          "salary_max", "source", "url", "posted", "description", "board")}
+                                          "salary_max", "source", "url", "posted", "description", "board",
+                                          "feed", "open_to", "salary_text", "contract_text")}
             job["source"] = job["source"] or "pi"
             job["board"] = str(job["board"] or "")[:60]
+            job["feed"] = feed_of(job) if job.get("feed") else None
+            for k in ("open_to", "salary_text", "contract_text"):
+                job[k] = str(job[k] or "")[:200] or None
             for k in ("company", "location", "contract", "url", "posted", "description"):
                 job[k] = job[k] or ""
             job["remote"] = job["remote"] or guess_remote(job["description"])
@@ -738,6 +766,13 @@ def passes_filters(job, crit):
     return None
 
 
+def remote_title_ok(job, crit):
+    """Remote ads come from the Pi unfiltered (the boards match words anywhere in the ad): keep those whose title
+    has every word of one of the Remote title groups' titles, any order. No Remote group = no remote ads."""
+    words = set(re.findall(r"[a-z0-9+#]+", fold(job.get("title"))))
+    return any(set(re.findall(r"[a-z0-9+#]+", fold(k))) <= words for k in crit.get("remote_keywords", []))
+
+
 def score(job, crit):
     """Count distinct profile keywords found in the title and description. Title hits count double."""
     title, body = fold(job.get("title")), fold(job.get("description"))
@@ -796,12 +831,18 @@ def fetch(cfg, only=None, enforce_limit=False):
                 dupes += 1
                 continue
             key = dedupe_key(job)
-            if key and db.execute("SELECT 1 FROM jobs WHERE dedupe_key=?", (key,)).fetchone():
+            same = db.execute("SELECT id, feed, status, seen FROM jobs WHERE dedupe_key=? ORDER BY fetched LIMIT 1",
+                              (key,)).fetchone() if key else None
+            if same:
                 dupes += 1
+                if feed_of(job) == "remote" and feed_of(dict(same)) == "french" and same["status"] == "new" and not same["seen"] \
+                        and remote_title_ok(job, crit):
+                    # the same job, found again as remote: it belongs in the Remote tab (never in both)
+                    db.execute("UPDATE jobs SET feed='remote', open_to=? WHERE id=?", (job.get("open_to"), same["id"]))
                 continue
-            if not job.get("salary_min") and not job.get("salary_max"):  # many ads only state it in the text
-                job["salary_min"], job["salary_max"] = parse_salary_text(job.get("description"))
-            if passes_filters(job, crit):
+            if not job.get("salary_min") and not job.get("salary_max") and not job.get("salary_text"):
+                job["salary_min"], job["salary_max"] = parse_salary_text(job.get("description"))  # many ads only state it in the text
+            if passes_filters(job, crit) or (feed_of(job) == "remote" and not remote_title_ok(job, crit)):
                 filtered += 1
                 continue
             outside = name == "theirstack" and outside_area(job, cfg["sources"]["theirstack"])
@@ -809,7 +850,8 @@ def fetch(cfg, only=None, enforce_limit=False):
                 filtered += 1
                 print(f"[{name}] dropped {job['id']}: location '{job.get('location')}' is outside the search area")
             row = {f: job.get(f) for f in ("id", "title", "company", "location", "remote", "contract",
-                                           "salary_min", "salary_max", "source", "url", "posted", "description", "board")}
+                                           "salary_min", "salary_max", "source", "url", "posted", "description", "board",
+                                           "feed", "open_to", "salary_text", "contract_text")}
             row.update(status="removed" if outside else "new", score=score(job, crit), dedupe_key=key, status_changed=today,
                        fetched=datetime.now().isoformat(timespec="seconds"))  # date and time, for "where you left off"
             cols = ",".join(row)
@@ -873,6 +915,7 @@ def get_settings(cfg):
     crit, ts, prof = cfg["criteria"], cfg["sources"].get("theirstack", {}), cfg.get("profile", {})
     return {
         "keywords": crit.get("keywords", []),
+        "remote_keywords": crit.get("remote_keywords", []),
         "keyword_groups": crit.get("keyword_groups", []),
         "exclude_title": crit.get("exclude_title", []),
         "include_title": crit.get("include_title", []),

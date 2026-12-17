@@ -86,8 +86,8 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | PUT | `/api/data/import` | Raw zip bytes (1 GB max): replaces `my-data/` (see Export / import). 400 not an export, 409 while an AI run is going. Returns `{ok, backup}`. |
 | GET | `/api/version[?refresh]` | The local commit (`version.json` or `git log`) against the GitHub `main` commit (cached for 1 h). |
 | POST | `/api/update` | Starts `scripts/update.ps1 -NoOpen` as a detached process. Refused in a git checkout or while an AI run is going. |
-| GET | `/api/search/jobs?status=all\|new\|kept\|skipped\|applied` | Jobs with `match` (AI-checked when stored: `ai`, `evidence`, `dropped`), `site`, `groups`, `tracked`, `applied`, `in_inbox`, `in_tracker`. |
-| GET | `/api/search/meta` | Counts, credits, `theirstack_on`, Techmap quota (with `on`), `pi` (as in settings), last fetch. |
+| GET | `/api/search/jobs?status=all\|new\|kept\|skipped\|applied&feed=french\|remote` | Jobs (of one tab with `feed`; all without) with `feed`, `match` (AI-checked when stored: `ai`, `evidence`, `dropped`), `site`, `groups`, `tracked`, `applied`, `in_inbox`, `in_tracker`. |
+| GET | `/api/search/meta?feed=` | Counts (of one tab with `feed`), `feeds` (each tab's counts), `remote_on` (a Remote group or remote jobs exist), credits, `theirstack_on`, Techmap quota (with `on`), `pi` (as in settings), last fetch. |
 | GET/PUT | `/api/search/settings` | The parts of config.json the UI can edit, plus `title_suggestions` (GET only, from `collector/title-suggestions.json`). A PUT with an area looks up the towns at geo.api.gouv.fr. |
 | POST | `/api/search/fetch` | `{source?}`: runs the sources, then starts the AI check. |
 | GET | `/api/search/ai` | AI check state: `on`, `tool`, `found`, `running`, `done`, `pending`, `capped`, `error`. |
@@ -120,7 +120,16 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 
 ## Job search (collector/)
 - `load_config()` merges `config.json` + secrets + environment, builds `_matcher` (shared, cached)
-  and the keyword groups (`criteria.keyword_groups` → `criteria.keywords`).
+  and the keyword groups (`criteria.keyword_groups` → `criteria.keywords` for the French sources,
+  `criteria.remote_keywords` for the Remote tab).
+- Feeds (Search tabs): `FEEDS = ("french", "remote")`. A job's tab is its `feed` column (NULL = French, every
+  job saved before feeds existed; `feed_of()`). Each title group has `feed`: `french` (default), `remote` or
+  `both`. TheirStack and Techmap search only the French titles, so a Remote group costs no credits and doesn't
+  restart their search. Remote ads come only from the Pi (`feed = "remote"`, from its `remote` site and the
+  career pages' remote ads), unfiltered by the Pi: `fetch()` keeps those whose title has every word of one
+  Remote title (`remote_title_ok`; no Remote group = no remote ads). They also carry `open_to` (where the
+  employer hires from), `salary_text` (salary in its own currency; `salary_min/max` only for yearly euros) and
+  `contract_text` (the ad's wording; `contract` is mapped: full-time → CDI, contract → freelance).
 - Sources (`SOURCES`): `theirstack` (paid per job returned; credits left saved in `kv`),
   `techmap` (RapidAPI, paid per request, capped at `monthly_request_cap` = 90), `pi` (free, see below),
   `sample` (test ads).
@@ -141,14 +150,16 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   the last run, ad count and last error per site.
   A source raises `SkipSource` when it can't run (no key, cap reached). One failing source doesn't stop the others.
 - `fetch()` pipeline for each ad: skip if the id is already known → skip if the `dedupe_key`
-  (company key + title) is known → read the salary from the text if missing → `passes_filters`
-  (title include/exclude, contract, min salary, remote) → TheirStack `outside_area` check (stored as
+  (company key + title) is known (when the new ad is remote and the known one is an unread French `new` job,
+  the known one moves to the Remote tab: a job is never in both) → read the salary from the text if missing → `passes_filters`
+  (title include/exclude, contract, min salary, remote), and for remote ads `remote_title_ok` → TheirStack `outside_area` check (stored as
   `removed` so it isn't bought again) → insert as `new` with `score`.
 - Incremental: `source_since` / `restart_if_changed` only ask for the days since the last full search;
   changing the criteria restarts the window (at most 14 days back).
 - `tidy_old` moves unread `new` jobs older than `tidy_after_days` to `skipped`.
 - DB tables: `jobs` (id, title, company, location, remote, contract, salary_min/max, source, url,
-  posted, fetched, description, status, score, dedupe_key, status_changed, inbox_id, auto_skipped, seen),
+  posted, fetched, description, status, score, dedupe_key, status_changed, inbox_id, auto_skipped, seen, board,
+  feed, open_to, salary_text, contract_text),
   `runs`, `fetches`, `kv`. Columns are added in `connect()`; bump `DEDUPE_VERSION` to re-key old jobs.
 - Job statuses: `new`, `kept`, `skipped`, `applied`, `removed` (hidden, but kept so it isn't fetched again).
 - server.py adds the tracker state for each request (`tracked_job_ids`, `tracker_status`, `_same_job`:
@@ -180,7 +191,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   keywords found it. Stored in `jobs.db` table `ai_checks (id, stamp, result, tries, at)`; `stamp` hashes the
   prompt version, the skills file and the ad, so changing any of them redoes the check. `apply` merges a stored
   check into `Matcher.match`'s result (skills only: years, degree and languages stay the matcher's) and recomputes
-  `fit`. Only New and Kept jobs are checked, newest first, at most `DAILY_CAP` (150) a day (`kv.ai_check_day`); an ad
+  `fit`. Only New and Kept jobs are checked, French ones first then remote, newest first, at most `DAILY_CAP` (150) a day (`kv.ai_check_day`); an ad
   the AI leaves out twice is given up on. Started by `/api/search/jobs` and `/fetch` when there's work
   (`ai_check_start`, one worker running up to `AI_CHECK_PARALLEL` (3) calls at once, each with its own answer file, saving under `_check_db_lock`; 30 min pause after a failed call). Commands: `claude -p --model sonnet` with
   every tool disallowed, or `codex exec --sandbox read-only --output-last-message <file>`; cwd is an empty temp
