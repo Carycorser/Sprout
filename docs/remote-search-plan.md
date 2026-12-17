@@ -47,7 +47,7 @@ Sprout: jobs.db (new `feed` column) -> Search page, French | Remote tabs
 - Lists: New, Skipped and Applied counts, and the "All groups" menu, show only the current tab's ads.
 - Remote cards: an "Open to: EU, UK" tag (or "region not stated"). Salary is shown in its own currency.
   The contract shows the ad's own wording next to the mapped value ("Full-time → CDI").
-- The Remote tab is hidden for anyone with no Remote title group. For now, that's you.
+- Both tabs always show. With no Remote title group, the Remote tab says how to add one (Open Criteria button).
 
 ## The location rule (in `remote.py`)
 

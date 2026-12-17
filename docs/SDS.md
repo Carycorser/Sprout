@@ -88,7 +88,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | GET | `/api/version[?refresh]` | The local commit (`version.json` or `git log`) against the GitHub `main` commit (cached for 1 h). |
 | POST | `/api/update` | Starts `scripts/update.ps1 -NoOpen` as a detached process. Refused in a git checkout or while an AI run is going. |
 | GET | `/api/search/jobs?status=all\|new\|kept\|skipped\|applied&feed=french\|remote` | Jobs (of one tab with `feed`; all without) with `feed`, `match` (AI-checked when stored: `ai`, `evidence`, `dropped`), `site`, `groups`, `tracked`, `applied`, `in_inbox`, `in_tracker`. |
-| GET | `/api/search/meta?feed=` | Counts (of one tab with `feed`), `feeds` (each tab's counts), `remote_on` (a Remote group or remote jobs exist), credits, `theirstack_on`, Techmap quota (with `on`), `pi` (as in settings), last fetch. |
+| GET | `/api/search/meta?feed=` | Counts (of one tab with `feed`), `feeds` (each tab's counts), `remote_groups` (a switched-on Remote title group exists), credits, `theirstack_on`, Techmap quota (with `on`), `pi` (as in settings), last fetch. |
 | GET/PUT | `/api/search/settings` | The parts of config.json the UI can edit, plus `title_suggestions` (GET only, from `collector/title-suggestions.json`). A PUT with an area looks up the towns at geo.api.gouv.fr. |
 | POST | `/api/search/fetch` | `{source?}`: runs the sources, then starts the AI check. |
 | GET | `/api/search/ai` | AI check state: `on`, `tool`, `found`, `running`, `done`, `pending`, `capped`, `error`. |
@@ -210,7 +210,8 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 ## UI (ui/index.html)
 - Tabs: Home (flower garden, weekly goal, follow-ups, new search jobs), Search, Inbox, Tracker, Insights, My CV, Settings.
 - Search has two tabs, French and Remote (`#feedTabs`, state `searchFeed`, kept in localStorage `sproutSearchFeed`),
-  shown when meta's `remote_on` is true; each sends `&feed=` to `/api/search/jobs` and `/meta` (`feedQ()`), so the
+  always shown (an empty Remote tab without `remote_groups` says to add a Remote title group, with an Open Criteria
+  button); each sends `&feed=` to `/api/search/jobs` and `/meta` (`feedQ()`), so the
   lists, counts and group menu (`critGroupInfo`, groups whose `feed` is the tab or `both`) are that tab's. One
   Search now fetches both. On Remote the TheirStack and Techmap meters are hidden and `#remoteLine` explains the
   source; cards show "Open to <open_to>" instead of a map link, `salary_text` when there's no euro salary, and

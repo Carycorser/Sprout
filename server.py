@@ -677,7 +677,7 @@ def _counts(jobs):
 
 def search_meta(cfg, feed=None):
     """Counts for one Search tab (feed), or for all jobs; `feeds` always has both tabs' counts, and
-    `remote_on` says whether the Remote tab shows (it needs a Remote title group)."""
+    `remote_groups` says whether a Remote title group exists (without one, the Remote tab explains how to add it)."""
     jobs = _all_jobs(cfg)
     by_feed = {f: [j for j in jobs if j["feed"] == f] for f in jobsearch.FEEDS}
     counts = _counts(by_feed[feed] if feed in jobsearch.FEEDS else jobs)
@@ -686,7 +686,7 @@ def search_meta(cfg, feed=None):
     meta = {
         "counts": counts,
         "feeds": {f: _counts(js) for f, js in by_feed.items()},
-        "remote_on": bool(cfg["criteria"].get("remote_keywords")) or bool(by_feed["remote"]),
+        "remote_groups": bool(cfg["criteria"].get("remote_keywords")),
         "tracked": sum(j["tracked"] for j in jobs),
         "licence_hidden": sum(1 for j in jobs if j["needs_licence"] and j["status"] != "removed"),
         "hide_tracked": hide_tracked_on(cfg),

@@ -1104,7 +1104,7 @@ dialog.ppl-dlg[open] { display: flex; flex-direction: column; }
   <!-- SEARCH -->
   <section class="view" id="view-search">
     <div class="search-page">
-      <div class="feed-tabs" id="feedTabs" role="tablist" aria-label="Which jobs" hidden>
+      <div class="feed-tabs" id="feedTabs" role="tablist" aria-label="Which jobs">
         <button class="feed-tab" role="tab" data-feed="french" aria-selected="true"><i class="ph ph-map-pin"></i>French<span class="n"></span></button>
         <button class="feed-tab" role="tab" data-feed="remote" aria-selected="false"><i class="ph ph-globe-hemisphere-west"></i>Remote<span class="n"></span></button>
       </div>
@@ -3165,8 +3165,8 @@ const SHOW_FIELDS = [
   ["salary", "Salary"], ["posted", "Posted date"], ["id", "Job id"], ["description", "Description"],
 ];
 let searchStatus = "new", searchJobs = [], searchMeta = null, undoJob = null;
-// Which Search tab: French (the Lyon search) or Remote (the Pi's remote boards). The tabs show once there's a
-// Remote title group or a remote job; until then everything is French.
+// Which Search tab: French (the Lyon search) or Remote (the Pi's remote boards). Both tabs always show; an empty
+// Remote tab says how to fill it.
 let searchFeed = (() => { try { return localStorage.getItem("sproutSearchFeed") === "remote" ? "remote" : "french"; } catch { return "french"; } })();
 const feedQ = () => "&feed=" + searchFeed;
 let critGroupInfo = [];  // [{name, feed}] from Criteria, for the group menu of each tab
@@ -3185,7 +3185,6 @@ async function loadSearch() {
   }).catch(() => {});
   try {
     [searchMeta, searchJobs] = await Promise.all([api("/api/search/meta?" + feedQ()), api("/api/search/jobs?status=" + searchStatus + feedQ())]);
-    if (searchFeed === "remote" && !searchMeta.remote_on) { searchFeed = "french"; return loadSearch(); }  // no Remote tab any more
     setTimeout(watchAiCheck, 1500);  // the list request may just have started a check
   } catch (e) {
     $("#searchInfo").innerHTML = `<span class="muted small">Job search couldn't load: ${esc(e.message)}</span>`;
@@ -3207,7 +3206,6 @@ function canSearch(m) {
 const CREDITS_PER_MONTH = 350;  // TheirStack monthly allowance: the credit meter's full bar
 function renderSearch() {
   const m = searchMeta, c = m.counts || {}, remote = searchFeed === "remote";
-  $("#feedTabs").hidden = !m.remote_on;
   document.querySelectorAll("#feedTabs [data-feed]").forEach(b => {
     b.setAttribute("aria-selected", b.dataset.feed === searchFeed);
     const n = ((m.feeds || {})[b.dataset.feed] || {}).new || 0;
@@ -3266,7 +3264,11 @@ function renderSearch() {
   const shownJobs = findJobs(searchJobs);
   $("#jobList").innerHTML = searchQuery && searchJobs.length && !shownJobs.length
     ? `<div class="card empty"><i class="ph ph-magnifying-glass"></i><b>Nothing matches "${esc(searchQuery)}"</b>Try another word, or clear the box.</div>`
-    : searchJobs.length ? jobListHtml(shownJobs) : `<div class="card empty"><i class="ph ph-binoculars"></i>
+    : searchJobs.length ? jobListHtml(shownJobs) : remote && !m.remote_groups ? `<div class="card empty"><i class="ph ph-globe-hemisphere-west"></i>
+    <b>No remote job titles yet</b>Remote jobs open to someone in France come from your Pi. In Criteria, add a group of job titles
+    (in English, e.g. "customer success") and set it to Remote, then press Search now.
+    <span style="display:block;margin-top:12px"><button class="btn" id="remoteCrit">Open Criteria</button></span></div>`
+    : `<div class="card empty"><i class="ph ph-binoculars"></i>
     <b>${{ all: "No jobs yet", new: "Nothing new to look at", kept: "No kept jobs yet", skipped: "No skipped jobs", applied: "No applied jobs yet" }[searchStatus]}</b>
     ${remote && (searchStatus === "new" || searchStatus === "all") ? "Press Search now to get the remote jobs your Pi has collected. Only titles in your Remote title groups (Criteria) are kept."
       : searchStatus === "new" || searchStatus === "all" ? "Press Search now to look for new jobs." : searchStatus === "applied" ? "Jobs show here once they're in your Tracker as Applied (or further)." : ""}</div>`;
@@ -3897,6 +3899,7 @@ $("#jobList").addEventListener("click", e => {
   const b = e.target.closest("[data-sset]");
   if (b) jobAction(b).catch(err => { alert("Couldn't update: " + err.message); loadSearch(); });
 });
+$("#jobList").addEventListener("click", e => { if (e.target.closest("#remoteCrit")) $("#openCriteria").click(); });
 $("#feedTabs").addEventListener("click", e => {
   const b = e.target.closest("[data-feed]");
   if (!b || b.dataset.feed === searchFeed) return;

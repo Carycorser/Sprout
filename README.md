@@ -86,7 +86,7 @@ services shows only once.
 
 **Optional: remote jobs (UK and Europe).** If your Pi collects remote jobs, open **Search → Criteria**,
 add a group of job titles (in English, e.g. "customer success", "account manager") and set it to
-**Remote**. A **Remote** tab then appears next to **French** on the Search page, with remote jobs
+**Remote**. The **Remote** tab next to **French** on the Search page then fills with remote jobs
 open to someone living in France. They come free from your Pi; no credits are used.
 
 You're set up.
