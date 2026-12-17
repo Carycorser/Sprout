@@ -633,6 +633,7 @@ def _all_jobs(cfg):
     no_licence = cfg["criteria"].get("no_driving_licence", False)
     inbox_ids = {i["id"] for i in read_inbox()}
     for j in rows:
+        j["feed"] = jobsearch.feed_of(j)  # the Search tab: french or remote
         j["tracked"] = j["id"] in tracked
         j["applied"], j["applied_on"] = tracker_status(j, apps)
         j["needs_licence"] = no_licence and cfg["_matcher"].match(j["title"], j["description"]).get("licence") == "required"
@@ -668,14 +669,24 @@ def search_mark_seen(cfg, ids=None):
     db.close()
 
 
-def search_meta(cfg):
-    jobs = _all_jobs(cfg)
+def _counts(jobs):
     counts = {f: sum(_in_filter(j, f) for j in jobs) for f in SEARCH_FILTERS}
     counts["unread"] = sum(1 for j in jobs if _in_filter(j, "all") and not j["seen"])
+    return counts
+
+
+def search_meta(cfg, feed=None):
+    """Counts for one Search tab (feed), or for all jobs; `feeds` always has both tabs' counts, and
+    `remote_on` says whether the Remote tab shows (it needs a Remote title group)."""
+    jobs = _all_jobs(cfg)
+    by_feed = {f: [j for j in jobs if j["feed"] == f] for f in jobsearch.FEEDS}
+    counts = _counts(by_feed[feed] if feed in jobsearch.FEEDS else jobs)
     db = jobsearch.connect(cfg)
     last = db.execute("SELECT at FROM runs WHERE error IS NULL AND source != 'sample' ORDER BY at DESC LIMIT 1").fetchone()
     meta = {
         "counts": counts,
+        "feeds": {f: _counts(js) for f, js in by_feed.items()},
+        "remote_on": bool(cfg["criteria"].get("remote_keywords")) or bool(by_feed["remote"]),
         "tracked": sum(j["tracked"] for j in jobs),
         "licence_hidden": sum(1 for j in jobs if j["needs_licence"] and j["status"] != "removed"),
         "hide_tracked": hide_tracked_on(cfg),
@@ -732,14 +743,14 @@ def techmap_meta(cfg, db):
             "on": source_on(cfg, "techmap")}
 
 
-def search_jobs(cfg, status):
+def search_jobs(cfg, status, feed=None):
     if status not in SEARCH_FILTERS:
         status = "new"
-    jobs = [j for j in _all_jobs(cfg) if _in_filter(j, status)]
+    jobs = [j for j in _all_jobs(cfg) if _in_filter(j, status) and (feed not in jobsearch.FEEDS or j["feed"] == feed)]
     for j in jobs:
         j["site"] = jobsearch.source_label(j)
         j["match"] = cfg["_matcher"].match(j["title"], j["description"])
-        j["groups"] = jobsearch.groups_for_title(cfg, j["title"])
+        j["groups"] = jobsearch.groups_for_title(cfg, j["title"], j["feed"])
     apply_ai_checks(cfg, jobs)
     try:
         ai_check_start()
@@ -1067,11 +1078,11 @@ class Handler(BaseHTTPRequestHandler):
         cfg = search_cfg()
         q = parse_qs(urlparse(self.path).query)
         if p == ["api", "search", "jobs"]:
-            self._json(search_jobs(cfg, q.get("status", ["new"])[0]))
+            self._json(search_jobs(cfg, q.get("status", ["new"])[0], q.get("feed", [None])[0]))
         elif p == ["api", "search", "ai"]:
             self._json(ai_check_status())
         elif p == ["api", "search", "meta"]:
-            self._json(search_meta(cfg))
+            self._json(search_meta(cfg, q.get("feed", [None])[0]))
         elif p == ["api", "search", "settings"]:
             self._json(jobsearch.get_settings(cfg))
         else:
@@ -1844,11 +1855,13 @@ def ai_check_cmd(tool, exe, out_file):
 
 
 def _ai_check_todo(cfg, db, skills):
-    """Jobs the person still looks at (New, Kept) with no current check, newest first."""
+    """Jobs the person still looks at (New, Kept) with no current check: French ones first, then remote, newest
+    first, so a busy day of remote ads can't use up the daily cap before the French ones are checked."""
     ai_check.ensure_table(db)
     done = {r["id"]: (r["stamp"], r["result"], r["tries"]) for r in db.execute("SELECT id, stamp, result, tries FROM ai_checks")}
     todo = []
-    for r in db.execute("SELECT id, title, description FROM jobs WHERE status IN ('new', 'kept') ORDER BY fetched DESC"):
+    for r in db.execute("SELECT id, title, description FROM jobs WHERE status IN ('new', 'kept') "
+                        "ORDER BY COALESCE(feed, 'french') = 'remote', fetched DESC"):
         st = ai_check.stamp(r["title"], r["description"], skills)
         old = done.get(r["id"])
         if old and old[0] == st and (old[1] or old[2] >= ai_check.MAX_TRIES):
