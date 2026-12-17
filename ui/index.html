@@ -1039,7 +1039,7 @@ dialog.ppl-dlg[open] { display: flex; flex-direction: column; }
     <div class="brand"><i class="ph-fill ph-plant"></i> Sprout</div>
     <nav class="tabs" role="tablist">
       <button class="tab" role="tab" data-tab="home" aria-selected="true"><i class="ph ph-house-simple"></i> Home</button>
-      <button class="tab" role="tab" data-tab="search" aria-selected="false"><i class="ph ph-magnifying-glass"></i> Search <span class="count" id="searchCount" hidden></span></button>
+      <button class="tab" role="tab" data-tab="search" aria-selected="false"><i class="ph ph-magnifying-glass"></i> Search</button>
       <button class="tab" role="tab" data-tab="inbox" aria-selected="false"><i class="ph ph-tray"></i> Inbox <span class="count" id="inboxCount" hidden></span></button>
       <button class="tab" role="tab" data-tab="tracker" aria-selected="false"><i class="ph ph-list-checks"></i> Tracker</button>
       <button class="tab" role="tab" data-tab="insights" aria-selected="false" hidden><i class="ph ph-chart-bar"></i> Insights</button>
@@ -3862,14 +3862,9 @@ function jobListHtml(list) {
 }
 
 /* ---------- read / unread ---------- */
-function updateUnread(n) {  // the menu badge: unread jobs of both tabs
-  setCount($("#searchCount"), n);
-  $("#searchCount").title = n ? `${n} unread` : "";
-}
-// Menu badge = French + Remote unread; each tab shows its own; Mark all read is for the open tab.
+// Each Search tab (French, Remote) shows its unread count; Mark all read is for the open tab.
 function showUnread() {
   const feeds = searchMeta?.feeds || {};
-  updateUnread(Object.values(feeds).reduce((n, f) => n + (f.unread || 0), 0));
   document.querySelectorAll("#feedTabs [data-feed]").forEach(b => {
     const n = (feeds[b.dataset.feed] || {}).unread || 0;
     b.querySelector(".n").textContent = n || "";

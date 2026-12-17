@@ -216,7 +216,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   Search now fetches both. On Remote the TheirStack and Techmap meters are hidden and `#remoteLine` explains the
   source; cards show "Open to <open_to>" instead of a map link, `salary_text` when there's no euro salary, and
   "<contract_text> → <contract>". Criteria: each title group has a French / Remote / Both menu (`.grp-feed`).
-  Each tab shows its unread count and the menu badge is their sum (`showUnread`, updated as jobs are read);
+  Each tab shows its unread count (`showUnread`, updated as jobs are read; the Search menu button has no count);
   Mark all read only marks the open tab's jobs (`POST /api/search/seen {all, feed}`).- Insights (hidden for now: `INSIGHTS_ON` and the tab button's `hidden`) (`loadInsights` / `renderInsights`): loads `/api/insights` when the tab opens (and on window focus while it's open) and counts
   everything in the browser. State `IN` (period, month, stage, dimension filters, gap); each chart calls `inPick(<its own key>)`, which
   skips its own filter, so its other options stay visible. Hints need 5+ jobs on each side. Rows open the job popup.
