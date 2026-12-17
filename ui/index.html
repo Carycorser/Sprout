@@ -3206,12 +3206,7 @@ function canSearch(m) {
 const CREDITS_PER_MONTH = 350;  // TheirStack monthly allowance: the credit meter's full bar
 function renderSearch() {
   const m = searchMeta, c = m.counts || {}, remote = searchFeed === "remote";
-  document.querySelectorAll("#feedTabs [data-feed]").forEach(b => {
-    b.setAttribute("aria-selected", b.dataset.feed === searchFeed);
-    const n = ((m.feeds || {})[b.dataset.feed] || {}).new || 0;
-    b.querySelector(".n").textContent = n || "";
-    b.title = `${n} new ${b.dataset.feed} job${n === 1 ? "" : "s"}`;
-  });
+  document.querySelectorAll("#feedTabs [data-feed]").forEach(b => b.setAttribute("aria-selected", b.dataset.feed === searchFeed));
   $("#remoteLine").hidden = !remote;
   // Status line: when you last searched, then what your Criteria filtered out (details in a small popover).
   const today = new Date().toLocaleDateString("sv");  // local YYYY-MM-DD
@@ -3257,7 +3252,7 @@ function renderSearch() {
   $("#searchInfo").insertAdjacentHTML("beforeend", `<span class="ai-line muted" id="aiLine"></span>`);
   renderAiLine();
   $("#runSearch").disabled = !canSearch(m);
-  updateUnread(m.feeds ? Object.values(m.feeds).reduce((n, f) => n + (f.unread || 0), 0) : c.unread || 0);  // the menu badge: both tabs
+  showUnread();
   $("#searchFilters").innerHTML = [["new", "New"], ["skipped", "Skipped"], ["applied", "Applied"], ["all", "All"]].map(([id, label]) =>
     `<button class="utab" aria-pressed="${id === searchStatus}" data-sfilter="${id}">${label}<span>${c[id] || 0}</span></button>`).join("");
   groupOptions();
@@ -3867,11 +3862,20 @@ function jobListHtml(list) {
 }
 
 /* ---------- read / unread ---------- */
-function updateUnread(n) {
+function updateUnread(n) {  // the menu badge: unread jobs of both tabs
   setCount($("#searchCount"), n);
   $("#searchCount").title = n ? `${n} unread` : "";
-  $("#markAllRead").hidden = !n;
-  if (searchMeta) searchMeta.counts.unread = n;
+}
+// Menu badge = French + Remote unread; each tab shows its own; Mark all read is for the open tab.
+function showUnread() {
+  const feeds = searchMeta?.feeds || {};
+  updateUnread(Object.values(feeds).reduce((n, f) => n + (f.unread || 0), 0));
+  document.querySelectorAll("#feedTabs [data-feed]").forEach(b => {
+    const n = (feeds[b.dataset.feed] || {}).unread || 0;
+    b.querySelector(".n").textContent = n || "";
+    b.title = `${n} unread ${b.dataset.feed} job${n === 1 ? "" : "s"}`;
+  });
+  $("#markAllRead").hidden = !(searchMeta?.counts?.unread);
 }
 async function markSeen(id) {
   const j = searchJobs.find(x => x.id === id);
@@ -3879,14 +3883,17 @@ async function markSeen(id) {
   j.seen = 1;
   const card = document.querySelector(`[data-job="${CSS.escape(id)}"]`);
   if (card) { card.classList.remove("unread"); card.querySelector(".new-badge")?.remove(); }
-  updateUnread(Math.max(0, (searchMeta?.counts?.unread || 1) - 1));
+  const f = searchMeta?.feeds?.[j.feed || "french"];
+  if (f) f.unread = Math.max(0, (f.unread || 1) - 1);
+  if (searchMeta) searchMeta.counts.unread = Math.max(0, (searchMeta.counts.unread || 1) - 1);
+  showUnread();
   try { await api("/api/search/seen", { method: "POST", body: { ids: [id] } }); } catch {}
 }
 $("#jobList").addEventListener("toggle", e => {
   if (e.target.matches("details") && e.target.open) markSeen(e.target.closest("[data-job]")?.dataset.job);
 }, true);
 $("#markAllRead").onclick = async () => {
-  await api("/api/search/seen", { method: "POST", body: { all: true } });
+  await api("/api/search/seen", { method: "POST", body: { all: true, feed: searchFeed } });
   loadSearch(); renderHomeJobs();
 };
 

@@ -658,10 +658,12 @@ def _in_filter(j, f):
 SEARCH_FILTERS = ("all", "new", "kept", "skipped", "applied")
 
 
-def search_mark_seen(cfg, ids=None):
-    """Mark jobs as read: the given ids, or every unread job when ids is None."""
+def search_mark_seen(cfg, ids=None, feed=None):
+    """Mark jobs as read: the given ids, or every unread job when ids is None (only one tab's with feed)."""
     db = jobsearch.connect(cfg)
-    if ids is None:
+    if ids is None and feed in jobsearch.FEEDS:
+        db.execute("UPDATE jobs SET seen=1 WHERE seen=0 AND COALESCE(feed, 'french')=?", (feed,))
+    elif ids is None:
         db.execute("UPDATE jobs SET seen=1 WHERE seen=0")
     else:
         db.executemany("UPDATE jobs SET seen=1 WHERE id=?", [(str(i),) for i in ids])
@@ -1317,7 +1319,7 @@ class Handler(BaseHTTPRequestHandler):
                 ai_check_start(force=True)
                 return self._json(ai_check_status())
             if p == ["api", "search", "seen"]:
-                search_mark_seen(cfg, None if data.get("all") else data.get("ids") or [])
+                search_mark_seen(cfg, None if data.get("all") else data.get("ids") or [], data.get("feed"))
                 return self._json({"ok": True})
             if len(p) == 5 and p[2] == "jobs" and p[4] == "status":
                 try:
