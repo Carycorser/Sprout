@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import unicodedata
 from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -779,6 +780,283 @@ def search_set_status(cfg, job_id, status):
     return {"ok": True, "status": status}
 
 
+# ---------- People (who to contact about a job) ----------
+# The People popup lists the people worth contacting about a job: the hiring team TheirStack gives with
+# LinkedIn ads (stored with the job in jobs.db), plus people the user adds. Sprout never logs into LinkedIn
+# or sends anything: it builds search links, drafts notes (with the AI if set up) and keeps a log.
+CONTACTS = DATA / "contacts.json"
+PEOPLE_STATUSES = ["To contact", "Sent", "Accepted", "Replied"]
+PEOPLE_FIELDS = ("name", "role", "linkedin", "company", "status", "kind", "draft", "sent_on", "follow_up",
+                 "note", "search_id", "app_id", "job_title", "source")
+PEOPLE_KINDS = {  # what the draft is for -> (label for the prompt, character limit)
+    "note": ("a LinkedIn connection request note", 300),
+    "message": ("a LinkedIn message to send once they have accepted the connection", 900),
+    "referral": ("a message to someone the user already knows, asking for a short chat or a referral", 900),
+}
+PEOPLE_AI_TIMEOUT = 4 * 60
+_contacts_lock = threading.Lock()
+
+
+def _fold(s):
+    s = unicodedata.normalize("NFKD", s or "")
+    return "".join(c for c in s if not unicodedata.combining(c)).lower()
+
+
+def _co_key(s):
+    return re.sub(r"[^a-z0-9]", "", _fold(s))
+
+
+def _li_key(u):
+    """A LinkedIn profile link reduced to 'linkedin.com/in/<name>', so the same person matches however it was copied."""
+    u = (u or "").strip().lower().split("?")[0].split("#")[0].rstrip("/")
+    u = re.sub(r"^https?://", "", u)
+    return re.sub(r"^([a-z]{2,3}\.|www\.)?linkedin\.com", "linkedin.com", u)
+
+
+def _person_key(p):
+    return _li_key(p.get("linkedin")) or (_co_key(p.get("company")) + ":" + _fold(p.get("name")).strip())
+
+
+def read_contacts():
+    try:
+        data = json.loads(CONTACTS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [p for p in (data.get("people") if isinstance(data, dict) else data) or [] if isinstance(p, dict)]
+
+
+def write_contacts(people):
+    CONTACTS.write_text(json.dumps({"_help": "People to contact about jobs, kept by Sprout's People popup.",
+                                    "people": people}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def _clean_person(data, old=None):
+    p = dict(old or {})
+    for k in PEOPLE_FIELDS:
+        if k in data:
+            p[k] = str(data[k] or "").strip() if k != "draft" else str(data[k] or "")
+    if p.get("linkedin") and not re.match(r"^https?://", p["linkedin"]):
+        p["linkedin"] = "https://" + p["linkedin"]
+    if p.get("status") not in PEOPLE_STATUSES:
+        p["status"] = "To contact"
+    if p.get("kind") not in PEOPLE_KINDS:
+        p["kind"] = "note"
+    return p
+
+
+def people_add(data):
+    """Add a person (from the hiring team or by hand). The same person twice (same LinkedIn link, or same
+    name at the same company) updates the one already saved."""
+    if not str(data.get("name") or "").strip() and not str(data.get("linkedin") or "").strip():
+        raise ValueError("Give at least a name or a LinkedIn link.")
+    with _contacts_lock:
+        people = read_contacts()
+        new = _clean_person(data)
+        old = next((p for p in people if _person_key(p) == _person_key(new)), None)
+        if old:
+            old.update({k: v for k, v in _clean_person(data, old).items() if k in data or k not in old})
+            old["updated"] = date.today().isoformat()
+            write_contacts(people)
+            return old
+        new.update(id=secrets.token_hex(4), added=date.today().isoformat(), updated=date.today().isoformat())
+        new.setdefault("source", "Added by you")
+        people.append(new)
+        write_contacts(people)
+        return new
+
+
+def people_update(pid, data):
+    with _contacts_lock:
+        people = read_contacts()
+        p = next((x for x in people if x.get("id") == pid), None)
+        if not p:
+            return None
+        p.update(_clean_person(data, p))
+        p["updated"] = date.today().isoformat()
+        write_contacts(people)
+        return p
+
+
+def people_delete(pid):
+    with _contacts_lock:
+        people = read_contacts()
+        write_contacts([p for p in people if p.get("id") != pid])
+
+
+def _search_job(sid):
+    if not (sid and jobsearch):
+        return None
+    try:
+        db = jobsearch.connect(search_cfg())
+        r = db.execute("SELECT * FROM jobs WHERE id=?", (sid,)).fetchone()
+        db.close()
+        return dict(r) if r else None
+    except Exception as e:
+        print(f"People: couldn't read search job {sid}: {e}", file=sys.stderr)
+        return None
+
+
+def _search_id_in(text):
+    """The Search id a tracker row came from ('Found with Sprout Search, id ts-123' in its Notes)."""
+    m = re.search(r"\bid ([a-z]{2,8}-[A-Za-z0-9_.-]+)", text or "")
+    return m.group(1).rstrip(".") if m else None
+
+
+def _plain_title(title):
+    """'Customer Success Manager (H/F)' -> 'Customer Success Manager', for searches."""
+    t = re.sub(r"\((?:[hfmwx]\s*/\s*[hfmwx](?:\s*/\s*[hfmwx])?|cdi|cdd)\)|\b[hf]\s*/\s*[hf]\b", " ", title or "", flags=re.I)
+    return " ".join(re.sub(r"[-–|,].*$", "", t).split())
+
+
+def _schools():
+    """School names from the CV's Education section ('### Master ... | ESDES Business School, UCLy' -> 'ESDES Business School')."""
+    text = MASTER.read_text(encoding="utf-8") if MASTER.exists() else ""
+    _, sections = split_master(text)
+    out = []
+    for h, body in sections:
+        if _fold(h).strip() in ("education", "formation", "formations", "education and training"):
+            for line in body.splitlines():
+                if line.startswith("### ") and "|" in line:
+                    school = line.split("|", 1)[1].split(",")[0].strip()
+                    if school and school not in out:
+                        out.append(school)
+    return out[:2]
+
+
+def people_links(company, title, company_linkedin=""):
+    """Searches that open in the user's own browser. Sprout doesn't fetch them (LinkedIn needs a login)."""
+    if not company:
+        return []
+    from urllib.parse import quote
+    li = lambda q: "https://www.linkedin.com/search/results/people/?keywords=" + quote(q)
+    role = _plain_title(title)
+    words = role.split()
+    team = " ".join(w for w in words if _fold(w) not in ("manager", "specialist", "charge", "chargee", "senior", "junior", "lead")) or role
+    links = [
+        {"label": f"Recruiters at {company}", "url": li(f'{company} (recruiter OR "talent acquisition" OR recrutement OR RH)')},
+        {"label": f"{team} at {company}" if team else f"People at {company}", "url": li(f"{company} {team}".strip())},
+        {"label": "Possible managers", "url": li(f'{company} {team} (head OR director OR directrice OR directeur OR responsable OR VP)'.strip())},
+    ]
+    for s in _schools():
+        links.append({"label": f"{s} alumni there", "url": li(f'{company} "{s}"')})
+    if company_linkedin:
+        links.append({"label": "Company page, People tab", "url": company_linkedin.rstrip("/") + "/people/"})
+    links.append({"label": "Profiles via Google", "url": "https://www.google.com/search?q=" +
+                  quote(f'site:linkedin.com/in "{company}" "{role}"' if role else f'site:linkedin.com/in "{company}"')})
+    return links
+
+
+def people_context(search_id=None, app_id=None):
+    """Everything the People popup shows for one job: saved people at that company, the ad's hiring team
+    not saved yet (suggested), search links and the ad's language."""
+    row = next((r for r in read_apps() if r["ID"] == app_id), None) if app_id else None
+    sid = search_id or (_search_id_in(row.get("Notes")) if row else None)
+    job = _search_job(sid)
+    if not row and not job:
+        return None
+    company = (row or {}).get("Company") or (job or {}).get("company") or ""
+    title = (row or {}).get("Role") or (job or {}).get("title") or ""
+    posting = _people_posting(row, job)
+    ckey = _co_key(company)
+    saved = [p for p in read_contacts() if (ckey and _co_key(p.get("company")) == ckey)
+             or (app_id and p.get("app_id") == app_id) or (sid and p.get("search_id") == sid)]
+    keys = {_person_key(p) for p in saved}
+    try:
+        team = json.loads((job or {}).get("hiring_team") or "[]")
+    except ValueError:
+        team = []
+    suggested = []
+    for t in team:
+        s = {"name": t.get("name", ""), "role": t.get("role", ""), "linkedin": t.get("linkedin", ""), "company": company,
+             "source": "Hiring team", "status": "", "suggested": True}
+        if _person_key(s) not in keys:
+            keys.add(_person_key(s))
+            suggested.append(s)
+    return {"company": company, "title": title, "title_plain": _plain_title(title) or title, "location": (row or {}).get("Location") or (job or {}).get("location") or "",
+            "search_id": sid, "app_id": app_id or "", "lang": _ad_language(posting), "has_posting": bool(posting.strip()),
+            "people": saved + suggested, "links": people_links(company, title, (job or {}).get("company_linkedin") or ""),
+            "statuses": PEOPLE_STATUSES, "ai": _people_ai_ready()}
+
+
+def _people_posting(row, job):
+    folder = job_folder(row) if row else None
+    if folder and (folder / "posting.md").exists():
+        return (folder / "posting.md").read_text(encoding="utf-8")
+    return (job or {}).get("description") or ""
+
+
+def _people_ai_ready():
+    st = read_settings()
+    return {"found": bool(find_cli(st["ai_tool"], st["ai_path"])), "name": AI_TOOLS[st["ai_tool"]]}
+
+
+def people_prompt(ctx, person, kind, posting, note=""):
+    what, limit = PEOPLE_KINDS[kind]
+    master = MASTER.read_text(encoding="utf-8") if MASTER.exists() else ""
+    learn = DATA / "learnings.md"
+    learnings = learn.read_text(encoding="utf-8") if learn.exists() else ""
+    lang = ctx["lang"] if ctx["lang"] != "Unknown" else "the language of the job ad"
+    who = ", ".join(x for x in (person.get("name"), person.get("role")) if x) or "someone at the company"
+    return f"""You write short networking messages for a job seeker. Write {what}, from the job seeker to {who} at {ctx['company']},
+about the job "{ctx['title']}".
+
+Rules:
+- Write in {lang}. Use the person's first name. Plain text only: no subject line, no quotes, no markdown, no signature placeholder.
+- At most {limit} characters, counting spaces.{" Aim for 220 to 290." if kind == "note" else " Three to five short sentences."}
+- Never invent anything. Every fact about the job seeker must come from the CV below; every fact about the job from the ad.
+- Be specific: name one concrete thing from the ad (a task, product, client type or challenge) and one matching fact from
+  the CV, ideally with a number. Generic praise ("I'm passionate about...", "your impressive company") is not allowed.
+- Sound like a person, not a template: no "I hope this message finds you well", no "I came across your profile".
+- {"End with a light, easy ask (connect, or a 10-minute chat)." if kind != "referral" else "Ask for a short chat about the team, or a referral if they think it fits. Make it easy to say no."}
+- Say the job seeker has applied only if the ad is in their tracker as Applied: {"yes" if ctx.get("applied") else "no, say they are interested / applying"}.
+{f"- The job seeker's own instructions for this message: {note}" if note.strip() else ""}
+
+Answer with the message only.
+
+=== Job ad ===
+{posting[:7000]}
+
+=== The job seeker's CV (the only source of facts about them) ===
+{master[:20000]}
+
+=== The job seeker's writing preferences (follow them where they apply) ===
+{learnings[:4000]}
+"""
+
+
+def people_draft(data):
+    """Have the AI write a note for one person. Runs while the request waits (well under a minute usually)."""
+    st = read_settings()
+    tool, exe = st["ai_tool"], find_cli(st["ai_tool"], st["ai_path"])
+    if not exe:
+        raise RuntimeError(f"{AI_TOOLS[tool]} isn't set up on this computer (Settings > AI assistant).")
+    ctx = people_context(data.get("search_id"), data.get("app_id"))
+    if not ctx:
+        raise LookupError("That job isn't in Search or the Tracker any more.")
+    row = next((r for r in read_apps() if r["ID"] == ctx["app_id"]), None) if ctx["app_id"] else None
+    ctx["applied"] = bool(row and row.get("Date Applied"))
+    kind = data.get("kind") if data.get("kind") in PEOPLE_KINDS else "note"
+    posting = _people_posting(row, _search_job(ctx["search_id"]))
+    prompt = people_prompt(ctx, data, kind, posting, str(data.get("instructions") or ""))
+    tmp = Path(os.environ.get("TEMP") or "/tmp") / "sprout-people"
+    tmp.mkdir(exist_ok=True)  # an empty folder: no AGENTS.md or project files for the AI to pick up
+    out_file = tmp / f"draft-{secrets.token_hex(4)}.txt"
+    try:
+        p = subprocess.run(ai_check_cmd(tool, exe, out_file), input=prompt, capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", cwd=tmp, timeout=PEOPLE_AI_TIMEOUT, env=_ai_env(),
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        text = out_file.read_text(encoding="utf-8", errors="replace") if out_file.exists() else p.stdout
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"{AI_TOOLS[tool]} took too long. Try again in a minute.") from None
+    finally:
+        out_file.unlink(missing_ok=True)
+    text = re.sub(r"^```\w*\n?|\n?```$", "", (text or "").strip()).strip().strip('"“”').strip()
+    if p.returncode != 0 or not text:
+        tail = " ".join(((p.stderr or "") + " " + (p.stdout or "")).split())[-300:]
+        raise RuntimeError(f"{AI_TOOLS[tool]} didn't write a note (exit {p.returncode}). {tail}")
+    return {"text": text, "kind": kind, "limit": PEOPLE_KINDS[kind][1]}
+
+
 # ---------- HTTP ----------
 
 class Handler(BaseHTTPRequestHandler):
@@ -864,6 +1142,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             self.wfile.write(body)
+        elif p == ["api", "people"]:
+            self._json({"people": read_contacts(), "statuses": PEOPLE_STATUSES})
+        elif p == ["api", "people", "context"]:
+            q = parse_qs(urlparse(self.path).query)
+            ctx = people_context((q.get("search") or [None])[0], (q.get("app") or [None])[0])
+            self._json(ctx if ctx else {"error": "That job isn't in Search or the Tracker any more."}, 200 if ctx else 404)
         elif p == ["api", "settings"]:
             self._json(settings_view())
         elif p == ["api", "version"]:
@@ -982,6 +1266,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"path": backup_today(force=True), **settings_view()})
             except OSError as e:
                 return self._json({"error": f"Backup failed: {e.strerror or e}"}, 500)
+        if p == ["api", "people"]:
+            try:
+                return self._json(people_add(data))
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+        if p == ["api", "people", "draft"]:
+            try:
+                return self._json(people_draft(data))
+            except LookupError as e:
+                return self._json({"error": str(e)}, 404)
+            except RuntimeError as e:
+                return self._json({"error": str(e)}, 502)
         if p == ["api", "pi", "test"] and jobsearch:
             return self._json(pi_test())
         if p == ["api", "update"]:
@@ -1078,6 +1374,10 @@ class Handler(BaseHTTPRequestHandler):
                     it.update({k: v for k, v in data.items() if k in ("title", "link", "company_link", "text")})
                     write_inbox(items)
                     return self._json(it)
+        elif len(p) == 3 and p[:2] == ["api", "people"]:
+            person = people_update(p[2], data)
+            if person:
+                return self._json(person)
         elif len(p) == 3 and p[:2] == ["api", "applications"]:
             rows = read_apps()
             for r in rows:
@@ -1092,6 +1392,9 @@ class Handler(BaseHTTPRequestHandler):
         if len(p) == 3 and p[:2] == ["api", "inbox"]:
             items = read_inbox()
             write_inbox([i for i in items if i["id"] != p[2]])
+            return self._json({"ok": True})
+        if len(p) == 3 and p[:2] == ["api", "people"]:
+            people_delete(p[2])
             return self._json({"ok": True})
         if len(p) == 3 and p[:2] == ["api", "applications"]:
             rows = read_apps()

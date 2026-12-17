@@ -957,6 +957,55 @@ details.rv-sec:not([open]) { gap: 0; }
 @media (prefers-reduced-motion: no-preference) { .spin { animation: spin 2.4s linear infinite; display: inline-block; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* ---------- People popup (who to contact about a job) ---------- */
+dialog.ppl-dlg { width: min(940px, 96vw); max-height: 90vh; }
+dialog.ppl-dlg[open] { display: flex; flex-direction: column; }
+.ppl-body { padding: 16px 22px 22px; overflow: auto; background: var(--bg); }
+.ppl { container-type: inline-size; }
+.ppl-cols > * { min-width: 0; }
+.ppl-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px; align-items: start; }
+@container (max-width: 700px) { .ppl-cols { grid-template-columns: minmax(0, 1fr); } }
+.ppl-lbl { font-size: 13px; font-weight: 800; color: var(--muted); margin: 14px 0 8px; display: flex; align-items: center; gap: 6px; }
+.ppl-lbl:first-child { margin-top: 0; }
+.ppl-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.ppl-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); cursor: pointer; text-align: left; font: inherit; color: inherit; width: 100%; }
+.ppl-row:hover { border-color: var(--accent-soft-2); }
+.ppl-row[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ppl-av { width: 36px; height: 36px; border-radius: 50%; flex: none; display: grid; place-items: center; font-weight: 800; font-size: 13px; background: var(--accent-soft); color: var(--accent); }
+.ppl-who { flex: 1; min-width: 0; }
+.ppl-who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ppl-who small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill.p-sent, .pill.p-accepted { background: var(--gold-soft); color: var(--gold); }
+.pill.p-replied { background: var(--good-soft); color: var(--good); }
+.pill.p-due { background: var(--accent-soft); color: var(--accent); }
+.ppl-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.ppl-links a { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); text-decoration: none; }
+.ppl-links a:hover { border-color: var(--accent); color: var(--accent); }
+.ppl-add { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--accent-soft-2); border-radius: 16px; background: var(--surface); }
+.ppl-add .row { display: flex; gap: 8px; justify-content: flex-end; }
+.ppl-card { border: 1px solid var(--accent-soft-2); background: var(--surface); border-radius: var(--r-card); padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.ppl-card-head .ppl-who small { white-space: normal; }  /* long LinkedIn headlines wrap here; the list rows still cut them */
+.ppl-card-head .btn { flex: none; }
+.ppl-card-head { display: flex; align-items: center; gap: 12px; }
+.ppl-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.ppl-kinds button { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 5px 12px; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; color: inherit; }
+.ppl-kinds button[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--text); }
+.ppl-card textarea { min-height: 150px; font-size: 14px; line-height: 1.55; }
+.ppl-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin-top: -6px; }
+.ppl-meta .over { color: var(--accent); font-weight: 800; }
+.ppl-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ppl-acts .grow { flex: 1; }
+.ppl-status { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-top: 12px; border-top: 1px solid var(--line); }
+.ppl-status button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.ppl-tip { font-size: 13px; color: var(--muted); margin: 0; }
+.ppl-err { font-size: 13px; color: var(--accent); font-weight: 700; }
+.ppl-n { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 800; background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 6px; margin-left: 4px; line-height: 18px; }
+.ppl-n i { font-size: 11px; }
+.ppl-n.due { background: var(--gold); color: var(--surface); }
+.btn.has-ppl { border-color: var(--accent-soft-2); background: var(--accent-soft); color: var(--accent); }
+.btn.has-ppl i { color: var(--accent); }
+.ppl-co { margin-top: 14px; }
+
 /* ---------- mobile ---------- */
 @media (max-width: 860px) {
   .wrap { padding: 0 14px 48px; }
@@ -1392,12 +1441,22 @@ details.rv-sec:not([open]) { gap: 0; }
         <button role="tab" data-jt="cover"><i class="ph ph-envelope-simple"></i> Cover letter</button>
         <button role="tab" data-jt="posting"><i class="ph ph-file-text"></i> Posting</button>
         <button role="tab" data-jt="notes"><i class="ph ph-note-pencil"></i> Notes</button>
+        <button role="tab" data-jt="people"><i class="ph ph-users-three"></i> People</button>
         <button role="tab" data-jt="details"><i class="ph ph-sliders-horizontal"></i> Details</button>
       </div>
       <div id="jdActions"></div>
     </div>
   </div>
   <div class="jd-body" id="jdBody"></div>
+</dialog>
+
+<!-- People: who to contact about a job (Search card, Home) -->
+<dialog id="pplDlg" class="ppl-dlg" aria-labelledby="pplTitle">
+  <div class="dd-head">
+    <div><h2 id="pplTitle">People to contact</h2><div class="muted" id="pplSub"></div></div>
+    <button class="btn icon ghost" id="pplClose" aria-label="Close"><i class="ph ph-x"></i></button>
+  </div>
+  <div class="ppl-body" id="pplBody"></div>
 </dialog>
 
 <!-- job ad description (Search) -->
@@ -1557,6 +1616,8 @@ const mapsUrl = (place, company) => "https://www.google.com/maps/search/?api=1&q
 const linkify = s => esc(s).replace(/https?:\/\/[^\s"<]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.length > 40 ? u.slice(0, 38) + "..." : u}</a>`);
 
 let apps = [], posts = [], filter = "Active";
+let PPL = null;      // {q: {search, app}, ctx, sel, host, adding, busy, err}
+let people = [];     // every saved person (Home's reminders and the "all" list)
 let inboxJobs = {};  // inbox entry id -> job kept from the Search tab
 let goal = +(localStorage.getItem("sproutGoal") || 5);
 
@@ -1587,6 +1648,7 @@ async function load() {
   render();
   if (firstLoad) { firstLoad = false; const t = localStorage.getItem("sproutTab") || "home"; if (STAGGER[t]) stagger($(STAGGER[t])); }
   if (jobId && !jobDirty) refreshJobDocs();  // Claude may have just written this job's files
+  if (!firstLoad) loadPeopleList();
   if (localStorage.getItem("sproutTab") === "insights") loadInsights();
 }
 let toastT;
@@ -1926,11 +1988,16 @@ function renderHome() {
   });
   apps.filter(a => a.Status === "To Apply")
     .forEach(a => items.push({ icon: "ph-paper-plane-tilt", sort: "9" + a["Date Added"], a, title: `Apply to ${a.Company}`, sub: `${a.Role}. Check your CV and letter, then apply.`, open: true }));
+  people.filter(pplDue).forEach(p => items.push({ icon: "ph-users-three", sort: p.follow_up, ppl: p,
+    title: p.status === "Accepted" ? `${p.name} accepted: send your message` : `Follow up with ${p.name}`,
+    sub: `${p.company}${p.job_title ? ", " + p.job_title : ""}. ${p.status === "Accepted" ? "They're connected now." : "Sent " + fmt(p.sent_on) + ", no answer yet."}` }));
+  const toContact = people.filter(p => p.status === "To contact").length;
+  if (toContact) items.push({ icon: "ph-user-plus", sort: "98", title: `${toContact} ${toContact > 1 ? "people" : "person"} to reach out to`, sub: "Your notes are saved with each one.", all: true });
   if (posts.length) items.push({ icon: "ph-tray", sort: "99", title: `${posts.length} posting${posts.length > 1 ? "s" : ""} in your inbox`, sub: "Begin each one, yourself or with AI.", tab: "inbox" });
   items.sort((x, y) => x.sort.localeCompare(y.sort));
   $("#nextList").innerHTML = items.length ? items.slice(0, 6).map((it, i) => `
     <div class="next-item"><i class="ph-fill ${it.icon}"></i><div><b>${esc(it.title)}</b><span class="muted small">${esc(it.sub)}</span></div>
-    <div>${it.tab ? `<button class="btn tiny" data-go="${it.tab}">Open</button>` : it.open ? `<button class="btn tiny primary" data-openjob="${esc(it.a.ID)}"><i class="ph ph-eye"></i> Review</button>` : actionButtons(it.a, true)}</div></div>`).join("")
+    <div>${it.ppl ? `<button class="btn tiny" data-ppl-open="${esc(it.ppl.id)}">Open</button>` : it.all ? `<button class="btn tiny" data-ppl-all>Open</button>` : it.tab ? `<button class="btn tiny" data-go="${it.tab}">Open</button>` : it.open ? `<button class="btn tiny primary" data-openjob="${esc(it.a.ID)}"><i class="ph ph-eye"></i> Review</button>` : actionButtons(it.a, true)}</div></div>`).join("")
     : `<div class="empty"><i class="ph ph-sun"></i><b>All caught up</b>Nothing waiting on you right now. Enjoy it.</div>`;
 }
 
@@ -2316,6 +2383,7 @@ function renderJobHead() {
   ].join("");
   $("#jdActions").innerHTML = "";  // next steps live in the tracker row; the Details tab can still change the status
   document.querySelectorAll("#jdTabs [data-jt]").forEach(b => b.setAttribute("aria-selected", b.dataset.jt === jobTab));
+  refreshPeopleBtns();
 }
 
 // Details tab: the tracker row's fields, saved as you type (same fields as the Edit dialog).
@@ -2442,6 +2510,10 @@ function canvaButtons(filled) {
 function renderJobBody() {
   const el = $("#jdBody");
   if (jobTab === "details") return renderJobDetails(el);
+  if (jobTab === "people") {  // doesn't need the job folder; keeps its state while the popup refreshes
+    if (PPL?.q.app === jobId && PPL.ctx && PPL.host === el) return renderPeople();
+    return openPeople({ app: jobId }, el);
+  }
   const banner = jobId ? aiBanner(jobId) : "";
   if (!jobDocs) { el.innerHTML = `<div class="jd-empty"><i class="ph ph-hourglass"></i>Loading…</div>`; return; }
   if (jobDocs.error) { el.innerHTML = `<div class="error">Couldn't load this job's files: ${esc(jobDocs.error)}</div>`; return; }
@@ -3315,6 +3387,35 @@ function jcParts(j) {
 }
 const DESC_BTN = `<button class="jc-desc" data-desc><i class="ph ph-article"></i> Read description</button>`;
 
+// People button: lights up with a count when there's someone to contact: people you saved at this company,
+// plus the hiring team named with the ad (LinkedIn ads from TheirStack) that you haven't saved yet.
+const pplCo = s => (s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const pplLi = u => (u || "").toLowerCase().split(/[?#]/)[0].replace(/\/+$/, "").replace(/^https?:\/\/([a-z]{2,3}\.|www\.)?/, "");
+function peopleCount(company, teamJson) {
+  const k = pplCo(company), saved = k.length > 2 ? people.filter(p => pplCo(p.company) === k) : [];
+  let team = [];
+  try { team = JSON.parse(teamJson || "[]"); } catch {}
+  const known = new Set(saved.map(p => pplLi(p.linkedin) || pplCo(p.name)));
+  const named = team.filter(t => !known.has(pplLi(t.linkedin) || pplCo(t.name))).length;
+  return { saved: saved.length, named, n: saved.length + named, due: saved.some(pplDue) };
+}
+function peopleBtn(j) {
+  const c = peopleCount(j.company, j.hiring_team);
+  const why = [c.saved && `${c.saved} saved by you`, c.named && `${c.named} named in the ad`, c.due && "someone to follow up"].filter(Boolean).join(", ");
+  return `<button class="btn${c.n ? " has-ppl" : ""}" data-people title="${c.n ? `People to contact: ${why}` : "Find people to contact about this job"}"><i class="${c.n ? "ph-fill" : "ph"} ph-users-three"></i><span class="jc-txt"> People</span>${c.n ? `<span class="ppl-n${c.due ? " due" : ""}">${c.due ? '<i class="ph-fill ph-bell-ringing"></i>' : ""}${c.n}</span>` : ""}</button>`;
+}
+// After people change: update the Search buttons in place (no list reload) and the tracker popup's tab.
+function refreshPeopleBtns() {
+  document.querySelectorAll("#jobList [data-job]").forEach(card => {
+    const j = searchJobs.find(x => x.id === card.dataset.job), b = card.querySelector("[data-people]");
+    if (j && b) b.outerHTML = peopleBtn(j);
+  });
+  const t = document.querySelector('#jdTabs [data-jt="people"]'), a = jobId && apps.find(x => x.ID === jobId);
+  if (t) {
+    const c = a ? peopleCount(a.Company) : { n: 0 };
+    t.innerHTML = `<i class="${c.n ? "ph-fill" : "ph"} ph-users-three"></i> People${c.n ? `<span class="ppl-n${c.due ? " due" : ""}">${c.n}</span>` : ""}`;
+  }
+}
 function jobCard(j) {
   const btns = {
     new: `<button class="btn" data-sset="skipped"><i class="ph ph-x"></i> Skip</button><button class="btn primary" data-sset="kept" title="Keep: sends this job to your Inbox"><i class="ph ph-heart"></i> Keep</button>`,
@@ -3343,7 +3444,7 @@ function jobCard(j) {
     </div>
     <div class="jc-bar">
       <button class="btn ghost job-bin" data-sset="removed" title="Remove this job from Search" aria-label="Remove this job"><i class="ph ph-trash"></i><span class="jc-txt"> Remove</span></button>
-      ${j.url ? `<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i> Open ad</a>` : ""}${btns}
+      ${j.url ? `<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i> Open ad</a>` : ""}${peopleBtn(j)}${btns}
     </div>
   </article>`;
 }
@@ -3753,6 +3854,7 @@ $("#markAllRead").onclick = async () => {
 $("#jobList").addEventListener("click", e => {
   if (e.target.closest("a.btn")) markSeen(e.target.closest("[data-job]").dataset.job);
   if (e.target.closest("[data-desc]")) { openJobDesc(e.target.closest("[data-job]").dataset.job); return; }
+  if (e.target.closest("[data-people]")) { const id = e.target.closest("[data-job]").dataset.job; markSeen(id); openPeopleDlg({ search: id }); return; }
   const more = e.target.closest("[data-more]");
   if (more) { more.previousElementSibling.hidden = false; more.remove(); return; }
   const b = e.target.closest("[data-sset]");
@@ -4268,6 +4370,236 @@ showTab(localStorage.getItem("sproutTab") || "home");
 if (localStorage.getItem("sproutTab") === "settings") loadSettings();
 load();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});  // optional: offline shell only
+
+/* ---------- People: who to contact about a job ---------- */
+// One component, shown in its own popup (from Search and Home) or in the tracker popup's People tab.
+// Sprout never logs into LinkedIn or sends anything: it suggests people, builds searches, drafts the note,
+// and keeps a log in my-data/contacts.json. The user sends each message themselves.
+const PPL_KINDS = { note: ["Connection note", 300], message: ["Message", 900], referral: ["Ask for referral", 900] };
+const pplKey = p => p.id || "s:" + (p.linkedin || p.name);
+const pplFirst = p => (p.name || "").trim().split(/\s+/)[0] || "";
+const pplInitials = p => (p.name || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase();
+const pplSel = () => PPL?.ctx?.people.find(p => pplKey(p) === PPL.sel) || null;
+const pplDue = p => p.follow_up && p.follow_up <= today() && ["Sent", "Accepted"].includes(p.status);
+function pplStatusPill(p) {
+  if (!p.status) return `<span class="pill">Suggested</span>`;
+  if (pplDue(p)) return `<span class="pill p-due"><i class="ph-fill ph-bell-ringing"></i> ${p.status === "Accepted" ? "Send message" : "Follow up"}</span>`;
+  return `<span class="pill p-${slug(p.status)}">${esc(p.status)}${p.status === "Sent" && p.sent_on ? " " + esc(fmt(p.sent_on)) : ""}</span>`;
+}
+// A starting point only: the [brackets] are there to be replaced, so no two notes read the same.
+function pplTemplate(p, kind) {
+  const c = { ...PPL.ctx, title: PPL.ctx.title_plain || PPL.ctx.title }, fr = c.lang === "French", first = pplFirst(p);
+  const row = c.app_id && apps.find(a => a.ID === c.app_id), applied = !!(row && row["Date Applied"]);
+  if (kind === "note") return fr
+    ? `Bonjour ${first}, ${applied ? "je viens de postuler" : "je postule"} au poste de ${c.title} chez ${c.company}. [Un point précis de l'annonce] : [un fait de votre parcours qui y répond]. Au plaisir d'échanger !`
+    : `Hi ${first}, I ${applied ? "just applied" : "am applying"} for the ${c.title} role at ${c.company}. [One specific thing from the ad]: [one fact from your background that matches]. Would be glad to connect!`;
+  if (kind === "message") return fr
+    ? `Merci pour la connexion, ${first} ! ${applied ? "J'ai postulé" : "Je postule"} au poste de ${c.title}. [Ce qui vous attire chez ${c.company}, précisément]. [Votre preuve la plus forte, avec un chiffre]. Auriez-vous 10 minutes cette semaine pour me parler de l'équipe ?`
+    : `Thanks for connecting, ${first}! I ${applied ? "applied" : "am applying"} for the ${c.title} role. [What draws you to ${c.company}, specifically]. [Your strongest proof, with a number]. Would you have 10 minutes this week to tell me about the team?`;
+  return fr
+    ? `Bonjour ${first}, j'espère que vous allez bien ! ${c.company} recrute un(e) ${c.title} et le poste me correspond bien : [pourquoi, en une phrase]. Auriez-vous 10 minutes pour m'en parler, ou accepteriez-vous de me recommander si cela vous semble pertinent ? Aucun souci si ce n'est pas possible.`
+    : `Hi ${first}, hope you're well! ${c.company} is hiring a ${c.title} and it fits me well: [why, in one sentence]. Would you have 10 minutes to tell me about it, or be open to referring me if you think it fits? No worries at all if not.`;
+}
+
+async function openPeople(q, host, sel) {
+  PPL = { q, ctx: null, sel: sel || null, host, adding: false, busy: false, err: "" };
+  host.innerHTML = `<div class="jd-empty"><i class="ph ph-hourglass"></i>Loading…</div>`;
+  try {
+    const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v)).toString();
+    PPL.ctx = await api("/api/people/context?" + qs);
+  } catch (e) { host.innerHTML = `<div class="error">Couldn't load the people for this job: ${esc(e.message)}</div>`; return; }
+  if (!PPL.sel || !pplSel()) PPL.sel = PPL.ctx.people[0] ? pplKey(PPL.ctx.people[0]) : null;
+  renderPeople();
+}
+function openPeopleDlg(q, sel) {
+  const d = $("#pplDlg");
+  $("#pplTitle").textContent = "People to contact";
+  $("#pplSub").textContent = "";
+  if (!d.open) d.showModal();
+  openPeople(q, $("#pplBody"), sel).then(() => {
+    if (!PPL?.ctx) return;
+    $("#pplTitle").textContent = `People at ${PPL.ctx.company || "this company"}`;
+    $("#pplSub").textContent = [PPL.ctx.title, PPL.ctx.location].filter(Boolean).join(" · ");
+  });
+}
+$("#pplClose").onclick = () => $("#pplDlg").close();
+$("#pplDlg").addEventListener("click", e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
+$("#pplDlg").addEventListener("close", () => { if (PPL?.host === $("#pplBody")) PPL = null; loadPeopleList(); });
+
+function renderPeople() {
+  if (!PPL?.ctx || !PPL.host.isConnected) return;
+  const c = PPL.ctx, p = pplSel();
+  const rows = c.people.map(x => `<button class="ppl-row" data-ppl-sel="${esc(pplKey(x))}" aria-pressed="${pplKey(x) === PPL.sel}">
+      <span class="ppl-av">${esc(pplInitials(x))}</span>
+      <span class="ppl-who"><b>${esc(x.name || "No name")}</b><small>${esc([x.role, x.source].filter(Boolean).join(" · "))}</small></span>
+      ${pplStatusPill(x)}</button>`).join("");
+  const add = PPL.adding ? `<div class="ppl-add">
+      <input id="pplAddName" placeholder="Name" aria-label="Name">
+      <input id="pplAddRole" placeholder="Job title, e.g. Head of Customer Success" aria-label="Job title">
+      <input id="pplAddLink" placeholder="LinkedIn link, e.g. linkedin.com/in/their-name" aria-label="LinkedIn link">
+      <div class="row"><button class="btn tiny ghost" data-ppl-add-cancel>Cancel</button><button class="btn tiny primary" data-ppl-add-save><i class="ph ph-plus"></i> Add</button></div></div>`
+    : `<button class="btn tiny" data-ppl-add><i class="ph ph-user-plus"></i> Add someone you found</button>`;
+  const list = `<div>
+      <div class="ppl-lbl"><i class="ph ph-users-three"></i> ${c.people.length ? "Hiring team and people you saved" : "People"}</div>
+      <div class="ppl-list">${rows || `<p class="ppl-tip">The ad doesn't name anyone. Open one of the searches below, then add the people you'd like to write to.</p>`}${add}</div>
+      <div class="ppl-lbl"><i class="ph ph-magnifying-glass"></i> Find more (opens in your browser)</div>
+      <div class="ppl-links">${c.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener"><i class="ph ph-arrow-square-out"></i>${esc(l.label)}</a>`).join("")}</div>
+      <p class="ppl-tip" style="margin-top:12px">Best bets, in order: someone you already know there, the hiring manager, someone in the team, then the recruiter.</p>
+    </div>`;
+  PPL.host.innerHTML = `<div class="ppl"><div class="ppl-cols">${list}${p ? pplCard(p) : `<div class="ppl-card"><p class="ppl-tip">Pick or add a person to write them a note.</p></div>`}</div></div>`;
+  const ta = PPL.host.querySelector("#pplDraft");
+  if (ta) pplCount(ta);
+}
+function pplCard(p) {
+  const kind = p.kind || "note", [, limit] = PPL_KINDS[kind];
+  const text = p.draft || pplTemplate(p, kind), ai = PPL.ctx.ai;
+  const due = pplDue(p);
+  return `<div class="ppl-card">
+    <div class="ppl-card-head"><span class="ppl-av">${esc(pplInitials(p))}</span>
+      <div class="ppl-who"><b>${esc(p.name || "No name")}</b><small>${esc(p.role || "")}</small></div>
+      ${p.linkedin ? `<a class="btn tiny" href="${esc(p.linkedin)}" target="_blank" rel="noopener"><i class="ph-fill ph-linkedin-logo"></i> Profile</a>` : ""}</div>
+    <div class="ppl-kinds" role="group" aria-label="What to write">${Object.entries(PPL_KINDS).map(([k, [label]]) =>
+      `<button data-ppl-kind="${k}" aria-pressed="${k === kind}">${label}</button>`).join("")}</div>
+    <textarea id="pplDraft" spellcheck="true" aria-label="Your note">${esc(text)}</textarea>
+    <div class="ppl-meta"><span>${p.draft ? "Saved as you type." : "A starting point: replace the [brackets] with real details."}</span><span id="pplCount" data-limit="${limit}"></span></div>
+    ${ai.found ? `<input id="pplAsk" placeholder="Optional: what to stress, e.g. my onboarding results" aria-label="What the AI should stress">` : ""}
+    <div class="ppl-acts">
+      <button class="btn tiny" data-ppl-copy><i class="ph ph-copy"></i> Copy</button>
+      ${ai.found ? `<button class="btn tiny" data-ppl-ai ${PPL.busy ? "disabled" : ""}><i class="ph ph-sparkle${PPL.busy ? " spin" : ""}"></i> ${PPL.busy ? "Writing…" : `Write with ${esc(ai.name)}`}</button>` : ""}
+      <span class="grow"></span>
+      ${p.id ? `<button class="btn tiny ghost" data-ppl-del title="Remove this person" aria-label="Remove this person"><i class="ph ph-trash"></i></button>` : ""}
+    </div>
+    ${PPL.err ? `<div class="ppl-err">${esc(PPL.err)}</div>` : ""}
+    <div class="ppl-status"><span class="muted small" style="font-weight:700">Status</span>
+      ${PPL.ctx.statuses.map(s => `<button class="btn tiny" data-ppl-status="${esc(s)}" aria-pressed="${p.status === s}">${esc(s)}</button>`).join("")}
+      ${due ? `<button class="btn tiny" data-ppl-followed><i class="ph ph-arrow-bend-up-right"></i> Followed up</button>` : ""}
+    </div>
+    <p class="ppl-tip">${p.status === "Sent" ? `Reminder on Home ${esc(fmt(p.follow_up))} if they haven't accepted.`
+      : p.status === "Accepted" ? "Now send your message (switch to Message above)."
+      : p.status === "Replied" ? "Nice! Keep the conversation going on LinkedIn."
+      : "Copy the note, send it on LinkedIn yourself, then mark it Sent. Free accounts get only a few notes a month, so you can also connect without one and send the Message once they accept."}</p>
+  </div>`;
+}
+function pplCount(ta) {
+  const el = $("#pplCount"); if (!el) return;
+  const n = ta.value.length, lim = +el.dataset.limit;
+  el.textContent = `${n} / ${lim}`;
+  el.className = n > lim ? "over" : "";
+}
+// Saving a suggested person (from the ad's hiring team) adds them to contacts.json first.
+async function pplSave(p, patch) {
+  const c = PPL.ctx;
+  const link = { company: c.company, search_id: c.search_id || "", app_id: c.app_id || p.app_id || "", job_title: c.title };
+  let saved;
+  if (p.id) saved = await api(`/api/people/${p.id}`, { method: "PATCH", body: { ...link, ...patch } });
+  else saved = await api("/api/people", { method: "POST", body: { ...p, ...link, ...patch, status: patch.status || "To contact" } });
+  const wasSel = PPL.sel === pplKey(p);
+  Object.keys(p).forEach(k => delete p[k]); Object.assign(p, saved);
+  if (wasSel) PPL.sel = pplKey(p);
+  return p;
+}
+let pplTimer = null;
+document.addEventListener("input", e => {
+  if (e.target.id !== "pplDraft" || !PPL) return;
+  pplCount(e.target);
+  const p = pplSel(), text = e.target.value;
+  clearTimeout(pplTimer);
+  pplTimer = setTimeout(() => p && pplSave(p, { draft: text, kind: p.kind || "note" }).catch(err => { PPL.err = "Not saved: " + err.message; renderPeople(); }), 700);
+});
+document.addEventListener("click", async e => {
+  if (!PPL || !e.target.closest(".ppl")) return;
+  const b = e.target.closest("button"); if (!b) return;
+  const p = pplSel();
+  try {
+    if (b.dataset.pplSel) { PPL.sel = b.dataset.pplSel; PPL.err = ""; return renderPeople(); }
+    if (b.dataset.pplAdd !== undefined) { PPL.adding = true; renderPeople(); return $("#pplAddName").focus(); }
+    if (b.dataset.pplAddCancel !== undefined) { PPL.adding = false; return renderPeople(); }
+    if (b.dataset.pplAddSave !== undefined) {
+      const np = { name: $("#pplAddName").value.trim(), role: $("#pplAddRole").value.trim(), linkedin: $("#pplAddLink").value.trim(), source: "Added by you" };
+      if (!np.name && !np.linkedin) return $("#pplAddName").focus();
+      PPL.ctx.people.push(np);
+      await pplSave(np, {});
+      PPL.adding = false; PPL.sel = pplKey(np);
+      return renderPeople();
+    }
+    if (!p) return;
+    if (b.dataset.pplKind) {
+      const ta = $("#pplDraft"), cur = ta?.value || "";
+      const keep = p.draft && cur !== pplTemplate(p, p.kind || "note");  // their own words: keep them in the box only if asked
+      if (keep && !confirm("Replace your current text with a fresh starting point for this kind of message?")) return;
+      p.kind = b.dataset.pplKind; p.draft = "";
+      if (p.id) await pplSave(p, { kind: p.kind, draft: "" });
+      return renderPeople();
+    }
+    if (b.dataset.pplCopy !== undefined) {
+      await navigator.clipboard.writeText($("#pplDraft").value);
+      b.innerHTML = `<i class="ph ph-check"></i> Copied`;
+      return;
+    }
+    if (b.dataset.pplAi !== undefined) {
+      PPL.busy = true; PPL.err = ""; renderPeople();
+      const c = PPL.ctx, ask = $("#pplAsk")?.value || "";
+      try {
+        const out = await api("/api/people/draft", { method: "POST", body: { search_id: c.search_id, app_id: c.app_id, name: p.name, role: p.role, kind: p.kind || "note", instructions: ask } });
+        await pplSave(p, { draft: out.text, kind: out.kind });
+      } catch (err) { PPL.err = err.message; }
+      PPL.busy = false;
+      return renderPeople();
+    }
+    if (b.dataset.pplStatus) {
+      const s = b.dataset.pplStatus, patch = { status: s };
+      if (s === "To contact") Object.assign(patch, { sent_on: "", follow_up: "" });
+      if (s === "Sent") Object.assign(patch, { sent_on: p.sent_on || today(), follow_up: addDays(today(), 5) });
+      if (s === "Accepted") Object.assign(patch, { follow_up: today(), kind: "message", draft: p.kind === "message" ? p.draft || "" : "" });
+      if (s === "Replied") patch.follow_up = "";
+      if (s === "Sent" && !p.draft) patch.draft = $("#pplDraft")?.value || "";  // keep what was sent
+      await pplSave(p, patch);
+      return renderPeople();
+    }
+    if (b.dataset.pplFollowed !== undefined) { await pplSave(p, { follow_up: addDays(today(), 7) }); return renderPeople(); }
+    if (b.dataset.pplDel !== undefined) {
+      if (!confirm(`Remove ${p.name || "this person"} from your list?`)) return;
+      await api(`/api/people/${p.id}`, { method: "DELETE" });
+      PPL.ctx.people = PPL.ctx.people.filter(x => x !== p);
+      PPL.sel = PPL.ctx.people[0] ? pplKey(PPL.ctx.people[0]) : null;
+      return renderPeople();
+    }
+  } catch (err) { PPL.err = err.message; renderPeople(); }
+});
+
+// Every saved person, for Home's reminders and the "all people" list.
+async function loadPeopleList() {
+  try { people = (await api("/api/people")).people || []; } catch { people = []; }
+  refreshPeopleBtns();
+  if (typeof renderHome === "function" && document.querySelector("#nextList")) renderHome();
+}
+function openPeopleAll() {
+  const d = $("#pplDlg");
+  PPL = null;
+  $("#pplTitle").textContent = "Your people";
+  $("#pplSub").textContent = "Everyone you've saved, by company";
+  const by = {};
+  people.forEach(p => (by[p.company || "Other"] ||= []).push(p));
+  const order = p => pplDue(p) ? 0 : { "To contact": 1, Accepted: 2, Sent: 3, Replied: 4 }[p.status] ?? 5;
+  $("#pplBody").innerHTML = Object.keys(by).length ? Object.entries(by).map(([co, ps]) => `<div class="ppl-co">
+      <div class="ppl-lbl"><i class="ph ph-buildings"></i> ${esc(co)}</div>
+      <div class="ppl-list">${ps.sort((a, b) => order(a) - order(b)).map(x => `<button class="ppl-row" data-ppl-open="${esc(x.id)}">
+        <span class="ppl-av">${esc(pplInitials(x))}</span>
+        <span class="ppl-who"><b>${esc(x.name || "No name")}</b><small>${esc([x.role, x.job_title].filter(Boolean).join(" · "))}</small></span>
+        ${pplStatusPill(x)}</button>`).join("")}</div></div>`).join("")
+    : `<div class="empty"><i class="ph ph-users-three"></i><b>No one saved yet</b>Open People on a Search card or a tracker job to find who to contact.</div>`;
+  if (!d.open) d.showModal();
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-ppl-open]");
+  if (b) {
+    const p = people.find(x => x.id === b.dataset.pplOpen);
+    if (p && (p.search_id || p.app_id)) openPeopleDlg({ search: p.search_id, app: p.app_id }, p.id);
+    else if (p) alert("This person isn't linked to a job any more.");
+  }
+  if (e.target.closest("[data-ppl-all]")) openPeopleAll();
+});
+loadPeopleList();
 </script>
 </body>
 </html>

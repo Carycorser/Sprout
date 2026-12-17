@@ -173,9 +173,22 @@ The **Home** tab shows:
 - **Your garden**: every application you send (anything with an "applied" date) helps your
   flower grow: seed, sprout, bud, bloom. After 10 applications it's in full bloom (with a
   little face), and a new seed is planted nearby. Seven kinds take turns, 80 flowers in all.
-- what needs doing today (follow-ups, thank-you notes, interviews)
+- what needs doing today (follow-ups, thank-you notes, interviews, people to write back to)
 - your weekly goal (change it with the − and + buttons), this week's flower garden, and a tip
   of the day.
+
+## People: who to contact about a job
+A short, specific note to the right person often does more than the application itself. Click
+**People** on a Search card (or open the **People** tab in a tracker job):
+- **Hiring team**: for many LinkedIn ads, the people who posted the job (the number on the button).
+- **Find more**: ready-made LinkedIn searches (recruiters, the team, possible managers, alumni of
+  your schools) that open in your browser. Add anyone you'd like to write to.
+- **Your note**: a starting point in the ad's language. Replace the [brackets], or click **Write with
+  Claude Code** for a note built from the ad and your CV (only true facts, 300 characters max for a
+  connection note). Copy it, send it on LinkedIn yourself, then click **Sent**.
+- Sprout reminds you on Home after 5 days, and again when someone accepts (time to send your message).
+
+Sprout never logs into LinkedIn or sends anything for you: LinkedIn bans accounts that automate it.
 
 ## The My CV tab
 

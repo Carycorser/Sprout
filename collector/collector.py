@@ -148,6 +148,9 @@ def connect(cfg):
         db.execute("ALTER TABLE jobs ADD COLUMN auto_skipped INTEGER NOT NULL DEFAULT 0")
     if "board" not in cols:  # the board or hiring tool a Pi ad really comes from (e.g. APEC via France Travail)
         db.execute("ALTER TABLE jobs ADD COLUMN board TEXT")
+    for col in ("hiring_team", "company_linkedin", "company_domain"):  # People popup: who posted it (JSON list), company links
+        if col not in cols:
+            db.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT")
     if "seen" not in cols:  # 1 once the job has been opened, kept or skipped in Sprout
         db.execute("ALTER TABLE jobs ADD COLUMN seen INTEGER NOT NULL DEFAULT 0")
         db.execute("UPDATE jobs SET seen=1 WHERE status != 'new'")
@@ -408,6 +411,10 @@ def source_theirstack(cfg):
         location = (locs[0].get("display_name") or locs[0].get("name")) if locs else (r.get("location") or "")
         desc = r.get("description") or ""
         remote = "remote" if r.get("remote") else "hybrid" if r.get("hybrid") else guess_remote(desc)
+        co = r.get("company_object") or {}
+        team = [{"name": (h.get("full_name") or h.get("first_name") or "").strip(), "role": (h.get("role") or "").strip(),
+                 "linkedin": (h.get("linkedin_url") or "").strip()} for h in (r.get("hiring_team") or []) if isinstance(h, dict)]
+        team = [t for t in team if t["name"] or t["linkedin"]]
         jobs.append({
             "id": f"ts-{r['id']}",
             "title": r.get("job_title", ""),
@@ -421,6 +428,9 @@ def source_theirstack(cfg):
             "url": r.get("final_url") or r.get("url") or r.get("source_url") or "",
             "posted": (r.get("date_posted") or "")[:10],
             "description": desc,
+            "hiring_team": json.dumps(team, ensure_ascii=False) if team else None,  # the people who posted the ad on LinkedIn
+            "company_linkedin": co.get("linkedin_url") or "",
+            "company_domain": r.get("company_domain") or co.get("domain") or "",
         })
     return jobs
 
@@ -809,7 +819,8 @@ def fetch(cfg, only=None, enforce_limit=False):
                 filtered += 1
                 print(f"[{name}] dropped {job['id']}: location '{job.get('location')}' is outside the search area")
             row = {f: job.get(f) for f in ("id", "title", "company", "location", "remote", "contract",
-                                           "salary_min", "salary_max", "source", "url", "posted", "description", "board")}
+                                           "salary_min", "salary_max", "source", "url", "posted", "description", "board",
+                                           "hiring_team", "company_linkedin", "company_domain")}
             row.update(status="removed" if outside else "new", score=score(job, crit), dedupe_key=key, status_changed=today,
                        fetched=datetime.now().isoformat(timespec="seconds"))  # date and time, for "where you left off"
             cols = ",".join(row)

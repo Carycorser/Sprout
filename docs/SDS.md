@@ -46,6 +46,7 @@ A technical map of the code, so you don't have to scan it. For the AI's job-tail
 | `my-data/learnings.md` | user data | Only the AI reads it. It can be missing. |
 | `my-data/jobs/<date>-<company>-<role>/` | user data | `posting.md`, `resume.md`, `cover-letter.md` (one `## Box` per Canva box), `notes.md`, `.ai-log.txt`, and from CV Review `review.md`, the user's exported `resume.pdf` / `cover-letter.pdf`, `ats-report.md` and `<name>.ats.txt` (the PDF's extracted text). The CSV Folder column holds `my-data/jobs/<name>` (relative to the root; an old `jobs/<name>` still resolves). |
 | `my-data/settings.json` | user data | `backup_*`, `linkedin_url`, `ai_tool` (`claude`/`codex`), `ai_path`, `ai_canva`. Unknown keys are dropped. |
+| `my-data/contacts.json` | user data | People popup: `{"_help", "people": [{id, name, role, linkedin, company, status (To contact/Sent/Accepted/Replied), kind (note/message/referral), draft, sent_on, follow_up, search_id, app_id, job_title, source, added, updated}]}`. Created on the first save. |
 | `my-data/linkedin.pdf` | user data | Uploaded through the My CV tab (PUT, max 25 MB, must start with `%PDF`). |
 | `my-data/search/config.json` | user data | Copied from `collector/config.default.json` on the first run. Search criteria, sources, profile (`profile.resume` is ignored: the CV is always `my-data/master-resume.md`). |
 | `my-data/search/secrets.json` | user data | `THEIRSTACK_API_KEY`, `TECHMAP_RAPIDAPI_KEY`, `PI_JOBS_URL` (e.g. `https://your-pi.your-tailnet.ts.net:10000`), `PI_JOBS_KEY`. Environment variables override it. |
@@ -93,6 +94,11 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | GET | `/api/search/ai` | AI check state: `on`, `tool`, `found`, `running`, `done`, `pending`, `capped`, `error`. |
 | POST | `/api/search/ai` | Start the AI check now (also right after an error). Returns the state. |
 | POST | `/api/search/seen` | `{ids}` or `{all:true}` |
+| GET | `/api/people` | `{people, statuses}`: every saved person (Home's reminders, "Your people" list). |
+| GET | `/api/people/context?search=<id>&app=<id>` | One job's People popup: `company`, `title`, `title_plain`, `lang` (of the ad), `people` (saved people at that company or linked to the job, then the ad's hiring team not saved yet, with `suggested: true`), `links` (search URLs), `statuses`, `ai: {found, name}`. A tracker row finds its Search job by the `id <id>` in its Notes. |
+| POST | `/api/people` | Add a person (or update the same one: same LinkedIn link, or same name at the same company). |
+| PATCH/DELETE | `/api/people/<id>` | Update fields / remove. |
+| POST | `/api/people/draft` | `{search_id, app_id, name, role, kind, instructions}`: the AI writes the note and returns `{text, kind, limit}`. Waits for the AI (up to 4 min). 502 with a message when it fails. |
 | POST | `/api/search/jobs/<id>/status` | `{status}`: `kept` adds an inbox entry (with a "Found with Sprout Search" header); leaving `kept` removes it again. |
 
 ## Concurrency and consistency
@@ -148,7 +154,9 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   changing the criteria restarts the window (at most 14 days back).
 - `tidy_old` moves unread `new` jobs older than `tidy_after_days` to `skipped`.
 - DB tables: `jobs` (id, title, company, location, remote, contract, salary_min/max, source, url,
-  posted, fetched, description, status, score, dedupe_key, status_changed, inbox_id, auto_skipped, seen),
+  posted, fetched, description, status, score, dedupe_key, status_changed, inbox_id, auto_skipped, seen, board,
+  hiring_team (JSON `[{name, role, linkedin}]` from TheirStack's `hiring_team`, LinkedIn ads only, no extra credits),
+  company_linkedin, company_domain; ads fetched before these columns have none),
   `runs`, `fetches`, `kv`. Columns are added in `connect()`; bump `DEDUPE_VERSION` to re-key old jobs.
 - Job statuses: `new`, `kept`, `skipped`, `applied`, `removed` (hidden, but kept so it isn't fetched again).
 - server.py adds the tracker state for each request (`tracked_job_ids`, `tracker_status`, `_same_job`:
@@ -202,6 +210,21 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   `sproutTheme` (`system`/`light`/`dark`, applied as `data-theme` on `<html>` by a script in `<head>`; dark CSS keys off
   `:root[data-theme="dark"]`, never the media query).
 - `render()` redraws every view from the `apps` / `posts` / `master` state.
+
+## People (who to contact about a job)
+- Opened from a Search card's **People** button (`#pplDlg`, shows the hiring-team count), the tracker popup's **People** tab,
+  and Home ("Follow up with…", "N people to reach out to" -> `openPeopleAll`). One component: `openPeople(q, host)` /
+  `renderPeople()`, state in `PPL`; `people` holds every saved person for Home.
+- Sprout never opens LinkedIn itself or sends anything (LinkedIn bans automation, and pages need a login). It suggests
+  the ad's hiring team, builds search links (`people_links`: recruiters, the team, possible managers, the CV's schools from
+  `### ... | School` lines under Education/Formation, the company's People page, a Google `site:linkedin.com/in` search),
+  drafts the text, and keeps the log. The user copies and sends each message.
+- Drafts: with no saved draft the UI shows a starter (`pplTemplate`, in the ad's language, with [brackets] to replace).
+  "Write with <AI>" calls `people_draft`: `people_prompt` (ad + master resume + learnings.md, rules: facts only from the
+  CV, one detail from the ad, no clichés, 300 characters for a connection note) through `ai_check_cmd` (no tools) in an
+  empty temp folder. Edits autosave (`pplSave`; a suggested person is added on first save).
+- Status buttons: Sent sets `sent_on` and `follow_up` +5 days; Accepted sets `follow_up` today and switches to Message;
+  Replied clears it; Followed up adds 7 days. A due `follow_up` (Sent / Accepted) shows on Home.
 
 ## CV Review (job popup tab)
 - The tab after CV. Drop zones `PUT /api/applications/<id>/pdf/resume|cover` (raw PDF, 25 MB max, must start with

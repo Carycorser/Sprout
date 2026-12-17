@@ -58,6 +58,10 @@ For how the app itself works (API, data formats, scripts), read `docs/SDS.md` in
   anything uncertain in `notes.md`, and don't change the row's Status or dates. Sprout shows the run's
   output from `<folder>/.ai-log.txt`. Do the review (step 5) in this mode too; the PDF check needs the
   user's export, so it waits for them.
+- `my-data/contacts.json`: people the user plans to contact or has contacted about jobs (Sprout's People popup:
+  name, role, LinkedIn link, company, status, the drafted note). Sprout writes it; re-read it before changing it.
+  If you write networking messages for the user, follow the same rules: only facts from the master, one concrete
+  detail from the ad, no generic praise, 300 characters for a LinkedIn connection note. Never send anything yourself.
 - `my-data/jobs/<YYYY-MM-DD>-<company>-<role>/`: one folder per job (lowercase, hyphenated).
 - Sprout's Search tab (`collector/`): finds job ads through TheirStack (and Techmap, if it has a key) and compares each with
   `my-data/master-resume.md`. Jobs the user keeps there are added to `my-data/inbox.md` like any other posting. Their
