@@ -201,7 +201,13 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 
 ## UI (ui/index.html)
 - Tabs: Home (flower garden, weekly goal, follow-ups, new search jobs), Search, Inbox, Tracker, Insights, My CV, Settings.
-- Insights (hidden for now: `INSIGHTS_ON` and the tab button's `hidden`) (`loadInsights` / `renderInsights`): loads `/api/insights` when the tab opens (and on window focus while it's open) and counts
+- Search has two tabs, French and Remote (`#feedTabs`, state `searchFeed`, kept in localStorage `sproutSearchFeed`),
+  shown when meta's `remote_on` is true; each sends `&feed=` to `/api/search/jobs` and `/meta` (`feedQ()`), so the
+  lists, counts and group menu (`critGroupInfo`, groups whose `feed` is the tab or `both`) are that tab's. One
+  Search now fetches both. On Remote the TheirStack and Techmap meters are hidden and `#remoteLine` explains the
+  source; cards show "Open to <open_to>" instead of a map link, `salary_text` when there's no euro salary, and
+  "<contract_text> → <contract>". Criteria: each title group has a French / Remote / Both menu (`.grp-feed`).
+  The menu badge counts unread jobs of both tabs.- Insights (hidden for now: `INSIGHTS_ON` and the tab button's `hidden`) (`loadInsights` / `renderInsights`): loads `/api/insights` when the tab opens (and on window focus while it's open) and counts
   everything in the browser. State `IN` (period, month, stage, dimension filters, gap); each chart calls `inPick(<its own key>)`, which
   skips its own filter, so its other options stay visible. Hints need 5+ jobs on each side. Rows open the job popup.
   A job popup (`openJob`) shows the folder's boxes with character/word counters (`countBox`) and autosave (`queueSave`).
@@ -209,7 +215,7 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 - The status buttons (`nextActions` / `ACTIONS`) set the dates on the client side, as in AGENTS.md
   "Status updates" (e.g. Applied → Date Applied today, Follow-up +7 days). Every step is undoable: `undos` keeps the
   fields it changed per job (in `localStorage` `sproutUndos`), shown in the ⋯ menu until the next step on that job.
-- `localStorage`: `sproutGoal`, `sproutTab`, `sproutSearchShow`, `sproutSearchSort`, `sproutLastVisit`, `sproutUndos`,
+- `localStorage`: `sproutGoal`, `sproutTab`, `sproutSearchShow`, `sproutSearchSort`, `sproutSearchFeed`, `sproutLastVisit`, `sproutUndos`,
   `sproutTheme` (`system`/`light`/`dark`, applied as `data-theme` on `<html>` by a script in `<head>`; dark CSS keys off
   `:root[data-theme="dark"]`, never the media query).
 - `render()` redraws every view from the `apps` / `posts` / `master` state.

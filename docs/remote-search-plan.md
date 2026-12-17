@@ -1,6 +1,6 @@
 # Plan: Europe and UK remote jobs in Sprout
 
-Status: **steps 1 (Pi) and 2 (Sprout data) built and tried, not deployed; steps 3 and 4 to do** (17 Dec 2026). This plan covers both repositories: Sprout
+Status: **steps 1 to 3 built and tried (Pi, Sprout data, Search tabs), not deployed; step 4 (live test) to do** (17 Dec 2026). This plan covers both repositories: Sprout
 (`job-search`) and the Pi collector (`job-scraper`, called jobhub).
 
 ## Goal

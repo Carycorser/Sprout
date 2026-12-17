@@ -84,6 +84,11 @@ The free plan has 100 searches a month and charges for extra ones, so Sprout sto
 on the last week of jobs, then each search brings only new ones. A job found by both
 services shows only once.
 
+**Optional: remote jobs (UK and Europe).** If your Pi collects remote jobs, open **Search → Criteria**,
+add a group of job titles (in English, e.g. "customer success", "account manager") and set it to
+**Remote**. A **Remote** tab then appears next to **French** on the Search page, with remote jobs
+open to someone living in France. They come free from your Pi; no credits are used.
+
 You're set up.
 
 ---

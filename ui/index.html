@@ -587,6 +587,15 @@ dialog form { padding: 24px; display: grid; gap: 14px; }
 .search-bar .credit-warn { flex-basis: 100%; margin-top: 0; }
 /* Narrow: title + buttons on top, credit meters on their own row underneath */
 .search-page { container-type: inline-size; }
+.feed-tabs { display: inline-flex; gap: 4px; padding: 4px; margin-bottom: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.feed-tab { border: 0; padding: 8px 18px; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-weight: 800; font-size: 15px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.feed-tab:hover { color: var(--text); }
+.feed-tab[aria-selected="true"] { background: var(--accent-soft); color: var(--text); }
+.feed-tab .n { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft-2); }
+.feed-tab .n:empty { display: none; }
+.remote-line { font-size: 13px; color: var(--muted); }
+.open-to { display: inline-flex; align-items: center; gap: 4px; }
+.grp-feed { width: auto; flex: none; height: auto; font: inherit; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 2px 6px; background: var(--surface); color: var(--text); }
 @container (max-width: 1200px) {
   .search-bar::after { content: ""; flex-basis: 100%; order: 1; margin-top: -16px; }  /* line break; cancels the extra row gap */
   .search-bar .credit-meter { order: 2; flex: 1 1 240px; }
@@ -821,7 +830,7 @@ dialog.desc-dlg[open] { display: flex; flex-direction: column; }
 .grp-sugg .sugg:hover, .grp-sugg .sugg:focus-visible { background: var(--accent-soft); outline: none; }
 .grp-sugg .sugg-other { border: 0; background: transparent; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
 .grp-head { display: flex; align-items: center; gap: 8px; }
-.grp-head input.grp-name { flex: 1; font-weight: 800; padding: 6px 10px; border-color: transparent; background: transparent; }
+.grp-head input.grp-name { flex: 1; min-width: 0; font-weight: 800; padding: 6px 10px; border-color: transparent; background: transparent; }
 .grp-head input.grp-name:hover, .grp-head input.grp-name:focus { border-color: var(--line); background: var(--bg); }
 .mini-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--muted); cursor: pointer; }
 .mini-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -1046,10 +1055,15 @@ details.rv-sec:not([open]) { gap: 0; }
   <!-- SEARCH -->
   <section class="view" id="view-search">
     <div class="search-page">
+      <div class="feed-tabs" id="feedTabs" role="tablist" aria-label="Which jobs" hidden>
+        <button class="feed-tab" role="tab" data-feed="french" aria-selected="true"><i class="ph ph-map-pin"></i>French<span class="n"></span></button>
+        <button class="feed-tab" role="tab" data-feed="remote" aria-selected="false"><i class="ph ph-globe-hemisphere-west"></i>Remote<span class="n"></span></button>
+      </div>
       <div class="card search-bar">
         <div class="info">
           <h2>Find new jobs</h2>
           <div class="search-line" id="searchInfo"><span class="muted small">Loading…</span></div>
+          <div class="remote-line" id="remoteLine" hidden><i class="ph ph-globe-hemisphere-west"></i> Remote jobs open to someone living in France (France, Europe, EMEA or worldwide), from Himalayas, Jobicy and Remotive through your Pi, which collects them at 06:30 and 13:00. UK-only, US-only and other-country jobs are left out.</div>
         </div>
         <div class="credit-meter" id="creditMeter" hidden></div>
         <div class="credit-meter" id="tmMeter" hidden></div>
@@ -3079,16 +3093,27 @@ const SHOW_FIELDS = [
   ["salary", "Salary"], ["posted", "Posted date"], ["id", "Job id"], ["description", "Description"],
 ];
 let searchStatus = "new", searchJobs = [], searchMeta = null, undoJob = null;
+// Which Search tab: French (the Lyon search) or Remote (the Pi's remote boards). The tabs show once there's a
+// Remote title group or a remote job; until then everything is French.
+let searchFeed = (() => { try { return localStorage.getItem("sproutSearchFeed") === "remote" ? "remote" : "french"; } catch { return "french"; } })();
+const feedQ = () => "&feed=" + searchFeed;
+let critGroupInfo = [];  // [{name, feed}] from Criteria, for the group menu of each tab
 let show = (() => { try { return JSON.parse(localStorage.getItem("sproutSearchShow")) || {}; } catch { return {}; } })();
 const shown = k => show[k] !== false;
 const kEur = n => Math.round(n / 1000) + "k€";
 const salaryOf = j => j.salary_min && j.salary_max && j.salary_min !== j.salary_max
-  ? `${kEur(j.salary_min)}–${kEur(j.salary_max)}` : (j.salary_min || j.salary_max) ? kEur(j.salary_min || j.salary_max) : "";
+  ? `${kEur(j.salary_min)}–${kEur(j.salary_max)}` : (j.salary_min || j.salary_max) ? kEur(j.salary_min || j.salary_max)
+  : j.salary_text || "";  // remote ads: the salary in its own currency ("USD 120,000–140,000 / year")
 
 async function loadSearch() {
-  api("/api/search/settings").then(st => { critGroupNames = (st.keyword_groups || []).map(g => g.name); if (searchMeta) groupOptions(); }).catch(() => {});
+  api("/api/search/settings").then(st => {
+    critGroupInfo = (st.keyword_groups || []).map(g => ({ name: g.name, feed: g.feed || "french" }));
+    critGroupNames = critGroupInfo.map(g => g.name);
+    if (searchMeta) groupOptions();
+  }).catch(() => {});
   try {
-    [searchMeta, searchJobs] = await Promise.all([api("/api/search/meta"), api("/api/search/jobs?status=" + searchStatus)]);
+    [searchMeta, searchJobs] = await Promise.all([api("/api/search/meta?" + feedQ()), api("/api/search/jobs?status=" + searchStatus + feedQ())]);
+    if (searchFeed === "remote" && !searchMeta.remote_on) { searchFeed = "french"; return loadSearch(); }  // no Remote tab any more
     setTimeout(watchAiCheck, 1500);  // the list request may just have started a check
   } catch (e) {
     $("#searchInfo").innerHTML = `<span class="muted small">Job search couldn't load: ${esc(e.message)}</span>`;
@@ -3109,7 +3134,15 @@ function canSearch(m) {
 }
 const CREDITS_PER_MONTH = 350;  // TheirStack monthly allowance: the credit meter's full bar
 function renderSearch() {
-  const m = searchMeta, c = m.counts || {};
+  const m = searchMeta, c = m.counts || {}, remote = searchFeed === "remote";
+  $("#feedTabs").hidden = !m.remote_on;
+  document.querySelectorAll("#feedTabs [data-feed]").forEach(b => {
+    b.setAttribute("aria-selected", b.dataset.feed === searchFeed);
+    const n = ((m.feeds || {})[b.dataset.feed] || {}).new || 0;
+    b.querySelector(".n").textContent = n || "";
+    b.title = `${n} new ${b.dataset.feed} job${n === 1 ? "" : "s"}`;
+  });
+  $("#remoteLine").hidden = !remote;
   // Status line: when you last searched, then what your Criteria filtered out (details in a small popover).
   const today = new Date().toLocaleDateString("sv");  // local YYYY-MM-DD
   const lastDay = m.last_fetch ? m.last_fetch.slice(0, 10) : "";
@@ -3128,7 +3161,7 @@ function renderSearch() {
   const credits = m.credits_left == null ? null : +m.credits_left, per = +m.jobs_per_search || 10;
   const meter = $("#creditMeter");
   meter.title = "TheirStack credits. Each job found uses 1; they renew each month.";
-  meter.hidden = credits == null || m.theirstack_on === false;
+  meter.hidden = credits == null || m.theirstack_on === false || remote;  // TheirStack only feeds the French tab
   if (credits != null) {
     const top = Math.max(CREDITS_PER_MONTH, credits);
     const left = Math.floor(credits / per), low = credits < Math.max(30, per * 3);
@@ -3137,13 +3170,13 @@ function renderSearch() {
       <div class="cm-bar ${credits <= 0 ? "out" : low ? "low" : ""}" role="meter" aria-label="TheirStack credits left" aria-valuenow="${credits}" aria-valuemin="0" aria-valuemax="${top}"><span style="width:${pct}%"></span></div>`;
   }
   const warn = $("#creditWarn");
-  warn.hidden = credits == null || credits >= Math.max(30, per * 3);
+  warn.hidden = credits == null || credits >= Math.max(30, per * 3) || remote;
   if (!warn.hidden) warn.innerHTML = credits <= 0
     ? `<i class="ph-fill ph-warning-circle"></i> You've used all your TheirStack credits. They renew each month (theirstack.com > Billing). Searching is paused until then; your saved jobs are all still here.`
     : `<i class="ph-fill ph-warning"></i> Only ${credits} TheirStack credits left: about ${Math.max(1, Math.floor(credits / per))} more search${Math.floor(credits / per) === 1 ? "" : "es"} this month. They renew each month (theirstack.com > Billing).`;
   // Techmap: requests used this month, out of Sprout's cap.
   const tm = m.techmap, tmMeter = $("#tmMeter");
-  tmMeter.hidden = !tm || !tm.on;
+  tmMeter.hidden = !tm || !tm.on || remote;
   if (tm) {
     const tmLeft = Math.max(0, tm.cap - tm.used), tmPct = Math.max(tmLeft > 0 ? 3 : 0, Math.round(100 * tmLeft / tm.cap));
     const reset = tm.reset_at ? ` Starts again ${fmt(tm.reset_at.slice(0, 10))}.` : "";
@@ -3154,7 +3187,7 @@ function renderSearch() {
   $("#searchInfo").insertAdjacentHTML("beforeend", `<span class="ai-line muted" id="aiLine"></span>`);
   renderAiLine();
   $("#runSearch").disabled = !canSearch(m);
-  updateUnread(c.unread || 0);
+  updateUnread(m.feeds ? Object.values(m.feeds).reduce((n, f) => n + (f.unread || 0), 0) : c.unread || 0);  // the menu badge: both tabs
   $("#searchFilters").innerHTML = [["new", "New"], ["skipped", "Skipped"], ["applied", "Applied"], ["all", "All"]].map(([id, label]) =>
     `<button class="utab" aria-pressed="${id === searchStatus}" data-sfilter="${id}">${label}<span>${c[id] || 0}</span></button>`).join("");
   groupOptions();
@@ -3163,7 +3196,8 @@ function renderSearch() {
     ? `<div class="card empty"><i class="ph ph-magnifying-glass"></i><b>Nothing matches "${esc(searchQuery)}"</b>Try another word, or clear the box.</div>`
     : searchJobs.length ? jobListHtml(shownJobs) : `<div class="card empty"><i class="ph ph-binoculars"></i>
     <b>${{ all: "No jobs yet", new: "Nothing new to look at", kept: "No kept jobs yet", skipped: "No skipped jobs", applied: "No applied jobs yet" }[searchStatus]}</b>
-    ${searchStatus === "new" || searchStatus === "all" ? "Press Search now to look for new jobs." : searchStatus === "applied" ? "Jobs show here once they're in your Tracker as Applied (or further)." : ""}</div>`;
+    ${remote && (searchStatus === "new" || searchStatus === "all") ? "Press Search now to get the remote jobs your Pi has collected. Only titles in your Remote title groups (Criteria) are kept."
+      : searchStatus === "new" || searchStatus === "all" ? "Press Search now to look for new jobs." : searchStatus === "applied" ? "Jobs show here once they're in your Tracker as Applied (or further)." : ""}</div>`;
   reveal($("#jobList"));
 }
 
@@ -3187,7 +3221,7 @@ async function watchAiCheck() {
   const more = aiCheck && a.done > aiCheck.done;
   aiCheck = a;
   if (more && $("#view-search").classList.contains("on")) {
-    searchJobs = await api("/api/search/jobs?status=" + searchStatus);
+    searchJobs = await api("/api/search/jobs?status=" + searchStatus + feedQ());
     $("#jobList").innerHTML = jobListHtml(findJobs(searchJobs));
   }
   renderAiLine();
@@ -3260,11 +3294,13 @@ function jcParts(j) {
 
   // Facts, one per line: label + value.
   const from = j.site && SOURCE_NAMES[j.source] ? `${j.site} via ${SOURCE_NAMES[j.source]}` : (j.site || j.source);
-  const where = shown("location") && j.location ? `<a class="map-link" href="${esc(mapsUrl(j.location, j.company))}" target="_blank" rel="noopener" title="${esc(j.location)}: open in Google Maps">${esc(j.location.split(",")[0])}</a>` : "";
+  const where = j.feed === "remote" ? (shown("location") ? `<span class="open-to" title="Where the employer hires from"><i class="ph ph-globe-hemisphere-west"></i>Open to ${esc(j.open_to || "region not stated")}</span>` : "")
+    : shown("location") && j.location ? `<a class="map-link" href="${esc(mapsUrl(j.location, j.company))}" target="_blank" rel="noopener" title="${esc(j.location)}: open in Google Maps">${esc(j.location.split(",")[0])}</a>` : "";
   const remote = shown("remote") && j.remote && j.remote !== "unknown" ? esc(j.remote) : "";
   const fact = (label, html) => html ? `<dt>${label}</dt><dd>${html}</dd>` : "";
   const facts = fact("Where", [where, remote].filter(Boolean).join(", ")) + fact("Salary", shown("salary") ? esc(salaryOf(j)) : "")
-    + fact("Contract", shown("contract") ? esc(j.contract || "") : "");
+    + fact("Contract", shown("contract") ? esc(j.contract_text && foldText(j.contract_text) !== foldText(j.contract)
+      ? (j.contract ? `${j.contract_text} → ${j.contract}` : j.contract_text) : j.contract || "") : "");
   // Posted date and source share one line: "Dec 10 on HelloWork via TheirStack".
   const posted = shown("posted") && j.posted ? esc(fmt(j.posted)) : "";
   const site = !(shown("site") && from) ? "" : j.source === "careers"
@@ -3684,7 +3720,8 @@ const foldText = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/
 // Every word typed must appear somewhere in the job (accents and case ignored).
 let searchGroup = "";
 function groupOptions() {
-  const names = [...new Set([...(critGroupNames || []), ...searchJobs.flatMap(j => j.groups || [])])];
+  const mine = critGroupInfo.length ? critGroupInfo.filter(g => g.feed === searchFeed || g.feed === "both").map(g => g.name) : critGroupNames || [];
+  const names = [...new Set([...mine, ...searchJobs.flatMap(j => j.groups || [])])];
   if (searchGroup && !names.includes(searchGroup) && searchGroup !== "-") searchGroup = "";
   $("#searchGroup").innerHTML = `<option value="">All groups</option>` + names.map(n => `<option${n === searchGroup ? " selected" : ""}>${esc(n)}</option>`).join("")
     + `<option value="-"${searchGroup === "-" ? " selected" : ""}>No group</option>`;
@@ -3757,6 +3794,13 @@ $("#jobList").addEventListener("click", e => {
   if (more) { more.previousElementSibling.hidden = false; more.remove(); return; }
   const b = e.target.closest("[data-sset]");
   if (b) jobAction(b).catch(err => { alert("Couldn't update: " + err.message); loadSearch(); });
+});
+$("#feedTabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-feed]");
+  if (!b || b.dataset.feed === searchFeed) return;
+  searchFeed = b.dataset.feed; searchGroup = "";
+  try { localStorage.setItem("sproutSearchFeed", searchFeed); } catch {}
+  loadSearch().then(() => resetReveal($("#jobList")));
 });
 $("#searchFilters").addEventListener("click", e => {
   const b = e.target.closest("[data-sfilter]");
@@ -3874,6 +3918,8 @@ function groupCard(g) {
   card.className = "grp-card" + (g.on ? "" : " off");
   card.innerHTML = `<div class="grp-head">
       <input class="grp-name" value="${esc(g.name)}" aria-label="Group name" placeholder="Group name">
+      <select class="grp-feed" aria-label="Which tab this group is for" title="French: searched on TheirStack, Techmap and your Pi's French sites. Remote: keeps the Pi's remote jobs with these titles (no credits used).">
+        ${[["french", "French"], ["remote", "Remote"], ["both", "Both"]].map(([v, l]) => `<option value="${v}"${(g.feed || "french") === v ? " selected" : ""}>${l}</option>`).join("")}</select>
       <label class="mini-toggle" title="Search this group"><input type="checkbox" ${g.on ? "checked" : ""}><span class="track"><span class="knob"></span></span><span class="lbl">${g.on ? "On" : "Off"}</span></label>
       <button class="btn tiny icon ghost" type="button" data-delgroup aria-label="Delete group"><i class="ph ph-trash"></i></button></div>
     <div class="tags"></div><div class="grp-sugg"></div>`;
@@ -3928,7 +3974,7 @@ function groupCard(g) {
     if (tags.get().length && !confirm(`Delete the group "${card.querySelector(".grp-name").value}" and its titles?`)) return;
     critGroups = critGroups.filter(x => x.card !== card); card.remove();
   };
-  const entry = { card, titles: () => tags.items(), get: () => ({ name: card.querySelector(".grp-name").value.trim() || "Untitled", on: sw.checked, keywords: tags.get() }) };
+  const entry = { card, titles: () => tags.items(), get: () => ({ name: card.querySelector(".grp-name").value.trim() || "Untitled", on: sw.checked, feed: card.querySelector(".grp-feed").value, keywords: tags.get() }) };
   critGroups.push(entry);
   $("#groupList").appendChild(card);
   return card;
