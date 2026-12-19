@@ -476,6 +476,12 @@ FR_WORDS = {"le", "la", "les", "des", "et", "vous", "nous", "pour", "avec", "une
 EN_WORDS = {"the", "and", "you", "we", "for", "with", "our", "your", "are", "will", "to", "of", "in", "is"}
 
 
+def _posting_body(posting):
+    """posting.md without Sprout's own lines (title, links, Search's keyword hints), so only the ad's words are left."""
+    return "\n".join(l for l in (posting or "").splitlines()
+                     if not re.match(r"^(#|Link:|Company link:|Found with Sprout Search|Have:|Missing:|Check:)", l))
+
+
 def _ad_language(text):
     words = re.findall(r"[a-zà-ÿ']+", (text or "").lower())
     fr, en = sum(w in FR_WORDS for w in words), sum(w in EN_WORDS for w in words)
@@ -526,7 +532,7 @@ def insights():
         folder = job_folder(r)
         if folder and (folder / "posting.md").exists():
             posting = (folder / "posting.md").read_text(encoding="utf-8")
-        body = "\n".join(l for l in posting.splitlines() if not re.match(r"^(#|Link:|Company link:|Found with Sprout Search|Have:|Missing:|Check:)", l))
+        body = _posting_body(posting)
         gaps, role_type = [], "Other"
         if cfg:
             if body.strip():
@@ -1445,6 +1451,27 @@ def find_cli(tool, override=""):
     return next((str(c) for c in places if c.is_file()), None)
 
 
+def job_language(row):
+    """The language of the job's ad ("French", "English" or "Unknown"), from its posting.md."""
+    folder = job_folder(row)
+    path = folder / DOC_FILES["posting"] if folder else None
+    return _ad_language(_posting_body(path.read_text(encoding="utf-8"))) if path and path.exists() else "Unknown"
+
+
+def language_rule(row):
+    """The output-language instruction for the AI prompts: everything in the ad's language, job titles included."""
+    lang = job_language(row)
+    which = (f"The job ad is in {lang}, so write in {lang}" if lang != "Unknown"
+             else "Write in the language the job ad (posting.md) is written in")
+    return (f"{which}: every word of the text in resume.md and cover-letter.md (Alternatives included), whatever "
+            f"language the master resume is in. That covers the profile, skills, section and line labels, dates "
+            f"(month names) and the past job titles in Experience: translate each title to the natural equivalent "
+            f"that keeps the same role and seniority (e.g. \"Chargée de clientèle senior\" -> \"Senior Account "
+            f"Manager\"), as the same fact in other words, not a new claim. Keep proper names as they are: employers, "
+            f"schools, product and tool names, and a degree's official name (add its translation in brackets if "
+            f"useful). The \"## <Box name>\" headings are Sprout's box names: never translate or change them.")
+
+
 def ai_prompt(row, canva, note=""):
     folder = row["Folder"]
     canva_line = ("Also build Canva copies as in AGENTS.md step 5. Nobody can approve a preview: make the copies "
@@ -1465,6 +1492,7 @@ Its folder is {folder}; the posting is in {folder}/posting.md.
 {note_block}
 Follow AGENTS.md ("Rules" and "Steps for each job"), my-data/learnings.md if it exists, and my-data/canva-layout.md.
 The facts about the user are in my-data/master-resume.md.
+{language_rule(row)}
 - Write the tailored text into {folder}/resume.md and {folder}/cover-letter.md: one "## <Box name>" per
   Canva box (keep the headings already there), only the text for that box under each.
 - Under "## Alternatives" at the end of resume.md (not a Canva box), write 2-3 spare Experience bullets per
@@ -1498,6 +1526,8 @@ Its folder is {folder}. Follow AGENTS.md ("CV review"), docs/resume-standard.md 
 - Sprout already ran scripts/ats_check.py: the report is in {folder}/{ATS_REPORT}, and the text an ATS reads from
   the PDF is in {folder}/resume.ats.txt.{cover}
 - Check against {folder}/posting.md, {folder}/notes.md, my-data/master-resume.md and my-data/canva-layout.md.
+- Language: {language_rule(row)} The PDF must be in that language too, including the Canva template's own text
+  (section headings, Fixed boxes such as Education): anything left in another language is a suggestion.
 - Keep it short: report only what the user must act on. No passes, no script false alarms, nothing a suggestion
   already covers, and don't copy the script report into {REVIEW_FILE} (it stays in {ATS_REPORT}).
 - Write {folder}/{REVIEW_FILE} in the exact shape of "review.md format" in AGENTS.md. If it already exists, keep
@@ -1522,6 +1552,7 @@ Follow AGENTS.md ("CV review"), docs/resume-standard.md, my-data/learnings.md an
 {note_block}
 - Re-read resume.md and cover-letter.md first: the user may have edited them. Keep every "## " heading.
 - Keep each box within its limit (count it). Never add facts that aren't in my-data/master-resume.md.
+- {language_rule(row)}
 - In {REVIEW_FILE}, set each suggestion's Status to "applied" or "skipped (reason)", set the Verdict line to
   "Changes applied", and add a History line. Leave suggestions you weren't asked to apply as they are.
 - If a change is a lasting rule (not only for this job), record it in my-data/learnings.md (Feedback loop).
@@ -1595,6 +1626,10 @@ and end with the line "NO CANVA TOOLS: connect Canva to this AI's command-line t
    Skip "## Alternatives" (not a Canva box) and boxes marked Fixed in canva-layout.md (e.g. Education): leave them as
    they are in the design. Re-read resume.md right before: the user edits it in Sprout. Put its text in exactly, word
    for word; don't rewrite, shorten or add anything.
+   The exported CV must be in one language, the one resume.md is written in. If the template's own text (section
+   headings such as "Expérience" / "Experience", other labels, Fixed boxes) is in another language, translate just
+   those words into resume.md's language, keeping proper names (schools, employers) and each run's style, and list
+   what you translated in the summary.
    In the same transaction, set the design's title with an edit-design operation
    {{"type": "update_title", "title": "{title}"}} (also when updating an existing copy whose title differs,
    e.g. still the template's "CSM general - base").

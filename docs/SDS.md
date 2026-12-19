@@ -119,6 +119,10 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
   or `codex exec --sandbox workspace-write --skip-git-repo-check -` (newer Codex versions refuse the old `--full-auto`). The prompt goes in on stdin, cwd = the repo root, timeout 15 min.
 - `ai_prompt` names the row and folder and says: follow AGENTS.md, don't ask questions, don't
   change the Status or dates, don't touch inbox.md or master-resume.md.
+- `language_rule(row)` (used by `ai_prompt`, `review_prompt` and `apply_prompt`) names the output language:
+  `job_language` runs `_ad_language` on posting.md's ad text (`_posting_body` drops Sprout's own lines). Everything
+  goes in that language, past job titles included; proper names and the `## ` box names stay. `canva_prompt`
+  translates the template's own headings and Fixed boxes when they're in another language than resume.md.
 - `_ai_env` strips the `CLAUDECODE*` variables so a nested `claude` call still runs.
 - `find_cli` checks the configured path, then PATH, then the usual install folders (npm,
   `~/.local/bin`, `%LOCALAPPDATA%\Programs`), because Sprout runs under `pythonw` at login with a minimal PATH.
