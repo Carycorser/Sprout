@@ -44,6 +44,7 @@ A technical map of the code, so you don't have to scan it. For the AI's job-tail
 | `my-data/master-resume.md` | user data | Split on `## ` (level 2) headings. `split_master`/`join_master` round-trip the text exactly. |
 | `my-data/canva-layout.md` | user data | `## Resume` / `## Cover letter` sections, one `### Box` each, with the limit text under it. Parsed by `read_layout` + `parse_limit`. A box whose text starts with `Fixed` (already in the template, same for every job) is skipped: no card, no heading in new job files. |
 | `my-data/learnings.md` | user data | Only the AI reads it. It can be missing. |
+| `my-data/profile-guide.md` | user data | How the AI writes the résumé Profile box (rules + examples). `ensure_profile_guide` copies it from `docs/profile-guide.example.md` at startup and on `GET /api/profile-guide` when missing (never overwrites). Edited in the My CV tab ("How the AI writes your Profile", `PUT /api/profile-guide` `{body}`). Named in `ai_prompt`, `review_prompt` and `apply_prompt`. |
 | `my-data/jobs/<date>-<company>-<role>/` | user data | `posting.md`, `resume.md`, `cover-letter.md` (one `## Box` per Canva box), `notes.md`, `.ai-log.txt`, and from CV Review `review.md`, the user's exported `resume.pdf` / `cover-letter.pdf`, `ats-report.md` and `<name>.ats.txt` (the PDF's extracted text). The CSV Folder column holds `my-data/jobs/<name>` (relative to the root; an old `jobs/<name>` still resolves). |
 | `my-data/settings.json` | user data | `backup_*`, `linkedin_url`, `ai_tool` (`claude`/`codex`), `ai_path`, `ai_canva`. Unknown keys are dropped. |
 | `my-data/contacts.json` | user data | People popup: `{"_help", "people": [{id, name, role, linkedin, company, status (To contact/Sent/Accepted/Replied), kind (note/message/referral), draft, sent_on, follow_up, search_id, app_id, job_title, source, added, updated}]}`. Created on the first save. |
@@ -79,6 +80,8 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 | POST | `/api/ai/test` | Runs `<cli> --version`. |
 | GET | `/api/master` | `{preamble, sections:[{heading, body}]}` |
 | PUT | `/api/master/section` | `{original_heading?, heading, body, delete?}`: 409 if the section was renamed in the meantime. |
+| GET | `/api/profile-guide` | `{body, updated}`: `my-data/profile-guide.md` (created from the starter if missing). |
+| PUT | `/api/profile-guide` | `{body}`: replaces the guide, returns the same as GET. |
 | GET/PUT | `/api/linkedin`, `/api/linkedin/pdf` | The LinkedIn URL (saved in settings.json) / the raw PDF. |
 | GET/PUT | `/api/settings` | Backup, AI and API key settings. The keys are written to `secrets.json` and never returned. Source switches: `theirstack_enabled`, `techmap_enabled`, `pi_enabled` (write `sources.<name>.enabled` in config.json; the UI saves them as soon as they're flipped). Pi: `pi_url`, `pi_key`, `remove_pi`. GET returns `on` for `theirstack` and `techmap`, and `pi: {url, has_key, on, ready}`. |
 | POST | `/api/pi/test` | Asks the Pi for `/health`: `{ok, message, health}`. |

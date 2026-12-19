@@ -262,6 +262,33 @@ def save_master_section(data):
     return True
 
 
+# ---------- profile-guide.md (how the AI writes the Profile box) ----------
+# The user's rules and examples for the résumé Profile. Copied from the shipped starter on first run,
+# edited in the My CV tab, read by every tailoring / review / apply run (see AGENTS.md).
+
+PROFILE_GUIDE = DATA / "profile-guide.md"
+PROFILE_GUIDE_START = ROOT / "docs" / "profile-guide.example.md"
+
+
+def ensure_profile_guide():
+    """Give a new user the starter guide. Never overwrites: an existing guide (even an empty one) is theirs."""
+    if not PROFILE_GUIDE.exists() and PROFILE_GUIDE_START.exists():
+        shutil.copyfile(PROFILE_GUIDE_START, PROFILE_GUIDE)
+
+
+def profile_guide_view():
+    ensure_profile_guide()
+    if not PROFILE_GUIDE.exists():
+        return {"body": "", "updated": None}
+    return {"body": PROFILE_GUIDE.read_text(encoding="utf-8"),
+            "updated": date.fromtimestamp(PROFILE_GUIDE.stat().st_mtime).isoformat()}
+
+
+def save_profile_guide(body):
+    PROFILE_GUIDE.write_text(str(body or "").rstrip("\n") + "\n", encoding="utf-8", newline="\n")
+    return profile_guide_view()
+
+
 # ---------- job folders (the Review popup) ----------
 # Each tracked job can have jobs/<date>-<company>-<role>/ with posting.md, resume.md, cover-letter.md
 # and notes.md. resume.md and cover-letter.md have one '## ' heading per Canva text box, so the popup
@@ -1191,6 +1218,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif p == ["api", "profile-guide"]:
+            self._json(profile_guide_view())
         elif p == ["api", "master"]:
             text = MASTER.read_text(encoding="utf-8") if MASTER.exists() else ""
             pre, sections = split_master(text)
@@ -1266,6 +1295,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 save_box(folder / DOC_FILES[kind], (data.get("heading") or "").strip(), data.get("body"))
             return self._json({"ok": True})
+        if p == ["api", "profile-guide"]:
+            return self._json(save_profile_guide(data.get("body")))
         if p == ["api", "master", "section"]:
             if save_master_section(data):
                 return self._json({"ok": True})
@@ -1464,6 +1495,8 @@ Tailor the application for tracker row ID {row['ID']} in my-data/applications.cs
 Its folder is {folder}; the posting is in {folder}/posting.md.
 {note_block}
 Follow AGENTS.md ("Rules" and "Steps for each job"), my-data/learnings.md if it exists, and my-data/canva-layout.md.
+Write the Profile box by my-data/profile-guide.md if it exists (length, structure, tone, what to stress for this
+kind of role, and its examples for tone only).
 The facts about the user are in my-data/master-resume.md.
 - Write the tailored text into {folder}/resume.md and {folder}/cover-letter.md: one "## <Box name>" per
   Canva box (keep the headings already there), only the text for that box under each.
@@ -1476,7 +1509,7 @@ The facts about the user are in my-data/master-resume.md.
 - Update row {row['ID']} in my-data/applications.csv (Fit (1-5), Location, Salary, Contact, Notes if useful).
   Don't add a row and don't change its Status or dates. Re-read the file right before editing it.
 - Don't edit my-data/inbox.md or my-data/master-resume.md, or files outside the folder except
-  my-data/applications.csv and my-data/learnings.md.
+  my-data/applications.csv, my-data/learnings.md and my-data/profile-guide.md.
 - {canva_line}
 
 End with a 3-line summary: fit score, top gaps, anything the user should check."""
@@ -1493,6 +1526,7 @@ answer you: never ask questions, decide sensibly.
 
 Review the exported CV for tracker row ID {row['ID']}: {row.get('Company') or '?'} - {row.get('Role') or '?'}.
 Its folder is {folder}. Follow AGENTS.md ("CV review"), docs/resume-standard.md and my-data/learnings.md.
+Check the Profile against my-data/profile-guide.md if it exists (its rules, and its Good / Not like this examples).
 {note_block}
 - The user pasted {folder}/resume.md into Canva and exported {folder}/resume.pdf. Open the PDF and look at the page.
 - Sprout already ran scripts/ats_check.py: the report is in {folder}/{ATS_REPORT}, and the text an ATS reads from
@@ -1519,12 +1553,14 @@ answer you: never ask questions, decide sensibly.
 For tracker row ID {row['ID']} ({row.get('Company') or '?'} - {row.get('Role') or '?'}), folder {folder}:
 apply {which} from "## Suggestions" in {folder}/{REVIEW_FILE} to {folder}/resume.md and {folder}/cover-letter.md.
 Follow AGENTS.md ("CV review"), docs/resume-standard.md, my-data/learnings.md and my-data/canva-layout.md.
+A Profile change follows my-data/profile-guide.md if it exists.
 {note_block}
 - Re-read resume.md and cover-letter.md first: the user may have edited them. Keep every "## " heading.
 - Keep each box within its limit (count it). Never add facts that aren't in my-data/master-resume.md.
 - In {REVIEW_FILE}, set each suggestion's Status to "applied" or "skipped (reason)", set the Verdict line to
   "Changes applied", and add a History line. Leave suggestions you weren't asked to apply as they are.
-- If a change is a lasting rule (not only for this job), record it in my-data/learnings.md (Feedback loop).
+- If a change is a lasting rule (not only for this job), record it in my-data/learnings.md (Feedback loop); a lasting
+  rule about how the Profile is written goes into my-data/profile-guide.md instead (right section + a Change log row).
 - Don't change the tracker, notes.md, the master resume or any other file.
 
 End with a 2-line summary: what changed, and which boxes to copy into Canva again."""
@@ -2491,6 +2527,7 @@ if __name__ == "__main__":
         raise SystemExit(0)
     migrate_to_my_data()  # first: nothing may create a file in my-data/ before the old one is moved
     DATA.mkdir(exist_ok=True)
+    ensure_profile_guide()
     write_apps(read_apps())  # migrate the CSV to the current column set
     backup_today()
     threading.Timer(30, remove_old_scripts).start()  # non-daemon is fine: it ends within 30 s
