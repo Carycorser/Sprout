@@ -135,8 +135,8 @@ Also run this as part of "set me up", and offer it when the user's field or targ
   job titles in Experience. Translate a title to the natural equivalent with the same role and seniority (that is
   rewording, not inventing). Keep proper names (employers, schools, products, tools) and a degree's official name.
   The `## <Box name>` headings are Sprout's box names, not CV text: never translate them. If the Canva template's
-  own text (section headings, `Fixed` boxes) is in another language, the exported PDF must still come out in one
-  language: flag it in the review, and translate those words when building in Canva.
+  own section headings are in another language, flag it in the review and translate them when building in Canva.
+  `Fixed` boxes (e.g. Education) are the exception: they stay word for word in every language.
 - Follow the "Preferences & notes" section of the master resume.
 - Fit the limits in `my-data/canva-layout.md` (bullet counts, line lengths, word counts).
 - Write plain text the user can paste straight into Canva: no markdown tables inside resume content.

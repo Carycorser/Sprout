@@ -40,7 +40,8 @@ Mechanical problems are fixed straight away; anything that changes what a claim 
 - Past job titles are translated too, to the natural equivalent with the same role and seniority
   ("Chargée de clientèle senior" -> "Senior Account Manager" for an English ad, and back for a French one).
   Proper names stay as they are: employers, schools, products, tools.
-- The exported PDF is in the same language: the template's section headings and `Fixed` boxes included.
+- The exported PDF is in the same language, the template's section headings included. `Fixed` boxes
+  (e.g. Education) are the exception: they stay as they are in every language.
 - Same tense in every bullet of a role (see Bullets: present for the current role, past for past ones).
 - Same date format, same separators and same capitalisation on every line of the same kind.
 - No spelling or grammar mistakes; names of tools spelled the vendor's way (HubSpot, not Hubspot).

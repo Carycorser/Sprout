@@ -1526,8 +1526,9 @@ Its folder is {folder}. Follow AGENTS.md ("CV review"), docs/resume-standard.md 
 - Sprout already ran scripts/ats_check.py: the report is in {folder}/{ATS_REPORT}, and the text an ATS reads from
   the PDF is in {folder}/resume.ats.txt.{cover}
 - Check against {folder}/posting.md, {folder}/notes.md, my-data/master-resume.md and my-data/canva-layout.md.
-- Language: {language_rule(row)} The PDF must be in that language too, including the Canva template's own text
-  (section headings, Fixed boxes such as Education): anything left in another language is a suggestion.
+- Language: {language_rule(row)} The PDF must be in that language too, including the Canva template's own section
+  headings: anything left in another language is a suggestion. Fixed boxes (e.g. Education) are the exception: they
+  stay as they are in every language, so never suggest translating them.
 - Keep it short: report only what the user must act on. No passes, no script false alarms, nothing a suggestion
   already covers, and don't copy the script report into {REVIEW_FILE} (it stays in {ATS_REPORT}).
 - Write {folder}/{REVIEW_FILE} in the exact shape of "review.md format" in AGENTS.md. If it already exists, keep
@@ -1626,10 +1627,10 @@ and end with the line "NO CANVA TOOLS: connect Canva to this AI's command-line t
    Skip "## Alternatives" (not a Canva box) and boxes marked Fixed in canva-layout.md (e.g. Education): leave them as
    they are in the design. Re-read resume.md right before: the user edits it in Sprout. Put its text in exactly, word
    for word; don't rewrite, shorten or add anything.
-   The exported CV must be in one language, the one resume.md is written in. If the template's own text (section
-   headings such as "Expérience" / "Experience", other labels, Fixed boxes) is in another language, translate just
-   those words into resume.md's language, keeping proper names (schools, employers) and each run's style, and list
-   what you translated in the summary.
+   The exported CV must be in the language resume.md is written in. If the template's own section headings or
+   labels (e.g. "Expérience" / "Experience") are in another language, translate just those words into resume.md's
+   language, keeping each run's style, and list what you translated in the summary. Never change Fixed boxes
+   (e.g. Education): they stay word for word as in the template, whatever the language.
    In the same transaction, set the design's title with an edit-design operation
    {{"type": "update_title", "title": "{title}"}} (also when updating an existing copy whose title differs,
    e.g. still the template's "CSM general - base").

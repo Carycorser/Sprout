@@ -122,7 +122,8 @@ Every GET first runs `backup_today()` (once a day). The JSON bodies are UTF-8.
 - `language_rule(row)` (used by `ai_prompt`, `review_prompt` and `apply_prompt`) names the output language:
   `job_language` runs `_ad_language` on posting.md's ad text (`_posting_body` drops Sprout's own lines). Everything
   goes in that language, past job titles included; proper names and the `## ` box names stay. `canva_prompt`
-  translates the template's own headings and Fixed boxes when they're in another language than resume.md.
+  translates the template's own section headings when they're in another language than resume.md; Fixed boxes
+  (e.g. Education) are never changed.
 - `_ai_env` strips the `CLAUDECODE*` variables so a nested `claude` call still runs.
 - `find_cli` checks the configured path, then PATH, then the usual install folders (npm,
   `~/.local/bin`, `%LOCALAPPDATA%\Programs`), because Sprout runs under `pythonw` at login with a minimal PATH.
