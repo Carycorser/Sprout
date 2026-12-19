@@ -138,6 +138,13 @@ Also run this as part of "set me up", and offer it when the user's field or targ
 - **Never invent anything.** Use only facts in `my-data/master-resume.md`. You may reword,
   reorder, and pick which items to include, and match the posting's wording where it's true.
   If the posting asks for something the master doesn't show, list it under "Gaps" and do not add it.
+- **One language: the posting's.** Write every word of `resume.md` and `cover-letter.md` in the language of the
+  job ad, whatever language the master is in: profile, skills, labels, dates, bullets, Alternatives, and the past
+  job titles in Experience. Translate a title to the natural equivalent with the same role and seniority (that is
+  rewording, not inventing). Keep proper names (employers, schools, products, tools) and a degree's official name.
+  The `## <Box name>` headings are Sprout's box names, not CV text: never translate them. If the Canva template's
+  own section headings are in another language, flag it in the review and translate them when building in Canva.
+  `Fixed` boxes (e.g. Education) are the exception: they stay word for word in every language.
 - Follow the "Preferences & notes" section of the master resume.
 - Fit the limits in `my-data/canva-layout.md` (bullet counts, line lengths, word counts).
 - Write plain text the user can paste straight into Canva: no markdown tables inside resume content.
