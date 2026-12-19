@@ -19,6 +19,12 @@ For how the app itself works (API, data formats, scripts), read `docs/SDS.md` in
   A box whose description starts with `Fixed` (e.g. Education) is already in the Canva template and the same
   for every job: leave it out of `resume.md` / `cover-letter.md`, don't tailor it, and don't suggest changes
   to it in reviews unless there's a real typo. Its agreed text is written under it.
+- `my-data/profile-guide.md`: how the user wants the résumé **Profile** box written (length, structure, tone,
+  what to stress per role type, and Good / Not like this examples). Read it whenever you write, review or change
+  a Profile, and follow it; it wins over `docs/resume-standard.md` for the Profile, but the box limit in
+  `my-data/canva-layout.md` and the "never invent" rule always win over it. Use its examples for tone, rhythm and
+  structure only, never as facts. The user edits it in Sprout's My CV tab; Sprout creates it from
+  `docs/profile-guide.example.md` on first run, so re-read it before changing it. Keep its `## ` sections.
 - `docs/resume-standard.md`: the checklist every tailored resume and cover letter is reviewed against
   (step 5), including the exported-PDF/ATS checks (step 6). `my-data/learnings.md` wins where they disagree.
 - `my-data/applications.csv`: the tracker. One row per job.
@@ -83,10 +89,12 @@ When the user says "set me up" (or the master resume clearly belongs to someone 
    - reset `my-data/inbox.md` to its header text only
    - reset `my-data/learnings.md` to only the "Content & wording" rule and an empty change log
    - reset `my-data/master-resume.md` and `my-data/canva-layout.md` to empty templates (keep the headings)
+   - reset `my-data/profile-guide.md` to a copy of `docs/profile-guide.example.md`
 2. Ask the user to paste their current resume text (or a screenshot, LinkedIn profile, old
    cover letters). Sort everything into `my-data/master-resume.md`. Then interview them, a few
    questions at a time, to fill the gaps: extra achievements with numbers, tools, languages,
-   stories for cover letters, and preferences (length, tone, languages they apply in).
+   stories for cover letters, and preferences (length, tone, languages they apply in). Ask for 2-3 profiles
+   (summaries) they like and the kinds of role they apply for, and put them in `my-data/profile-guide.md`.
    Ask how many years of experience they have in the field they're applying in, and write it as
    `- Relevant experience: N years` at the top of the experience section.
    Mark anything you had to guess with `[verify]`.
@@ -147,6 +155,8 @@ Also run this as part of "set me up", and offer it when the user's field or targ
      (the role's title line, then its spare bullets; roles separated by a blank line), true to the
      master, for the user to swap in. No other headings or comments in this file: they would show up
      as boxes. Alternatives is not a Canva box: never paste it into Canva.
+     Write the Profile box by `my-data/profile-guide.md`: pick the role type closest to the ad and follow its
+     length, structure and tone.
    - `cover-letter.md`: the same shape, one `## <Box name>` per cover-letter box. The tailored
      letter follows the three-paragraph me / you / us format in `docs/resume-standard.md` (section 6),
      draws on the master's "Cover letter material" section, and is addressed to the hiring manager if named.
@@ -157,7 +167,8 @@ Also run this as part of "set me up", and offer it when the user's field or targ
    Salary, Contact, Folder, Notes. Dates are YYYY-MM-DD. If the company + role already exists,
    update it instead of adding a duplicate. Quote any field that contains a comma.
 5. **Review the draft.** Re-read `resume.md` and `cover-letter.md` as the recruiter for this ad would, and
-   grade them against `docs/resume-standard.md` (and `my-data/learnings.md`). Count every box against
+   grade them against `docs/resume-standard.md` (and `my-data/learnings.md`), and the Profile against
+   `my-data/profile-guide.md` and its examples. Count every box against
    `my-data/canva-layout.md`; don't estimate.
    - Fix mechanical problems in the files straight away: over or far under a box limit, wrong bullet
      count, markers or markdown, inconsistent dates, tense or punctuation, spelling.
@@ -258,7 +269,9 @@ so ("just this once", "only for this job", "one-off").
 For a permanent change:
 1. Apply it to the current job.
 2. Record it as a rule in `my-data/learnings.md` (right section + a Change log row). If it replaces an
-   older rule, edit that rule instead of adding a contradicting one.
+   older rule, edit that rule instead of adding a contradicting one. A rule about how the Profile is written
+   goes into `my-data/profile-guide.md` instead (right section + a Change log row); a Profile the user
+   rewrote and liked can go under its Good examples, one they rejected under Not like this, each with a line on why.
 3. If it's really a fact about the user (new skill, corrected date, removed claim), update
    `my-data/master-resume.md`. If it's about the Canva boxes or space limits, update `my-data/canva-layout.md`.
 4. If it changes how the Canva template itself should look, tell the user to change the template.

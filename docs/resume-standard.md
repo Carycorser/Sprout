@@ -23,6 +23,14 @@ Mechanical problems are fixed straight away; anything that changes what a claim 
 - **Most relevant first:** the bullets of each role are ordered by relevance to this ad.
 - The Profile answers "why this person for this job" in its first sentence.
 
+## 2b. Profile (`my-data/profile-guide.md`)
+- Follows the guide's length, structure and tone, and stresses what it lists for the role type closest to the ad.
+- Reads like its Good examples and not like its Not like this ones (tone, rhythm, structure; facts still come
+  only from the master).
+- None of its banned words or phrases.
+- Without a guide, the defaults here apply: 3-4 sentences, first sentence = title + years + field, one achievement
+  with a number, present tense, no "I", no statement of what you're looking for.
+
 ## 3. Bullets
 - Start with a strong action verb, not a noun ("Pilotage de…", "Gestion de…") or "Responsable de",
   "Chargée de", "Helped with", "Worked on".

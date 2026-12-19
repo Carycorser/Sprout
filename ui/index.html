@@ -474,6 +474,9 @@ i.bump { display: inline-block; }
 .li-card summary i { color: #0a66c2; font-size: 22px; }
 .li-card summary::after { content: "▾"; margin-left: auto; color: var(--muted); }
 .li-card[open] summary::after { content: "▴"; }
+#pgCard summary i { color: var(--accent); }
+#pgCard .md { margin-top: 12px; }
+#pgCard textarea { width: 100%; min-height: 420px; font: 14px/1.5 ui-monospace, Consolas, monospace; }
 .li-steps { display: grid; gap: 14px; margin-top: 14px; }
 .li-step { display: grid; grid-template-columns: 28px 1fr; gap: 12px; margin: 0; padding: 0; }
 .li-step .num { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 800; display: grid; place-items: center; font-size: 14px; }
@@ -1379,6 +1382,12 @@ dialog.ppl-dlg[open] { display: flex; flex-direction: column; }
               <p class="muted small">It adds anything missing from your CV (jobs, dates, skills, certificates) and marks what it's unsure of with "verify". It never deletes anything.</p>
               <div class="li-row"><code>update my CV from LinkedIn</code><button class="btn tiny" type="button" id="liCopy"><i class="ph ph-copy"></i> Copy</button></div></div></div>
           </div>
+        </details>
+        <details class="card li-card" id="pgCard">
+          <summary><i class="ph-fill ph-pen-nib"></i> <b>How the AI writes your Profile</b> <span class="muted small" id="pgState"></span></summary>
+          <p class="muted small" style="margin:10px 0 0">Your rules for the Profile box of every tailored résumé: length, structure, tone, what to stress for each kind of role,
+            and examples you like or don't. The AI follows this when it tailors, checks the Profile against it in each review, and adds to it when you correct a Profile.</p>
+          <div id="pgBody"></div>
         </details>
         <div id="cvSections"></div>
         <button class="btn" id="cvAdd"><i class="ph ph-plus"></i> Add a section</button>
@@ -3093,6 +3102,42 @@ $("#liCopy").onclick = async () => {
   setTimeout(() => $("#liCopy").innerHTML = '<i class="ph ph-copy"></i> Copy', 1600);
 };
 
+/* Profile guide (my-data/profile-guide.md): how the AI writes the résumé Profile box. */
+let profileGuide = { body: "", updated: null }, pgEditing = false;
+async function loadProfileGuide() {
+  try { profileGuide = await api("/api/profile-guide"); } catch { return; }
+  renderProfileGuide();
+}
+// md() knows only "### " headings: show the guide's "## " sections that way, its "### " ones (Good / Not like this)
+// as bold lines, and skip the intro above the first section (the card says the same).
+const pgShow = t => { const i = t.search(/^## /m); return (i < 0 ? t : t.slice(i)).replace(/^### (.*)$/gm, "**$1**").replace(/^## /gm, "### "); };
+function renderProfileGuide() {
+  if (pgEditing) return;  // never wipe an edit in progress
+  const blank = /\(Paste [^)]*\)/.test(profileGuide.body);
+  $("#pgState").textContent = profileGuide.body.trim()
+    ? (blank ? "· add your examples" : `· updated ${fmt(profileGuide.updated)}`) : "· empty";
+  $("#pgBody").innerHTML = `<div class="md">${md(pgShow(profileGuide.body))}</div>
+    <button class="btn tiny" type="button" id="pgEdit"><i class="ph ph-pencil-simple"></i> Edit</button>`;
+  $("#pgEdit").onclick = () => {
+    pgEditing = true;
+    $("#pgBody").innerHTML = `<form id="pgForm" style="display:grid; gap:12px; margin-top:12px">
+      <textarea name="body" aria-label="Profile guide">${esc(profileGuide.body)}</textarea>
+      <span class="edit-help">Under "Examples", paste profiles you like (Good) and ones that miss the mark (Not like this), each with a line on why.
+        The AI uses them for tone and structure only, never for facts.</span>
+      <div class="dlg-foot"><span></span><div style="display:flex; gap:8px"><button class="btn" type="button" id="pgCancel">Cancel</button>
+        <button class="btn primary"><i class="ph ph-check"></i> Save</button></div></div></form>`;
+    $("#pgForm textarea").focus();
+    $("#pgCancel").onclick = () => { pgEditing = false; renderProfileGuide(); };
+    $("#pgForm").onsubmit = async e => {
+      e.preventDefault();
+      const res = await fetch("/api/profile-guide", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body: e.target.body.value }) });
+      const out = await res.json();
+      if (!res.ok) return alert(out.error || "Couldn't save.");
+      profileGuide = out; pgEditing = false; renderProfileGuide(); toastText("Profile guide saved.", "ph-pen-nib");
+    };
+  };
+}
+
 function renderCV() {
   if (cvEditing !== null) return;  // never wipe an edit in progress
   $("#cvTitle").textContent = (master.preamble.match(/^# (.+)$/m) || [, "My CV"])[1];
@@ -4413,6 +4458,7 @@ document.querySelectorAll('input[name="theme"]').forEach(r => {
 loadSearch();
 window.addEventListener("focus", load);  // pick up changes Claude made to the files
 loadLinkedin();
+loadProfileGuide();
 loadAi();
 // Insights is built but hidden for now: set INSIGHTS_ON = true (and drop `hidden` on its tab button) to show it.
 const INSIGHTS_ON = false;
